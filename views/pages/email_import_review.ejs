@@ -32,6 +32,13 @@
         <div class="card p-3">
             <form action="/email-import/<%= pendingImport.import_id %>/confirm" method="POST" id="importConfirmForm">
 
+                <% if (noMatchingTrip) { %>
+                    <div class="alert alert-warning d-flex justify-content-between align-items-center" id="noTripMatchAlert">
+                        <span>None of your trips cover these dates. Want to create a new trip for this booking?</span>
+                        <button type="button" class="btn btn-sm btn-primary flex-shrink-0 ms-2" onclick="useNewTrip()">Create new trip</button>
+                    </div>
+                <% } %>
+
                 <div class="mb-3">
                     <label for="trip_choice" class="form-label">Which trip is this for?</label>
                     <select class="form-select" id="trip_choice" name="trip_choice" required onchange="toggleNewTripFields()">
@@ -51,21 +58,21 @@
                     <div class="row mb-3">
                         <div class="col">
                             <label for="new_trip_start_date" class="form-label">Start Date</label>
-                            <input type="date" class="form-control" id="new_trip_start_date" name="new_trip_start_date">
+                            <input type="date" class="form-control" id="new_trip_start_date" name="new_trip_start_date" value="<%= booking.start_date || '' %>">
                         </div>
                         <div class="col">
                             <label for="new_trip_end_date" class="form-label">End Date</label>
-                            <input type="date" class="form-control" id="new_trip_end_date" name="new_trip_end_date">
+                            <input type="date" class="form-control" id="new_trip_end_date" name="new_trip_end_date" value="<%= booking.end_date || '' %>">
                         </div>
                     </div>
                     <div class="row">
                         <div class="col">
                             <label for="new_trip_start_location" class="form-label">Start Location</label>
-                            <input type="text" class="form-control" id="new_trip_start_location" name="new_trip_start_location">
+                            <input type="text" class="form-control" id="new_trip_start_location" name="new_trip_start_location" value="<%= booking.start_location || booking.location || '' %>">
                         </div>
                         <div class="col">
                             <label for="new_trip_end_location" class="form-label">End Location</label>
-                            <input type="text" class="form-control" id="new_trip_end_location" name="new_trip_end_location">
+                            <input type="text" class="form-control" id="new_trip_end_location" name="new_trip_end_location" value="<%= booking.end_location || booking.location || '' %>">
                         </div>
                     </div>
                 </div>
@@ -135,6 +142,14 @@
         function toggleNewTripFields() {
             const choice = document.getElementById('trip_choice').value;
             document.getElementById('newTripFields').classList.toggle('d-none', choice !== 'new');
+        }
+
+        function useNewTrip() {
+            document.getElementById('trip_choice').value = 'new';
+            toggleNewTripFields();
+            const alertBox = document.getElementById('noTripMatchAlert');
+            if (alertBox) alertBox.classList.add('d-none');
+            document.getElementById('new_trip_name').focus();
         }
 
         function initAutocomplete() {

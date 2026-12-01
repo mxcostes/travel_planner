@@ -132,17 +132,29 @@ router.get('/email-import/:import_id/review', async (req, res) => {
         const extracted = pendingImport.extracted_data || {};
 
         const [trips] = await db.query(
-            `SELECT t.trip_id, t.trip_name FROM trips t
+            `SELECT t.trip_id, t.trip_name, t.start_date, t.end_date FROM trips t
              JOIN trip_users s ON t.trip_id = s.trip_id
              WHERE s.user_id = ? ORDER BY t.start_date ASC`,
             [userId]
         );
 
+        const booking = extracted.booking || {};
+        const toISODate = (d) => (d instanceof Date ? d.toISOString().split('T')[0] : d);
+        const bookingStart = booking.start_date;
+        const bookingEnd = booking.end_date || bookingStart;
+        const noMatchingTrip = !!bookingStart && !trips.some((trip) => {
+            const tripStart = toISODate(trip.start_date);
+            const tripEnd = toISODate(trip.end_date);
+            if (!tripStart || !tripEnd) return false;
+            return tripStart <= bookingEnd && tripEnd >= bookingStart;
+        });
+
         res.render('pages/email_import_review', {
             pendingImport,
-            booking: extracted.booking || {},
+            booking,
             extractedData: JSON.stringify(extracted),
             trips,
+            noMatchingTrip,
             apiKey: process.env.GOOGLE_API_KEY
         });
     } catch (err) {
