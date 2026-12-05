@@ -120,7 +120,11 @@ app.get('/', async (req, res) => {
             const isShared = trip.role && trip.role !== 'owner'; // ✅ Only trips where user is NOT the owner are shared
 
             if (isShared) {
-                sharedTrips.push(trip); // ✅ Always push shared trips
+                if (endDate && endDate < today) {
+                    pastTrips.push(trip); // ✅ Past shared trips count as past, same as owned trips
+                } else {
+                    sharedTrips.push(trip);
+                }
             } else if (!seenTripIds.has(trip.trip_id)) {
                 // ✅ Avoid duplicate entries for owned trips
                 seenTripIds.add(trip.trip_id);

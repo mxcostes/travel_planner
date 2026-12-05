@@ -1048,7 +1048,12 @@ router.get('/past', async (req, res) => {
     console.log("🔎 Debug - userId:", userId);
     console.log("🔎 Debug - today:", today);
 
-    const sql = "SELECT * FROM trips WHERE user_id = ? AND end_date <= ? ORDER BY start_date ASC";
+    const sql = `
+        SELECT DISTINCT t.* FROM trips t
+        JOIN trip_users s ON t.trip_id = s.trip_id
+        WHERE s.user_id = ? AND t.end_date <= ?
+        ORDER BY t.start_date ASC
+    `;
     try {
         const [results] = await db.query(sql, [userId, today]);
         console.log("🔎 Debug - Query Results:", results);
@@ -1112,7 +1117,7 @@ router.get('/shared', async (req, res) => {
     console.log("🔎 Debug - userId:", userId);
     console.log("🔎 Debug - today:", today);
 
-    const sql = "SELECT * FROM trips t join trip_users s on s.trip_id = t.trip_id WHERE s.user_id = ? AND s.role != 'owner' ORDER BY trip_name ASC";
+    const sql = "SELECT * FROM trips t join trip_users s on s.trip_id = t.trip_id WHERE s.user_id = ? AND s.role != 'owner' AND (t.end_date IS NULL OR t.end_date > ?) ORDER BY trip_name ASC";
     try {
         const [results] = await db.query(sql, [userId, today]);
         console.log("🔎 Debug - Query Results:", results);
