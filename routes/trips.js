@@ -3,6 +3,7 @@ const router = express.Router();
 const db = require('../config/db');
 const upload = require('../config/multer');
 const uploadMemory = require('../config/multerMemory');
+const uploadReceipt = require('../config/multerReceipt');
 const s3 = require('../config/r2');
 const { GetObjectCommand, PutObjectCommand } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
@@ -253,7 +254,7 @@ router.get('/:trip_id/budget', checkExpensesAccess(), async (req, res) => {
 
 
 // ✍️ Route to Add a New Expense
-router.post('/:trip_id/budget/add', checkExpensesAccess(), async (req, res) => {
+router.post('/:trip_id/budget/add', checkExpensesAccess(), uploadReceipt.single('receiptFile'), async (req, res) => {
     const { trip_id } = req.params;
     const { category, amount, description, expense_date } = req.body;
 
@@ -261,13 +262,16 @@ router.post('/:trip_id/budget/add', checkExpensesAccess(), async (req, res) => {
         return res.status(400).send("❌ Missing required fields.");
     }
 
+    const receiptFile = req.file ? req.file.key : null;
+    const receiptOriginalName = req.file ? req.file.originalname : null;
+
     const sqlInsert = `
-        INSERT INTO expenses (trip_id, category, amount, description, expense_date)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO expenses (trip_id, category, amount, description, expense_date, receipt_file, receipt_original_name)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
     `;
 
     try {
-        await db.query(sqlInsert, [trip_id, category, parseFloat(amount), description, expense_date]);
+        await db.query(sqlInsert, [trip_id, category, parseFloat(amount), description, expense_date, receiptFile, receiptOriginalName]);
         console.log("Expense added successfully");
         res.redirect(`/trips/${trip_id}/budget`);
     } catch (err) {
@@ -290,22 +294,58 @@ router.post('/:trip_id/budget/delete/:expense_id', checkExpensesAccess(), async 
     }
 });
 
-router.post('/:trip_id/budget/update/:expense_id', checkExpensesAccess(), async (req, res) => {
+router.post('/:trip_id/budget/update/:expense_id', checkExpensesAccess(), uploadReceipt.single('receiptFile'), async (req, res) => {
     const { trip_id, expense_id } = req.params;
     const { category, description, amount, expense_date } = req.body;
 
-    const sql = `
+    let sql = `
         UPDATE expenses
         SET category = ?, description = ?, amount = ?, expense_date = ?
         WHERE expense_id = ? AND trip_id = ?
     `;
+    let params = [category, description, parseFloat(amount), expense_date, expense_id, trip_id];
+
+    // Only touch the receipt columns if a new file was actually uploaded,
+    // so editing the other fields never clears an existing receipt.
+    if (req.file) {
+        sql = `
+            UPDATE expenses
+            SET category = ?, description = ?, amount = ?, expense_date = ?, receipt_file = ?, receipt_original_name = ?
+            WHERE expense_id = ? AND trip_id = ?
+        `;
+        params = [category, description, parseFloat(amount), expense_date, req.file.key, req.file.originalname, expense_id, trip_id];
+    }
 
     try {
-        await db.query(sql, [category, description, parseFloat(amount), expense_date, expense_id, trip_id]);
+        await db.query(sql, params);
         res.redirect(`/trips/${trip_id}/budget`);
     } catch (err) {
         console.error("❌ Failed to update expense:", err);
         res.status(500).send("Error updating expense.");
+    }
+});
+
+// View/download an expense's receipt
+router.get('/:trip_id/budget/receipt/:expense_id', checkExpensesAccess(), async (req, res) => {
+    const { trip_id, expense_id } = req.params;
+    const sql = "SELECT receipt_file, receipt_original_name FROM expenses WHERE expense_id = ? AND trip_id = ?";
+
+    try {
+        const [results] = await db.query(sql, [expense_id, trip_id]);
+        if (results.length === 0 || !results[0].receipt_file) {
+            return res.status(404).send("Receipt not found.");
+        }
+
+        const command = new GetObjectCommand({
+            Bucket: process.env.R2_BUCKET,
+            Key: results[0].receipt_file,
+            ResponseContentDisposition: `inline; filename="${results[0].receipt_original_name}"`
+        });
+        const url = await getSignedUrl(s3, command, { expiresIn: 300 });
+        res.redirect(url);
+    } catch (err) {
+        console.error("❌ Failed to fetch receipt:", err);
+        res.status(404).send("Receipt not found.");
     }
 });
 

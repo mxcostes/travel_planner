@@ -23,7 +23,7 @@
             <!-- Add Expense Form -->
             <div class="card mt-4 p-3">
                 <h5>Add Expense</h5>
-                <form method="POST" action="/trips/<%= trip.trip_id %>/budget/add">
+                <form method="POST" action="/trips/<%= trip.trip_id %>/budget/add" enctype="multipart/form-data">
                     <select class="form-select mb-2" name="category" required>
                         <option value="">Select Category</option>
                         <option value="Transportation">Transportation</option>
@@ -35,6 +35,8 @@
                     <input type="text" class="form-control mb-2" name="description" placeholder="Description">
                     <input type="number" class="form-control mb-2" name="amount" placeholder="Cost" step="0.01" required>
                     <input type="date" class="form-control mb-2" name="expense_date" required>
+                    <label for="receiptFile" class="form-label small mb-1">Receipt (optional)</label>
+                    <input type="file" class="form-control mb-2" id="receiptFile" name="receiptFile" accept="image/*,.pdf">
                     <button type="submit" class="btn btn-primary w-100">Add Expense</button>
                 </form>
             </div>
@@ -56,6 +58,7 @@
                         <th>Description</th>
                         <th>Amount</th>
                         <th>Date</th>
+                        <th>Receipt</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -66,11 +69,17 @@
                             <td><%= index + 1 %></td>
                 
                             <% if (isEditing) { %>
-                                <form action="/trips/<%= trip.trip_id %>/budget/update/<%= expense.expense_id %>" method="POST">
+                                <form action="/trips/<%= trip.trip_id %>/budget/update/<%= expense.expense_id %>" method="POST" enctype="multipart/form-data">
                                     <td><input type="text" name="category" class="form-control" value="<%= expense.category %>"></td>
                                     <td><input type="text" name="description" class="form-control" value="<%= expense.description || '' %>"></td>
                                     <td><input type="number" step="0.01" name="amount" class="form-control" value="<%= parseFloat(expense.amount).toFixed(2) %>"></td>
                                     <td><input type="date" name="expense_date" class="form-control" value="<%= expense.expense_date.toISOString().split('T')[0] %>"></td>
+                                    <td>
+                                        <% if (expense.receipt_file) { %>
+                                            <a href="/trips/<%= trip.trip_id %>/budget/receipt/<%= expense.expense_id %>" target="_blank" class="d-block small mb-1">Current</a>
+                                        <% } %>
+                                        <input type="file" name="receiptFile" class="form-control form-control-sm" accept="image/*,.pdf">
+                                    </td>
                                     <td>
                                         <button type="submit" class="btn btn-sm btn-success">✔</button>
                                         <a href="/trips/<%= trip.trip_id %>/budget" class="btn btn-sm btn-secondary">✖</a>
@@ -81,6 +90,15 @@
                                 <td><%= expense.description || '-' %></td>
                                 <td>$<%= (parseFloat(expense.amount) || 0).toFixed(2) %></td>
                                 <td><%= expense.formattedDate %></td>
+                                <td>
+                                    <% if (expense.receipt_file) { %>
+                                        <a href="/trips/<%= trip.trip_id %>/budget/receipt/<%= expense.expense_id %>" target="_blank" class="btn btn-sm btn-outline-secondary" title="View receipt">
+                                            <i class="bi bi-receipt"></i>
+                                        </a>
+                                    <% } else { %>
+                                        <span class="text-muted">—</span>
+                                    <% } %>
+                                </td>
                                 <td>
                                     <a href="/trips/<%= trip.trip_id %>/budget?edit=<%= expense.expense_id %>" class="btn btn-sm btn-warning">✏️</a>
                                     <form action="/trips/<%= trip.trip_id %>/budget/delete/<%= expense.expense_id %>" method="POST" class="d-inline">
@@ -140,10 +158,12 @@
             </div>
             <div class="modal-body">
                 <h6>Add Expense</h6>
-                <p>Pick a category, add a description and amount, and a date. It lands straight in the table and
-                    the breakdown below.</p>
+                <p>Pick a category, add a description and amount, and a date. Attach a photo or PDF of the receipt
+                    if you have one. It lands straight in the table and the breakdown below.</p>
                 <h6>Expenses table</h6>
-                <p>Edit (✏️) or delete (🗑️) any entry. Each row's amount counts toward the totals on the right.</p>
+                <p>Edit (✏️) or delete (🗑️) any entry - editing also lets you attach or replace the receipt. The
+                    receipt icon (<i class="bi bi-receipt"></i>) opens the attached file in a new tab. Each row's
+                    amount counts toward the totals on the right.</p>
                 <h6>Spending Breakdown</h6>
                 <p>Switch between totals by category and totals by date to see where the budget is going.</p>
                 <h6>Email Import</h6>

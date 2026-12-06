@@ -79,6 +79,8 @@ CREATE TABLE `expenses` (
   `amount` decimal(10,2) NOT NULL,
   `description` text,
   `expense_date` date NOT NULL,
+  `receipt_file` varchar(255) DEFAULT NULL,
+  `receipt_original_name` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`expense_id`),
   KEY `trip_id` (`trip_id`),
   CONSTRAINT `expenses_ibfk_1` FOREIGN KEY (`trip_id`) REFERENCES `trips` (`trip_id`) ON DELETE CASCADE
