@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Review Scanned Receipt - Kosmos</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+
+<body>
+
+    <!-- Navigation Bar -->
+    <%- include('../partials/navbar') %>
+
+    <div class="container mt-4" style="max-width: 700px;">
+        <h3>Review Scanned Receipt</h3>
+        <p class="text-muted">
+            Pulled from <strong><%= originalName %></strong> automatically - check everything below before saving.
+            Nothing has been added to <%= trip.trip_name %> yet.
+        </p>
+
+        <div class="card p-3">
+            <form action="/trips/<%= trip.trip_id %>/budget/scan-receipt/confirm" method="POST">
+                <input type="hidden" name="file_name" value="<%= fileName %>">
+                <input type="hidden" name="original_name" value="<%= originalName %>">
+
+                <div class="mb-3">
+                    <label for="category" class="form-label">Category</label>
+                    <select class="form-select" id="category" name="category" required>
+                        <option value="">Select Category</option>
+                        <% ['Transportation', 'Lodging', 'Food', 'Activities', 'Miscellaneous'].forEach(function(cat) { %>
+                            <option value="<%= cat %>" <%= expense.category === cat ? 'selected' : '' %>><%= cat %></option>
+                        <% }); %>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label for="description" class="form-label">Description</label>
+                    <input type="text" class="form-control" id="description" name="description" value="<%= expense.description || '' %>">
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col">
+                        <label for="amount" class="form-label">Amount</label>
+                        <input type="number" step="0.01" class="form-control" id="amount" name="amount" value="<%= expense.amount || '' %>" required>
+                    </div>
+                    <div class="col">
+                        <label for="expense_date" class="form-label">Date</label>
+                        <input type="date" class="form-control" id="expense_date" name="expense_date" value="<%= expense.expense_date || '' %>" required>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2 mt-3">
+                    <button type="submit" class="btn btn-primary flex-grow-1">Save Expense</button>
+                    <a href="/trips/<%= trip.trip_id %>/budget" class="btn btn-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

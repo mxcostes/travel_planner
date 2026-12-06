@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Scan Receipt - Kosmos</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+
+<body>
+
+    <!-- Navigation Bar -->
+    <%- include('../partials/navbar') %>
+
+    <div class="container mt-4" style="max-width: 700px;">
+        <h3>Scan a receipt</h3>
+        <p class="text-muted">
+            Upload a photo or PDF of a receipt and Claude will pull out the category, amount, description, and
+            date so you can review and add it to <strong><%= trip.trip_name %></strong>.
+        </p>
+
+        <form method="POST" action="/trips/<%= trip.trip_id %>/budget/scan-receipt" enctype="multipart/form-data">
+            <input type="file" class="form-control mb-3" name="receiptFile" accept="image/jpeg,image/png,image/webp,.pdf" required>
+            <div class="d-flex gap-2 mb-5">
+                <button type="submit" class="btn btn-primary flex-grow-1">Scan Receipt</button>
+                <a href="/trips/<%= trip.trip_id %>/budget" class="btn btn-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

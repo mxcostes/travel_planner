@@ -255,4 +255,50 @@ async function extractPackingListFromText(listText) {
     return findArrayOfShape(toolUse.input, ['item_name']) || [];
 }
 
-module.exports = { extractBookingFromPdf, extractBookingFromText, extractItineraryFromPlanText, extractPackingListFromText };
+// A receipt (photo or PDF) is just one expense - no itinerary, no separate
+// "booking" object, so this uses its own minimal tool schema.
+const RECEIPT_EXTRACTION_TOOL = {
+    name: 'extract_receipt',
+    description: 'Extract expense information from a photo or PDF of a purchase receipt.',
+    input_schema: {
+        type: 'object',
+        properties: {
+            category: { type: 'string', enum: ['Transportation', 'Lodging', 'Food', 'Activities', 'Miscellaneous'] },
+            amount: { type: 'number', description: 'The total amount paid, as shown on the receipt.' },
+            description: { type: ['string', 'null'], description: 'A short description, e.g. the vendor/merchant name or what was purchased.' },
+            expense_date: { type: ['string', 'null'], description: 'YYYY-MM-DD date of the purchase.' }
+        },
+        required: ['category', 'amount']
+    }
+};
+
+async function extractExpenseFromReceipt(fileBuffer, mimeType) {
+    const isPdf = mimeType === 'application/pdf';
+    const response = await anthropic.messages.create({
+        model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5',
+        max_tokens: 1024,
+        tools: [RECEIPT_EXTRACTION_TOOL],
+        tool_choice: { type: 'tool', name: 'extract_receipt' },
+        messages: [{
+            role: 'user',
+            content: [
+                {
+                    type: isPdf ? 'document' : 'image',
+                    source: { type: 'base64', media_type: mimeType, data: fileBuffer.toString('base64') }
+                },
+                {
+                    type: 'text',
+                    text: 'Extract the expense information from this receipt: category, total amount, a short description (vendor name or what was purchased), and the purchase date. If a field is not present, omit it or use null rather than guessing.'
+                }
+            ]
+        }]
+    });
+
+    const toolUse = response.content.find((block) => block.type === 'tool_use');
+    if (!toolUse) {
+        throw new Error('Extraction did not return structured data');
+    }
+    return findObjectWithKeys(toolUse.input, ['category', 'amount']) || toolUse.input;
+}
+
+module.exports = { extractBookingFromPdf, extractBookingFromText, extractItineraryFromPlanText, extractPackingListFromText, extractExpenseFromReceipt };

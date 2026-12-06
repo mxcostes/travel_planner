@@ -40,6 +40,16 @@
                     <button type="submit" class="btn btn-primary w-100">Add Expense</button>
                 </form>
             </div>
+
+            <!-- Scan Receipt -->
+            <div class="card bg-primary text-white mt-4">
+                <div class="card-body">
+                    <h5 class="card-title">Scan Receipt</h5>
+                    <p class="small mb-2">Upload a photo or PDF and Claude will fill in the category, amount,
+                        description and date for you to review.</p>
+                    <a href="/trips/<%= trip.trip_id %>/budget/scan-receipt" class="btn btn-light">Scan Receipt</a>
+                </div>
+            </div>
         </div>
 
         <!-- Expenses Table -->
@@ -160,6 +170,10 @@
                 <h6>Add Expense</h6>
                 <p>Pick a category, add a description and amount, and a date. Attach a photo or PDF of the receipt
                     if you have one. It lands straight in the table and the breakdown below.</p>
+                <h6>Scan Receipt</h6>
+                <p>Upload a photo or PDF instead and Claude will read it and fill in the category, amount,
+                    description and date for you - review and edit before it's saved, and the receipt itself is
+                    attached automatically.</p>
                 <h6>Expenses table</h6>
                 <p>Edit (✏️) or delete (🗑️) any entry - editing also lets you attach or replace the receipt. The
                     receipt icon (<i class="bi bi-receipt"></i>) opens the attached file in a new tab. Each row's

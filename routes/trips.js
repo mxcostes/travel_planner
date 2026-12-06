@@ -7,7 +7,8 @@ const uploadReceipt = require('../config/multerReceipt');
 const s3 = require('../config/r2');
 const { GetObjectCommand, PutObjectCommand } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
-const { extractBookingFromPdf, extractItineraryFromPlanText, extractPackingListFromText } = require('../controllers/bookingExtraction');
+const uploadReceiptMemory = require('../config/multerReceiptMemory');
+const { extractBookingFromPdf, extractItineraryFromPlanText, extractPackingListFromText, extractExpenseFromReceipt } = require('../controllers/bookingExtraction');
 const { insertBookingFromFields, insertSelectedExtras, insertSelectedPackingItems } = require('../controllers/bookingSave');
 const axios = require('axios');
 const { checkTripAccess, checkExpensesAccess } = require('../middleware/tripAccess'); // Import middleware
@@ -346,6 +347,81 @@ router.get('/:trip_id/budget/receipt/:expense_id', checkExpensesAccess(), async 
     } catch (err) {
         console.error("❌ Failed to fetch receipt:", err);
         res.status(404).send("Receipt not found.");
+    }
+});
+
+// Upload a receipt (photo or PDF) and let Claude extract the expense
+// fields, for the user to review and edit before anything is saved.
+router.get('/:trip_id/budget/scan-receipt', checkExpensesAccess(), async (req, res) => {
+    const { trip_id } = req.params;
+
+    try {
+        const [tripResult] = await db.query("SELECT * FROM trips WHERE trip_id = ?", [trip_id]);
+        if (tripResult.length === 0) {
+            return res.status(404).send("Trip not found.");
+        }
+        res.render('pages/receipt_scan', { trip: tripResult[0] });
+    } catch (err) {
+        console.error("❌ Failed to load receipt scan page:", err);
+        res.status(500).send("❌ Failed to load page.");
+    }
+});
+
+router.post('/:trip_id/budget/scan-receipt', checkExpensesAccess(), uploadReceiptMemory.single('receiptFile'), async (req, res) => {
+    const { trip_id } = req.params;
+
+    if (!req.file) {
+        return res.status(400).send("Choose a receipt photo or PDF first.");
+    }
+
+    try {
+        const [tripResult] = await db.query("SELECT * FROM trips WHERE trip_id = ?", [trip_id]);
+        if (tripResult.length === 0) {
+            return res.status(404).send("Trip not found.");
+        }
+        const trip = tripResult[0];
+
+        const expense = await extractExpenseFromReceipt(req.file.buffer, req.file.mimetype);
+
+        const key = Date.now() + '-' + req.file.originalname;
+        await s3.send(new PutObjectCommand({
+            Bucket: process.env.R2_BUCKET,
+            Key: key,
+            Body: req.file.buffer,
+            ContentType: req.file.mimetype
+        }));
+
+        res.render('pages/receipt_review', {
+            trip,
+            expense,
+            fileName: key,
+            originalName: req.file.originalname
+        });
+    } catch (err) {
+        console.error("❌ Failed to scan receipt:", err);
+        res.status(500).send("❌ Failed to read that receipt. Try again, or add the expense manually.");
+    }
+});
+
+router.post('/:trip_id/budget/scan-receipt/confirm', checkExpensesAccess(), async (req, res) => {
+    const { trip_id } = req.params;
+    const { category, amount, description, expense_date, file_name, original_name } = req.body;
+
+    if (!category || !amount || !expense_date) {
+        return res.status(400).send("❌ Missing required fields.");
+    }
+
+    const sql = `
+        INSERT INTO expenses (trip_id, category, amount, description, expense_date, receipt_file, receipt_original_name)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    `;
+
+    try {
+        await db.query(sql, [trip_id, category, parseFloat(amount), description, expense_date, file_name || null, original_name || null]);
+        res.redirect(`/trips/${trip_id}/budget`);
+    } catch (err) {
+        console.error("❌ Failed to save scanned expense:", err);
+        res.status(500).send("❌ Failed to save expense.");
     }
 });
 
