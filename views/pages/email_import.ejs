@@ -102,7 +102,10 @@
                     </ol>
                     <p class="text-muted small">
                         From then on, any email you label <code>Travel-Forward</code> gets forwarded to Kosmos
-                        automatically and the label is removed so it won't be sent twice.
+                        automatically and the label is removed so it won't be sent twice. The script also
+                        remembers each message it's already forwarded, so if a thread gets re-labeled later (say,
+                        an airline sends a correction in the same thread), only the new message in it goes out -
+                        not the whole thread again.
                     </p>
                     <div class="d-flex justify-content-between align-items-center mb-1">
                         <label class="form-label small text-muted mb-0">Script</label>
@@ -111,22 +114,35 @@
                     <pre id="autoForwardScript" class="p-3 bg-light border rounded small" style="white-space: pre-wrap;">// Kosmos auto-forward script
 //
 // Forwards any Gmail thread labeled "Travel-Forward" to your Kosmos import
-// address, then removes the label so it won't be forwarded again.
+// address, then removes the label so it won't be forwarded again. Each
+// forwarded message's ID is remembered, so a thread that gets re-labeled
+// later (e.g. a new reply comes in) only has its new message forwarded -
+// not the whole thread again.
 
 const FORWARD_TO = '<%= forwardingToken %>@<%= importDomain %>';
 const LABEL_NAME = 'Travel-Forward';
+const MAX_REMEMBERED_IDS = 2000; // caps how many forwarded IDs are kept
 
 function forwardLabeledTravelEmails() {
   const label = GmailApp.getUserLabelByName(LABEL_NAME);
   if (!label) return;
 
+  const props = PropertiesService.getScriptProperties();
+  const forwardedIds = new Set(JSON.parse(props.getProperty('forwardedMessageIds') || '[]'));
+
   const threads = label.getThreads();
   threads.forEach(function (thread) {
     thread.getMessages().forEach(function (message) {
+      const id = message.getId();
+      if (forwardedIds.has(id)) return; // already forwarded - skip
       message.forward(FORWARD_TO);
+      forwardedIds.add(id);
     });
     thread.removeLabel(label);
   });
+
+  const trimmed = Array.from(forwardedIds).slice(-MAX_REMEMBERED_IDS);
+  props.setProperty('forwardedMessageIds', JSON.stringify(trimmed));
 }</pre>
                 </div>
                 <div class="modal-footer">
