@@ -14,6 +14,13 @@ const axios = require('axios');
 const { checkTripAccess, checkExpensesAccess } = require('../middleware/tripAccess'); // Import middleware
 require('dotenv').config();
 
+// Expense currency is free-typed (with a datalist of common codes), so
+// normalize it to a 3-letter ISO code and fall back to USD for anything else.
+function normalizeCurrency(code) {
+    const normalized = (code || '').trim().toUpperCase();
+    return /^[A-Z]{3}$/.test(normalized) ? normalized : 'USD';
+}
+
 // Makes `hideExpenses` available to every trip-scoped view (e.g. the navbar,
 // to hide the Expenses link) without every route having to look it up and
 // pass it through individually.
@@ -226,17 +233,22 @@ router.get('/:trip_id/budget', checkExpensesAccess(), async (req, res) => {
 
         const [expenses] = await db.query(sqlExpenses, [trip_id]);
 
+        // Grouped by currency too - summing across currencies would produce a
+        // meaningless total, so each breakdown entry keeps its totals separate.
         const summary = { byCategory: {}, byDate: {} };
         expenses.forEach(expense => {
             expense.formattedDate = new Date(expense.expense_date).toLocaleDateString('en-US', options);
 
             const expenseAmount = parseFloat(expense.amount) || 0.00;
+            const currency = expense.currency || 'USD';
 
-            summary.byCategory[expense.category] =
-                (summary.byCategory[expense.category] || 0) + expenseAmount;
+            if (!summary.byCategory[expense.category]) summary.byCategory[expense.category] = {};
+            summary.byCategory[expense.category][currency] =
+                (summary.byCategory[expense.category][currency] || 0) + expenseAmount;
 
-            summary.byDate[expense.formattedDate] =
-                (summary.byDate[expense.formattedDate] || 0) + expenseAmount;
+            if (!summary.byDate[expense.formattedDate]) summary.byDate[expense.formattedDate] = {};
+            summary.byDate[expense.formattedDate][currency] =
+                (summary.byDate[expense.formattedDate][currency] || 0) + expenseAmount;
         });
 
         res.render('pages/budget', {
@@ -257,7 +269,7 @@ router.get('/:trip_id/budget', checkExpensesAccess(), async (req, res) => {
 // ✍️ Route to Add a New Expense
 router.post('/:trip_id/budget/add', checkExpensesAccess(), uploadReceipt.single('receiptFile'), async (req, res) => {
     const { trip_id } = req.params;
-    const { category, amount, description, expense_date } = req.body;
+    const { category, amount, currency, description, expense_date } = req.body;
 
     if (!category || !amount || !expense_date) {
         return res.status(400).send("❌ Missing required fields.");
@@ -267,12 +279,12 @@ router.post('/:trip_id/budget/add', checkExpensesAccess(), uploadReceipt.single(
     const receiptOriginalName = req.file ? req.file.originalname : null;
 
     const sqlInsert = `
-        INSERT INTO expenses (trip_id, category, amount, description, expense_date, receipt_file, receipt_original_name)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO expenses (trip_id, category, amount, currency, description, expense_date, receipt_file, receipt_original_name)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
     try {
-        await db.query(sqlInsert, [trip_id, category, parseFloat(amount), description, expense_date, receiptFile, receiptOriginalName]);
+        await db.query(sqlInsert, [trip_id, category, parseFloat(amount), normalizeCurrency(currency), description, expense_date, receiptFile, receiptOriginalName]);
         console.log("Expense added successfully");
         res.redirect(`/trips/${trip_id}/budget`);
     } catch (err) {
@@ -297,24 +309,25 @@ router.post('/:trip_id/budget/delete/:expense_id', checkExpensesAccess(), async 
 
 router.post('/:trip_id/budget/update/:expense_id', checkExpensesAccess(), uploadReceipt.single('receiptFile'), async (req, res) => {
     const { trip_id, expense_id } = req.params;
-    const { category, description, amount, expense_date } = req.body;
+    const { category, description, amount, currency, expense_date } = req.body;
+    const normalizedCurrency = normalizeCurrency(currency);
 
     let sql = `
         UPDATE expenses
-        SET category = ?, description = ?, amount = ?, expense_date = ?
+        SET category = ?, description = ?, amount = ?, currency = ?, expense_date = ?
         WHERE expense_id = ? AND trip_id = ?
     `;
-    let params = [category, description, parseFloat(amount), expense_date, expense_id, trip_id];
+    let params = [category, description, parseFloat(amount), normalizedCurrency, expense_date, expense_id, trip_id];
 
     // Only touch the receipt columns if a new file was actually uploaded,
     // so editing the other fields never clears an existing receipt.
     if (req.file) {
         sql = `
             UPDATE expenses
-            SET category = ?, description = ?, amount = ?, expense_date = ?, receipt_file = ?, receipt_original_name = ?
+            SET category = ?, description = ?, amount = ?, currency = ?, expense_date = ?, receipt_file = ?, receipt_original_name = ?
             WHERE expense_id = ? AND trip_id = ?
         `;
-        params = [category, description, parseFloat(amount), expense_date, req.file.key, req.file.originalname, expense_id, trip_id];
+        params = [category, description, parseFloat(amount), normalizedCurrency, expense_date, req.file.key, req.file.originalname, expense_id, trip_id];
     }
 
     try {
@@ -405,19 +418,19 @@ router.post('/:trip_id/budget/scan-receipt', checkExpensesAccess(), uploadReceip
 
 router.post('/:trip_id/budget/scan-receipt/confirm', checkExpensesAccess(), async (req, res) => {
     const { trip_id } = req.params;
-    const { category, amount, description, expense_date, file_name, original_name } = req.body;
+    const { category, amount, currency, description, expense_date, file_name, original_name } = req.body;
 
     if (!category || !amount || !expense_date) {
         return res.status(400).send("❌ Missing required fields.");
     }
 
     const sql = `
-        INSERT INTO expenses (trip_id, category, amount, description, expense_date, receipt_file, receipt_original_name)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO expenses (trip_id, category, amount, currency, description, expense_date, receipt_file, receipt_original_name)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
     try {
-        await db.query(sql, [trip_id, category, parseFloat(amount), description, expense_date, file_name || null, original_name || null]);
+        await db.query(sql, [trip_id, category, parseFloat(amount), normalizeCurrency(currency), description, expense_date, file_name || null, original_name || null]);
         res.redirect(`/trips/${trip_id}/budget`);
     } catch (err) {
         console.error("❌ Failed to save scanned expense:", err);

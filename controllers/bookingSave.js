@@ -44,9 +44,10 @@ async function insertSelectedExtras(tripId, body) {
 
     for (const item of expenses) {
         if (!item.include) continue;
+        const currency = /^[A-Za-z]{3}$/.test((item.currency || '').trim()) ? item.currency.trim().toUpperCase() : 'USD';
         await db.query(
-            "INSERT INTO expenses (trip_id, category, amount, description, expense_date) VALUES (?, ?, ?, ?, ?)",
-            [tripId, item.category, parseFloat(item.amount) || 0, item.description || null, item.expense_date || null]
+            "INSERT INTO expenses (trip_id, category, amount, currency, description, expense_date) VALUES (?, ?, ?, ?, ?, ?)",
+            [tripId, item.category, parseFloat(item.amount) || 0, currency, item.description || null, item.expense_date || null]
         );
     }
 }

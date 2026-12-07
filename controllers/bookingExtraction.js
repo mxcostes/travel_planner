@@ -50,6 +50,7 @@ const EXTRACTION_TOOL = {
                     properties: {
                         category: { type: 'string', enum: ['Transportation', 'Lodging', 'Food', 'Activities', 'Miscellaneous'] },
                         amount: { type: 'number' },
+                        currency: { type: ['string', 'null'], description: '3-letter ISO 4217 currency code, e.g. USD, EUR, JPY. Null if not stated (assume USD).' },
                         description: { type: ['string', 'null'] },
                         expense_date: { type: ['string', 'null'], description: 'YYYY-MM-DD' }
                     },
@@ -179,6 +180,7 @@ const PLAN_EXTRACTION_TOOL = {
                     properties: {
                         category: { type: 'string', enum: ['Transportation', 'Lodging', 'Food', 'Activities', 'Miscellaneous'] },
                         amount: { type: 'number' },
+                        currency: { type: ['string', 'null'], description: '3-letter ISO 4217 currency code, e.g. USD, EUR, JPY. Null if not stated (assume USD).' },
                         description: { type: ['string', 'null'] },
                         expense_date: { type: ['string', 'null'], description: 'YYYY-MM-DD' }
                     },
@@ -265,6 +267,7 @@ const RECEIPT_EXTRACTION_TOOL = {
         properties: {
             category: { type: 'string', enum: ['Transportation', 'Lodging', 'Food', 'Activities', 'Miscellaneous'] },
             amount: { type: 'number', description: 'The total amount paid, as shown on the receipt.' },
+            currency: { type: ['string', 'null'], description: '3-letter ISO 4217 currency code, e.g. USD, EUR, JPY, inferred from a symbol or code on the receipt. Null if not stated (assume USD).' },
             description: { type: ['string', 'null'], description: 'A short description, e.g. the vendor/merchant name or what was purchased.' },
             expense_date: { type: ['string', 'null'], description: 'YYYY-MM-DD date of the purchase.' }
         },
@@ -288,7 +291,7 @@ async function extractExpenseFromReceipt(fileBuffer, mimeType) {
                 },
                 {
                     type: 'text',
-                    text: 'Extract the expense information from this receipt: category, total amount, a short description (vendor name or what was purchased), and the purchase date. If a field is not present, omit it or use null rather than guessing.'
+                    text: 'Extract the expense information from this receipt: category, total amount, currency, a short description (vendor name or what was purchased), and the purchase date. If a field is not present, omit it or use null rather than guessing.'
                 }
             ]
         }]

@@ -13,6 +13,7 @@
 
     <!-- Navigation Bar -->
     <%- include('../partials/navbar') %>
+    <%- include('../partials/currency_datalist') %>
 
     <div class="container mt-4" style="max-width: 800px;">
         <h3>Booking saved. Add to itinerary or expenses?</h3>
@@ -91,7 +92,11 @@
                                 <label class="form-label small">Amount</label>
                                 <input type="number" step="0.01" class="form-control form-control-sm" name="expenses[<%= i %>][amount]" value="<%= exp.amount || '' %>">
                             </div>
-                            <div class="col-md-3">
+                            <div class="col-md-1">
+                                <label class="form-label small">Currency</label>
+                                <input type="text" class="form-control form-control-sm" name="expenses[<%= i %>][currency]" value="<%= exp.currency || 'USD' %>" maxlength="3" list="currencyOptions" style="text-transform: uppercase;">
+                            </div>
+                            <div class="col-md-2">
                                 <label class="form-label small">Date</label>
                                 <input type="date" class="form-control form-control-sm" name="expenses[<%= i %>][expense_date]" value="<%= exp.expense_date || '' %>">
                             </div>

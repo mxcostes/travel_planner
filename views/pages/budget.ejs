@@ -12,6 +12,7 @@
 
 <!-- Navigation -->
 <%- include('../partials/navbar') %>
+<%- include('../partials/currency_datalist') %>
 
 <!-- Main Content -->
 <div class="container mt-4">
@@ -33,7 +34,14 @@
                         <option value="Miscellaneous">Miscellaneous</option>
                     </select>
                     <input type="text" class="form-control mb-2" name="description" placeholder="Description">
-                    <input type="number" class="form-control mb-2" name="amount" placeholder="Cost" step="0.01" required>
+                    <div class="row g-2 mb-2">
+                        <div class="col-8">
+                            <input type="number" class="form-control" name="amount" placeholder="Cost" step="0.01" required>
+                        </div>
+                        <div class="col-4">
+                            <input type="text" class="form-control" name="currency" placeholder="USD" value="USD" maxlength="3" list="currencyOptions" style="text-transform: uppercase;">
+                        </div>
+                    </div>
                     <input type="date" class="form-control mb-2" name="expense_date" required>
                     <label for="receiptFile" class="form-label small mb-1">Receipt (optional)</label>
                     <input type="file" class="form-control mb-2" id="receiptFile" name="receiptFile" accept="image/*,.pdf">
@@ -82,7 +90,10 @@
                                 <form action="/trips/<%= trip.trip_id %>/budget/update/<%= expense.expense_id %>" method="POST" enctype="multipart/form-data">
                                     <td><input type="text" name="category" class="form-control" value="<%= expense.category %>"></td>
                                     <td><input type="text" name="description" class="form-control" value="<%= expense.description || '' %>"></td>
-                                    <td><input type="number" step="0.01" name="amount" class="form-control" value="<%= parseFloat(expense.amount).toFixed(2) %>"></td>
+                                    <td>
+                                        <input type="number" step="0.01" name="amount" class="form-control mb-1" value="<%= parseFloat(expense.amount).toFixed(2) %>">
+                                        <input type="text" name="currency" class="form-control form-control-sm" value="<%= expense.currency %>" maxlength="3" list="currencyOptions" style="text-transform: uppercase;">
+                                    </td>
                                     <td><input type="date" name="expense_date" class="form-control" value="<%= expense.expense_date.toISOString().split('T')[0] %>"></td>
                                     <td>
                                         <% if (expense.receipt_file) { %>
@@ -98,7 +109,7 @@
                             <% } else { %>
                                 <td><%= expense.category %></td>
                                 <td><%= expense.description || '-' %></td>
-                                <td>$<%= (parseFloat(expense.amount) || 0).toFixed(2) %></td>
+                                <td><%= (parseFloat(expense.amount) || 0).toFixed(2) %> <%= expense.currency %></td>
                                 <td><%= expense.formattedDate %></td>
                                 <td>
                                     <% if (expense.receipt_file) { %>
@@ -133,7 +144,9 @@
                 <% Object.keys(expenseSummary.byCategory).forEach(category => { %>
                     <div class="card p-2 my-2">
                         <strong><%= category %></strong>
-                        <p>$<%= expenseSummary.byCategory[category].toFixed(2) %></p>
+                        <% Object.keys(expenseSummary.byCategory[category]).forEach(currency => { %>
+                            <p class="mb-0"><%= expenseSummary.byCategory[category][currency].toFixed(2) %> <%= currency %></p>
+                        <% }); %>
                     </div>
                 <% }); %>
             </div>
@@ -142,7 +155,9 @@
                 <% Object.keys(expenseSummary.byDate).forEach(date => { %>
                     <div class="card p-2 my-2">
                         <strong><%= date %></strong>
-                        <p>$<%= expenseSummary.byDate[date].toFixed(2) %></p>
+                        <% Object.keys(expenseSummary.byDate[date]).forEach(currency => { %>
+                            <p class="mb-0"><%= expenseSummary.byDate[date][currency].toFixed(2) %> <%= currency %></p>
+                        <% }); %>
                     </div>
                 <% }); %>
             </div>
@@ -168,8 +183,9 @@
             </div>
             <div class="modal-body">
                 <h6>Add Expense</h6>
-                <p>Pick a category, add a description and amount, and a date. Attach a photo or PDF of the receipt
-                    if you have one. It lands straight in the table and the breakdown below.</p>
+                <p>Pick a category, add a description, amount and currency (defaults to USD - type any 3-letter
+                    code, e.g. EUR or JPY), and a date. Attach a photo or PDF of the receipt if you have one. It
+                    lands straight in the table and the breakdown below.</p>
                 <h6>Scan Receipt</h6>
                 <p>Upload a photo or PDF instead and Claude will read it and fill in the category, amount,
                     description and date for you - review and edit before it's saved, and the receipt itself is
@@ -179,7 +195,8 @@
                     receipt icon (<i class="bi bi-receipt"></i>) opens the attached file in a new tab. Each row's
                     amount counts toward the totals on the right.</p>
                 <h6>Spending Breakdown</h6>
-                <p>Switch between totals by category and totals by date to see where the budget is going.</p>
+                <p>Switch between totals by category and totals by date to see where the budget is going. Amounts
+                    in different currencies are kept separate rather than added together.</p>
                 <h6>Email Import</h6>
                 <p class="mb-0">Forwarding a booking confirmation to your personal Kosmos address (under "Email
                     Import" in the menu) can also pull out cost line-items from that document, which you can review

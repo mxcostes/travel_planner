@@ -77,6 +77,7 @@ CREATE TABLE `expenses` (
   `trip_id` int NOT NULL,
   `category` varchar(50) NOT NULL,
   `amount` decimal(10,2) NOT NULL,
+  `currency` char(3) NOT NULL DEFAULT 'USD',
   `description` text,
   `expense_date` date NOT NULL,
   `receipt_file` varchar(255) DEFAULT NULL,
