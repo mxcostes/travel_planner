@@ -38,7 +38,7 @@ async function insertSelectedExtras(tripId, body) {
         if (!item.include) continue;
         await db.query(
             "INSERT INTO itinerary (trip_id, activity_type, activity_name, activity_date, start_time, location, details) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            [tripId, item.activity_type, item.activity_name, item.activity_date, item.start_time || null, item.location || null, item.details || null]
+            [tripId, item.activity_type, item.activity_name, item.activity_date || null, item.start_time || null, item.location || null, item.details || null]
         );
     }
 
