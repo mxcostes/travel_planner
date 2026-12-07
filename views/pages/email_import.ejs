@@ -26,6 +26,9 @@
                     value="<%= forwardingToken %>@<%= importDomain %>">
                 <button class="btn btn-outline-secondary" type="button" onclick="copyAddress()">Copy</button>
             </div>
+            <button type="button" class="btn btn-link btn-sm text-start p-0 mt-2" data-bs-toggle="modal" data-bs-target="#autoForwardModal">
+                Want this done automatically? Set up auto-forwarding with a free Google script &raquo;
+            </button>
         </div>
 
         <h5>Pending Review</h5>
@@ -54,12 +57,97 @@
         <% } %>
     </div>
 
+    <!-- Auto-Forward Setup Modal -->
+    <div class="modal fade" id="autoForwardModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Auto-forward with Google Apps Script</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p>
+                        If you'd rather not forward each booking email by hand, Gmail can do it for you with a
+                        free script that runs in your own Google account - nothing leaves Google except the
+                        emails you choose to forward.
+                    </p>
+                    <ol>
+                        <li>
+                            In Gmail, open the search bar's dropdown (or Settings &rarr; Filters and Blocked
+                            Addresses &rarr; Create a new filter) and use <strong>Has the words</strong> to match
+                            confirmations by keyword rather than sender, since bookings come from dozens of
+                            different airlines, hotels and travel sites:
+                            <pre class="p-2 bg-light border rounded small mt-2 mb-2" style="white-space: pre-wrap;">(confirmation OR reservation OR itinerary OR "e-ticket" OR eticket OR "boarding pass" OR "booking confirmed") (flight OR hotel OR trip OR reservation OR booking) -unsubscribe -"% off" -sale -newsletter -deal</pre>
+                            Add <code>-from:somesender.com</code> for any specific sender you want to keep out.
+                            Paste the query into the search bar first to check the results before saving it as a
+                            filter - adjust the keywords until the list looks like real confirmations. You can also
+                            split this into separate filters (e.g. one for flights, one for hotels) for more
+                            precision.
+                        </li>
+                        <li>
+                            Create the filter from those search results and check <strong>Apply the label</strong>
+                            &rarr; <code>Travel-Forward</code> (create it if it doesn't exist yet). Leave
+                            <strong>Skip the Inbox</strong> unchecked, and check <strong>Also apply filter to
+                            matching conversations</strong> if you want it to label confirmations already sitting
+                            in your inbox.
+                        </li>
+                        <li>Go to <a href="https://script.google.com" target="_blank" rel="noopener">script.google.com</a>
+                            and create a new project.</li>
+                        <li>Paste in the script below (your import address is already filled in), then save.</li>
+                        <li>Click <strong>Run</strong> once on <code>forwardLabeledTravelEmails</code> and approve
+                            the Gmail permission it asks for.</li>
+                        <li>Open <strong>Triggers</strong> (clock icon) &rarr; <strong>Add Trigger</strong> &rarr;
+                            set it to run <code>forwardLabeledTravelEmails</code> on a time-driven schedule, every
+                            5-10 minutes.</li>
+                    </ol>
+                    <p class="text-muted small">
+                        From then on, any email you label <code>Travel-Forward</code> gets forwarded to Kosmos
+                        automatically and the label is removed so it won't be sent twice.
+                    </p>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label small text-muted mb-0">Script</label>
+                        <button class="btn btn-outline-secondary btn-sm" type="button" onclick="copyScript()">Copy script</button>
+                    </div>
+                    <pre id="autoForwardScript" class="p-3 bg-light border rounded small" style="white-space: pre-wrap;">// Kosmos auto-forward script
+//
+// Forwards any Gmail thread labeled "Travel-Forward" to your Kosmos import
+// address, then removes the label so it won't be forwarded again.
+
+const FORWARD_TO = '<%= forwardingToken %>@<%= importDomain %>';
+const LABEL_NAME = 'Travel-Forward';
+
+function forwardLabeledTravelEmails() {
+  const label = GmailApp.getUserLabelByName(LABEL_NAME);
+  if (!label) return;
+
+  const threads = label.getThreads();
+  threads.forEach(function (thread) {
+    thread.getMessages().forEach(function (message) {
+      message.forward(FORWARD_TO);
+    });
+    thread.removeLabel(label);
+  });
+}</pre>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Got it</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script>
         function copyAddress() {
             const input = document.getElementById('importAddress');
             input.select();
             navigator.clipboard.writeText(input.value);
         }
+
+        function copyScript() {
+            const text = document.getElementById('autoForwardScript').innerText;
+            navigator.clipboard.writeText(text);
+        }
     </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
