@@ -10,6 +10,7 @@ const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const uploadReceiptMemory = require('../config/multerReceiptMemory');
 const { extractBookingFromPdf, extractItineraryFromPlanText, extractPackingListFromText, extractExpenseFromReceipt } = require('../controllers/bookingExtraction');
 const { insertBookingFromFields, insertSelectedExtras, insertSelectedPackingItems } = require('../controllers/bookingSave');
+const { computeSettleUp } = require('../controllers/settleUp');
 const axios = require('axios');
 const { checkTripAccess, checkExpensesAccess } = require('../middleware/tripAccess'); // Import middleware
 require('dotenv').config();
@@ -216,7 +217,19 @@ router.get('/:trip_id/budget', checkExpensesAccess(), async (req, res) => {
     const { trip_id } = req.params;
 
     const sqlTrip = "SELECT * FROM trips WHERE trip_id = ?";
-    const sqlExpenses = "SELECT * FROM expenses WHERE trip_id = ? ORDER BY expense_date DESC";
+    const sqlExpenses = `
+        SELECT e.*, u.username AS paid_by_username
+        FROM expenses e
+        LEFT JOIN users u ON e.paid_by_user_id = u.user_id
+        WHERE e.trip_id = ?
+        ORDER BY e.expense_date DESC
+    `;
+    const sqlTripMembers = `
+        SELECT users.user_id, users.username, trip_users.role, trip_users.hide_expenses
+        FROM trip_users
+        JOIN users ON trip_users.user_id = users.user_id
+        WHERE trip_users.trip_id = ?
+    `;
 
     try {
         const [tripResult] = await db.query(sqlTrip, [trip_id]);
@@ -232,6 +245,7 @@ router.get('/:trip_id/budget', checkExpensesAccess(), async (req, res) => {
         trip.formattedEndDate = new Date(trip.end_date).toLocaleDateString('en-US', options);
 
         const [expenses] = await db.query(sqlExpenses, [trip_id]);
+        const [tripMembers] = await db.query(sqlTripMembers, [trip_id]);
 
         // Grouped by currency too - summing across currencies would produce a
         // meaningless total, so each breakdown entry keeps its totals separate.
@@ -251,11 +265,18 @@ router.get('/:trip_id/budget', checkExpensesAccess(), async (req, res) => {
                 (summary.byDate[expense.formattedDate][currency] || 0) + expenseAmount;
         });
 
+        // Members who opted out of expenses altogether aren't part of the
+        // split pool - they can't even see this page (see checkExpensesAccess).
+        const splitMembers = tripMembers.filter(m => m.role === 'owner' || !m.hide_expenses);
+        const settleUp = splitMembers.length > 1 ? computeSettleUp(expenses, splitMembers) : {};
+
         res.render('pages/budget', {
             user: req.session.user || { username: "Guest" },
             trip,
             expenses,
             expenseSummary: summary,
+            tripMembers,
+            settleUp,
             apiKey: process.env.GOOGLE_API_KEY,
             edit: req.query.edit // ✅ Pass edit param to the template
         });
@@ -269,7 +290,7 @@ router.get('/:trip_id/budget', checkExpensesAccess(), async (req, res) => {
 // ✍️ Route to Add a New Expense
 router.post('/:trip_id/budget/add', checkExpensesAccess(), uploadReceipt.single('receiptFile'), async (req, res) => {
     const { trip_id } = req.params;
-    const { category, amount, currency, description, expense_date } = req.body;
+    const { category, amount, currency, description, expense_date, paid_by_user_id } = req.body;
 
     if (!category || !amount || !expense_date) {
         return res.status(400).send("❌ Missing required fields.");
@@ -277,14 +298,15 @@ router.post('/:trip_id/budget/add', checkExpensesAccess(), uploadReceipt.single(
 
     const receiptFile = req.file ? req.file.key : null;
     const receiptOriginalName = req.file ? req.file.originalname : null;
+    const paidBy = paid_by_user_id ? parseInt(paid_by_user_id, 10) : (req.session.user?.id || null);
 
     const sqlInsert = `
-        INSERT INTO expenses (trip_id, category, amount, currency, description, expense_date, receipt_file, receipt_original_name)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO expenses (trip_id, category, amount, currency, paid_by_user_id, description, expense_date, receipt_file, receipt_original_name)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
     try {
-        await db.query(sqlInsert, [trip_id, category, parseFloat(amount), normalizeCurrency(currency), description, expense_date, receiptFile, receiptOriginalName]);
+        await db.query(sqlInsert, [trip_id, category, parseFloat(amount), normalizeCurrency(currency), paidBy, description, expense_date, receiptFile, receiptOriginalName]);
         console.log("Expense added successfully");
         res.redirect(`/trips/${trip_id}/budget`);
     } catch (err) {
@@ -309,25 +331,26 @@ router.post('/:trip_id/budget/delete/:expense_id', checkExpensesAccess(), async 
 
 router.post('/:trip_id/budget/update/:expense_id', checkExpensesAccess(), uploadReceipt.single('receiptFile'), async (req, res) => {
     const { trip_id, expense_id } = req.params;
-    const { category, description, amount, currency, expense_date } = req.body;
+    const { category, description, amount, currency, expense_date, paid_by_user_id } = req.body;
     const normalizedCurrency = normalizeCurrency(currency);
+    const paidBy = paid_by_user_id ? parseInt(paid_by_user_id, 10) : null;
 
     let sql = `
         UPDATE expenses
-        SET category = ?, description = ?, amount = ?, currency = ?, expense_date = ?
+        SET category = ?, description = ?, amount = ?, currency = ?, paid_by_user_id = ?, expense_date = ?
         WHERE expense_id = ? AND trip_id = ?
     `;
-    let params = [category, description, parseFloat(amount), normalizedCurrency, expense_date, expense_id, trip_id];
+    let params = [category, description, parseFloat(amount), normalizedCurrency, paidBy, expense_date, expense_id, trip_id];
 
     // Only touch the receipt columns if a new file was actually uploaded,
     // so editing the other fields never clears an existing receipt.
     if (req.file) {
         sql = `
             UPDATE expenses
-            SET category = ?, description = ?, amount = ?, currency = ?, expense_date = ?, receipt_file = ?, receipt_original_name = ?
+            SET category = ?, description = ?, amount = ?, currency = ?, paid_by_user_id = ?, expense_date = ?, receipt_file = ?, receipt_original_name = ?
             WHERE expense_id = ? AND trip_id = ?
         `;
-        params = [category, description, parseFloat(amount), normalizedCurrency, expense_date, req.file.key, req.file.originalname, expense_id, trip_id];
+        params = [category, description, parseFloat(amount), normalizedCurrency, paidBy, expense_date, req.file.key, req.file.originalname, expense_id, trip_id];
     }
 
     try {
@@ -425,12 +448,12 @@ router.post('/:trip_id/budget/scan-receipt/confirm', checkExpensesAccess(), asyn
     }
 
     const sql = `
-        INSERT INTO expenses (trip_id, category, amount, currency, description, expense_date, receipt_file, receipt_original_name)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO expenses (trip_id, category, amount, currency, paid_by_user_id, description, expense_date, receipt_file, receipt_original_name)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
     try {
-        await db.query(sql, [trip_id, category, parseFloat(amount), normalizeCurrency(currency), description, expense_date, file_name || null, original_name || null]);
+        await db.query(sql, [trip_id, category, parseFloat(amount), normalizeCurrency(currency), req.session.user?.id || null, description, expense_date, file_name || null, original_name || null]);
         res.redirect(`/trips/${trip_id}/budget`);
     } catch (err) {
         console.error("❌ Failed to save scanned expense:", err);
@@ -969,7 +992,7 @@ router.post('/:trip_id/bookings/:booking_id/import-extras', async (req, res) => 
     const { trip_id } = req.params;
 
     try {
-        await insertSelectedExtras(trip_id, req.body);
+        await insertSelectedExtras(trip_id, req.body, req.session.user?.id);
         res.redirect(`/trips/${trip_id}/bookings`);
     } catch (err) {
         console.error("❌ Failed to import extracted items:", err);
@@ -1030,7 +1053,7 @@ router.post('/:trip_id/itinerary/import/confirm', async (req, res) => {
     const { trip_id } = req.params;
 
     try {
-        await insertSelectedExtras(trip_id, req.body);
+        await insertSelectedExtras(trip_id, req.body, req.session.user?.id);
         res.redirect(`/trips/${trip_id}/itinerary`);
     } catch (err) {
         console.error("❌ Failed to import itinerary:", err);

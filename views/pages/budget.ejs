@@ -43,6 +43,12 @@
                         </div>
                     </div>
                     <input type="date" class="form-control mb-2" name="expense_date" required>
+                    <label for="paidByAdd" class="form-label small mb-1">Paid by</label>
+                    <select class="form-select mb-2" id="paidByAdd" name="paid_by_user_id">
+                        <% tripMembers.forEach(function(member) { %>
+                            <option value="<%= member.user_id %>" <%= member.user_id === user.id ? 'selected' : '' %>><%= member.username %></option>
+                        <% }); %>
+                    </select>
                     <label for="receiptFile" class="form-label small mb-1">Receipt (optional)</label>
                     <input type="file" class="form-control mb-2" id="receiptFile" name="receiptFile" accept="image/*,.pdf">
                     <button type="submit" class="btn btn-primary w-100">Add Expense</button>
@@ -75,6 +81,7 @@
                         <th>Category</th>
                         <th>Description</th>
                         <th>Amount</th>
+                        <th>Paid By</th>
                         <th>Date</th>
                         <th>Receipt</th>
                     </tr>
@@ -94,6 +101,13 @@
                                         <input type="number" step="0.01" name="amount" class="form-control mb-1" value="<%= parseFloat(expense.amount).toFixed(2) %>">
                                         <input type="text" name="currency" class="form-control form-control-sm" value="<%= expense.currency %>" maxlength="3" list="currencyOptions" style="text-transform: uppercase;">
                                     </td>
+                                    <td>
+                                        <select class="form-select form-select-sm" name="paid_by_user_id">
+                                            <% tripMembers.forEach(function(member) { %>
+                                                <option value="<%= member.user_id %>" <%= member.user_id === expense.paid_by_user_id ? 'selected' : '' %>><%= member.username %></option>
+                                            <% }); %>
+                                        </select>
+                                    </td>
                                     <td><input type="date" name="expense_date" class="form-control" value="<%= expense.expense_date.toISOString().split('T')[0] %>"></td>
                                     <td>
                                         <% if (expense.receipt_file) { %>
@@ -110,6 +124,7 @@
                                 <td><%= expense.category %></td>
                                 <td><%= expense.description || '-' %></td>
                                 <td><%= (parseFloat(expense.amount) || 0).toFixed(2) %> <%= expense.currency %></td>
+                                <td><%= expense.paid_by_username || '-' %></td>
                                 <td><%= expense.formattedDate %></td>
                                 <td>
                                     <% if (expense.receipt_file) { %>
@@ -161,6 +176,33 @@
                     </div>
                 <% }); %>
             </div>
+
+            <% if (Object.keys(settleUp).length > 0) { %>
+                <h5 class="mt-4">
+                    Settle Up
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#settleUpHelpModal" title="How does Settle Up work?">
+                        <i class="bi bi-question-circle"></i>
+                    </button>
+                </h5>
+                <% Object.keys(settleUp).forEach(function(currency) { %>
+                    <div class="card p-2 my-2">
+                        <strong><%= currency %></strong>
+                        <% if (settleUp[currency].transactions.length === 0 && settleUp[currency].unattributedAmount < 0.01) { %>
+                            <p class="mb-0 text-muted small">Everyone's even.</p>
+                        <% } else { %>
+                            <% settleUp[currency].transactions.forEach(function(txn) { %>
+                                <p class="mb-1 small"><%= txn.from %> owes <%= txn.to %> <%= txn.amount.toFixed(2) %> <%= currency %></p>
+                            <% }); %>
+                            <% if (settleUp[currency].unattributedAmount >= 0.01) { %>
+                                <p class="mb-0 text-muted small">
+                                    <%= settleUp[currency].unattributedAmount.toFixed(2) %> <%= currency %> isn't
+                                    marked as paid by anyone yet - edit those expenses to add who paid.
+                                </p>
+                            <% } %>
+                        <% } %>
+                    </div>
+                <% }); %>
+            <% } %>
         </div>
     </div>
 </div>
@@ -184,8 +226,8 @@
             <div class="modal-body">
                 <h6>Add Expense</h6>
                 <p>Pick a category, add a description, amount and currency (defaults to USD - type any 3-letter
-                    code, e.g. EUR or JPY), and a date. Attach a photo or PDF of the receipt if you have one. It
-                    lands straight in the table and the breakdown below.</p>
+                    code, e.g. EUR or JPY), who paid for it, and a date. Attach a photo or PDF of the receipt if
+                    you have one. It lands straight in the table and the breakdown below.</p>
                 <h6>Scan Receipt</h6>
                 <p>Upload a photo or PDF instead and Claude will read it and fill in the category, amount,
                     description and date for you - review and edit before it's saved, and the receipt itself is
@@ -201,6 +243,29 @@
                 <p class="mb-0">Forwarding a booking confirmation to your personal Kosmos address (under "Email
                     Import" in the menu) can also pull out cost line-items from that document, which you can review
                     and add here - no manual entry needed.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Got it</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Settle Up Help Modal -->
+<div class="modal fade" id="settleUpHelpModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">How Settle Up works</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Every expense is split evenly across everyone on this trip who can see expenses, and credited to
+                    whoever you marked as having paid for it. Settle Up compares what each person paid against
+                    their even share and shows the smallest set of payments needed to even everyone out.</p>
+                <p class="mb-0">It's calculated separately per currency, same as the Spending Breakdown - amounts
+                    in different currencies are never combined. Only appears once a trip has more than one person
+                    who can see expenses.</p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Got it</button>

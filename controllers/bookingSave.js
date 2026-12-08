@@ -30,7 +30,9 @@ async function insertBookingFromFields(tripId, fields) {
 
 // Shared by the booking-extras review and the pasted-itinerary-plan review:
 // save whichever extracted itinerary/expense items the user checked off.
-async function insertSelectedExtras(tripId, body) {
+// paidByUserId attributes any imported expense to whoever imported it - they
+// can reassign it to another trip member afterward from the budget page.
+async function insertSelectedExtras(tripId, body, paidByUserId) {
     const itinerary = Object.values(body.itinerary || {});
     const expenses = Object.values(body.expenses || {});
 
@@ -46,8 +48,8 @@ async function insertSelectedExtras(tripId, body) {
         if (!item.include) continue;
         const currency = /^[A-Za-z]{3}$/.test((item.currency || '').trim()) ? item.currency.trim().toUpperCase() : 'USD';
         await db.query(
-            "INSERT INTO expenses (trip_id, category, amount, currency, description, expense_date) VALUES (?, ?, ?, ?, ?, ?)",
-            [tripId, item.category, parseFloat(item.amount) || 0, currency, item.description || null, item.expense_date || null]
+            "INSERT INTO expenses (trip_id, category, amount, currency, paid_by_user_id, description, expense_date) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            [tripId, item.category, parseFloat(item.amount) || 0, currency, paidByUserId || null, item.description || null, item.expense_date || null]
         );
     }
 }

@@ -78,13 +78,16 @@ CREATE TABLE `expenses` (
   `category` varchar(50) NOT NULL,
   `amount` decimal(10,2) NOT NULL,
   `currency` char(3) NOT NULL DEFAULT 'USD',
+  `paid_by_user_id` int DEFAULT NULL,
   `description` text,
   `expense_date` date NOT NULL,
   `receipt_file` varchar(255) DEFAULT NULL,
   `receipt_original_name` varchar(255) DEFAULT NULL,
   PRIMARY KEY (`expense_id`),
   KEY `trip_id` (`trip_id`),
-  CONSTRAINT `expenses_ibfk_1` FOREIGN KEY (`trip_id`) REFERENCES `trips` (`trip_id`) ON DELETE CASCADE
+  KEY `paid_by_user_id` (`paid_by_user_id`),
+  CONSTRAINT `expenses_ibfk_1` FOREIGN KEY (`trip_id`) REFERENCES `trips` (`trip_id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_expenses_paid_by` FOREIGN KEY (`paid_by_user_id`) REFERENCES `users` (`user_id`) ON DELETE SET NULL
 ) ENGINE=InnoDB AUTO_INCREMENT=14 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
