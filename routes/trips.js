@@ -702,6 +702,49 @@ router.get('/:trip_id/itinerary', async (req, res) => {
     }
 });
 
+// Browse affiliate activity links for every destination in this trip - its
+// start/end locations plus any itinerary stop with its own location, so a
+// multi-city trip gets a link per stop instead of just the one endpoint.
+router.get('/:trip_id/activities', async (req, res) => {
+    const { trip_id } = req.params;
+
+    const tripSql = "SELECT * FROM trips WHERE trip_id = ?";
+    const locationsSql = `
+        SELECT DISTINCT location FROM itinerary
+        WHERE trip_id = ? AND location IS NOT NULL AND location != ''
+        ORDER BY location ASC
+    `;
+
+    try {
+        const [tripResult] = await db.query(tripSql, [trip_id]);
+        if (tripResult.length === 0) {
+            return res.status(404).send("Trip not found.");
+        }
+        const trip = tripResult[0];
+
+        const [locationRows] = await db.query(locationsSql, [trip_id]);
+
+        const seen = new Set();
+        const destinations = [];
+        [trip.start_location, trip.end_location, ...locationRows.map(r => r.location)].forEach(loc => {
+            if (!loc) return;
+            const key = loc.trim().toLowerCase();
+            if (seen.has(key)) return;
+            seen.add(key);
+            destinations.push(loc);
+        });
+
+        res.render('pages/activities', {
+            user: req.session.user || { username: "Guest" },
+            trip,
+            destinations
+        });
+    } catch (err) {
+        console.error("❌ Failed to load activities page:", err);
+        res.status(500).send("❌ Failed to load activities page.");
+    }
+});
+
 // ✍️ Add Activity to Itinerary with Correct Duration
 router.post('/:trip_id/itinerary/add', async (req, res) => {
     const { trip_id } = req.params;
@@ -764,7 +807,11 @@ router.post('/:trip_id/itinerary/delete/:activity_id', async (req, res) => {
 
 router.post('/:trip_id/estimate-drive-time', async (req, res) => {
     const { start, end } = req.body;
-    const apiKey = process.env.GOOGLE_API_KEY;
+    // GOOGLE_API_KEY is restricted by HTTP referrer for the client-side Maps
+    // JS/Places Autocomplete embedded in page source - that restriction makes
+    // Google reject it for this server-to-server call, which never carries a
+    // Referer header. This needs its own key with no referrer restriction.
+    const apiKey = process.env.GOOGLE_SERVER_API_KEY || process.env.GOOGLE_API_KEY;
 
     console.log(`🚀 Received start: ${start}, end: ${end}`);
     if (!start || !end) {

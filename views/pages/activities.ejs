@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Explore Activities - Kosmos</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+
+    <!-- Navigation Bar -->
+    <%- include('../partials/navbar') %>
+
+    <div class="container mt-4" style="max-width: 700px;">
+        <h3>Explore Activities</h3>
+        <p class="text-muted">
+            Tours and activities for <strong><%= trip.trip_name %></strong>, pulled together from this trip's
+            destinations.
+        </p>
+
+        <% const sampleLink = affiliates.activities(destinations[0] || trip.end_location); %>
+        <% if (!sampleLink) { %>
+            <div class="card p-3">
+                <p class="mb-0 text-muted">Activity links aren't set up yet - check back soon.</p>
+            </div>
+        <% } else { %>
+            <% destinations.forEach(function(destination) { %>
+                <% const link = affiliates.activities(destination); %>
+                <% if (link) { %>
+                    <div class="card p-3 mb-3">
+                        <h5>Things to do in <%= destination %></h5>
+                        <a href="<%= link %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-primary">Browse activities</a>
+                        <p class="small text-muted mt-2 mb-0">Affiliate link - we may earn a commission at no cost to you.</p>
+                    </div>
+                <% } %>
+            <% }); %>
+
+            <div class="card p-3 mb-3 bg-light">
+                <h5>Somewhere else on this trip?</h5>
+                <p class="mb-2">Search a specific city or stop.</p>
+                <form id="activity-search" class="d-flex gap-2">
+                    <input type="text" id="activity-destination" class="form-control" placeholder="City or destination" required>
+                    <button type="submit" class="btn btn-outline-primary">Browse</button>
+                </form>
+                <p class="small text-muted mt-2 mb-0">Opens a partner site in a new tab. Affiliate link - we may earn a commission at no cost to you. See our <a href="/affiliate-disclosure">affiliate disclosure</a>.</p>
+            </div>
+            <script>
+                document.getElementById('activity-search').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    var dest = document.getElementById('activity-destination').value.trim();
+                    if (!dest) return;
+                    var url = <%- JSON.stringify(affiliates.activities('DESTINATION_TOKEN')) %>.replace('DESTINATION_TOKEN', encodeURIComponent(dest));
+                    window.open(url, '_blank', 'noopener,noreferrer');
+                });
+            </script>
+        <% } %>
+
+        <a href="/trips/<%= trip.trip_id %>/itinerary" class="btn btn-secondary">Back to Itinerary</a>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
