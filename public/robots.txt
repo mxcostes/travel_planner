@@ -1,0 +1,8 @@
+User-agent: *
+Disallow: /trips/
+Disallow: /trip_add
+Disallow: /auth/
+Disallow: /email-import
+Allow: /
+
+Sitemap: https://travelplanner-production-1d24.up.railway.app/sitemap.xml
