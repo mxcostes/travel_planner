@@ -5,4 +5,4 @@ Disallow: /auth/
 Disallow: /email-import
 Allow: /
 
-Sitemap: https://travelplanner-production-1d24.up.railway.app/sitemap.xml
+Sitemap: https://kosmos.me.uk/sitemap.xml
