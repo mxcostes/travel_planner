@@ -164,3 +164,20 @@ body {
 /* #startEstimate, #endEstimate {
      margin-bottom: 40px; 
 } */
+/* Kosmos logo */
+.brand-logo {
+    width: 36px;
+    height: 36px;
+    object-fit: contain;
+}
+
+.auth-logo {
+    width: 120px;
+    height: auto;
+}
+
+.hero-logo {
+    width: 120px;
+    height: 120px;
+    object-fit: contain;
+}
