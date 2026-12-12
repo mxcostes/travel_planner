@@ -44,71 +44,53 @@
     <!-- Main Content Container -->
 
     <div class="container mt-4">
-        <div class="row">
-            <!-- Welcome Card -->
-            <div class="col-md-3">
-                <div class="card welcome-card">
-                    <!-- <img src="/images/welcome.jpg" class="card-img-top" alt="Welcome Image"> -->
-                    <div class="card-body">
-                        <h5 class="card-title">Welcome, <%= user.username %></h5>
-                        <p class="card-text">Plan your next adventure with Kosmos.</p>
-                        <a href="/trip_add" class="btn btn-primary">Add Trip</a>
-                    </div>
+        <% const tripCard = (title, route, list) => { %>
+            <div class="card trip-card dashboard-card">
+                <div class="card-body">
+                    <h5 class="card-title"><%= title %></h5>
+                    <p class="card-text">Manage and review your trips.</p>
+                    <a href="<%= route %>" class="text-light">View Trips</a>
+                    <h2><%= list.length %> trips</h2>
                 </div>
             </div>
+        <% } %>
+        <% const featuredTrip = (typeof currentTrip !== 'undefined' && currentTrip) ? currentTrip : nextTrip; %>
+        <% const isCurrent = featuredTrip && featuredTrip === (typeof currentTrip !== 'undefined' ? currentTrip : null); %>
 
-            <!-- Trip Summary Cards -->
-            <div class="col-md-8">
-                <div class="row">
-                    <% let tripCategories = ["Past Trips", "Upcoming Trips", "Unscheduled Trips" , "Shared Trips"]; %>
-                    <% let tripRoutes = ["/trips/past", "/trips/upcoming", "/trips/unscheduled", "/trips/shared"]; %>
-                    <% let tripData = [trips.pastTrips, trips.upcomingTrips, trips.unscheduledTrips, trips.sharedTrips]; %>
-            
-                    <% for(let i = 0; i < tripCategories.length; i++) { %>
-                        <div class="col-md-4">
-                            <div class="card trip-card">
-                                <div class="card-body">
-                                    <h5 class="card-title"><%= tripCategories[i] %></h5>
-                                    <p class="card-text">Manage and review your trips.</p>
-                                    <a href="<%= tripRoutes[i] %>" class="text-light">View Trips</a>
-                                    <h2><%= tripData[i].length %> trips</h2>
-                                </div>
-                            </div>
-                        </div>
-                    <% } %>
-                    <% if (currentTrip) { %>
-                        <div class="col-md-4">
-                            <div class="card next-trip-card">
-                                <div class="card-body">
-                                    <h5 class="card-title">Current Trip</h5>
-                                    <h5 class="card-title"><%= currentTrip.trip_name %></h5>
-                                    <p class="card-text">
-                                        <%= currentTrip.start_location %> - <%= currentTrip.end_location %><br>
-                                        <%= currentTrip.formatted_start_date %> - <%= currentTrip.formatted_end_date %><br>
-                                        Happening now
-                                    </p>
-                                    <a href="/trips/<%= currentTrip.trip_id %>" class="btn btn-primary">Go To Trip</a>
-                                </div>
-                            </div>
-                        </div>
-                    <% } else if (nextTrip) { %>
-                        <div class="col-md-4">
-                            <div class="card next-trip-card">
-                                <div class="card-body">
-                                    <h5 class="card-title">Next Trip</h5>
-                                    <h5 class="card-title"><%= nextTrip.trip_name %></h5>
-                                    <p class="card-text">
-                                        <%= nextTrip.start_location %> - <%= nextTrip.end_location %><br>
-                                        <%= nextTrip.formatted_start_date %> - <%= nextTrip.formatted_end_date %><br>
-                                        <%= nextTrip.days_until %> Days Away
-                                    </p>
-                                    <a href="/trips/<%= nextTrip.trip_id %>" class="btn btn-primary">Go To Trip</a>
-                                </div>
-                            </div>
-                        </div>
+        <div class="dashboard-grid">
+            <!-- Row 1: Welcome, Past, Upcoming -->
+            <div class="card welcome-card dashboard-card">
+                <div class="card-body">
+                    <h5 class="card-title">Welcome, <%= user.username %></h5>
+                    <p class="card-text">Plan your next adventure with Kosmos.</p>
+                    <a href="/trip_add" class="btn btn-primary">Add Trip</a>
+                </div>
+            </div>
+            <% tripCard("Past Trips", "/trips/past", trips.pastTrips) %>
+            <% tripCard("Upcoming Trips", "/trips/upcoming", trips.upcomingTrips) %>
+
+            <!-- Row 2: Current/Next trip, Shared, Unscheduled -->
+            <div class="card next-trip-card dashboard-card">
+                <div class="card-body">
+                    <% if (featuredTrip) { %>
+                        <h5 class="card-title"><%= isCurrent ? 'Current Trip' : 'Next Trip' %></h5>
+                        <h5 class="card-title"><%= featuredTrip.trip_name %></h5>
+                        <p class="card-text">
+                            <%= featuredTrip.start_location %> - <%= featuredTrip.end_location %><br>
+                            <%= featuredTrip.formatted_start_date %> - <%= featuredTrip.formatted_end_date %><br>
+                            <%= isCurrent ? 'Happening now' : featuredTrip.days_until + ' Days Away' %>
+                        </p>
+                        <a href="/trips/<%= featuredTrip.trip_id %>" class="btn btn-primary">Go To Trip</a>
+                    <% } else { %>
+                        <h5 class="card-title">Next Trip</h5>
+                        <p class="card-text">No upcoming trips yet.</p>
+                        <a href="/trip_add" class="btn btn-outline-primary">Plan a Trip</a>
                     <% } %>
                 </div>
             </div>
+            <% tripCard("Shared Trips", "/trips/shared", trips.sharedTrips) %>
+            <% tripCard("Unscheduled Trips", "/trips/unscheduled", trips.unscheduledTrips) %>
+        </div>
 
         <!-- Additional Features Row -->
 <!-- <div class="row mt-4">
