@@ -23,18 +23,26 @@
         </p>
 
         <% const sampleLink = affiliates.activities(destinations[0] || trip.end_location); %>
-        <% if (!sampleLink) { %>
+        <% const cardsEnabled = affiliates.activityCardsEnabled(); %>
+        <% if (!sampleLink && !cardsEnabled) { %>
             <div class="card p-3">
                 <p class="mb-0 text-muted">Activity links aren't set up yet - check back soon.</p>
             </div>
         <% } else { %>
             <% destinations.forEach(function(destination) { %>
                 <% const link = affiliates.activities(destination); %>
-                <% if (link) { %>
+                <% if (link || cardsEnabled) { %>
                     <div class="card p-3 mb-3">
                         <h5>Things to do in <%= destination %></h5>
-                        <a href="<%= link %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-primary">Browse activities</a>
-                        <p class="small text-muted mt-2 mb-0">Affiliate link - we may earn a commission at no cost to you.</p>
+                        <%# Cards replace this block's contents; the plain link stays if they don't load. %>
+                        <div <% if (cardsEnabled) { %>data-activity-cards data-trip-id="<%= trip.trip_id %>" data-destination="<%= destination %>" data-count="6" data-layout="grid"<% if (!link) { %> data-empty-text="No activities found for this stop yet."<% } %><% } %>>
+                            <% if (link) { %>
+                                <a href="<%= link %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-primary">Browse activities</a>
+                                <p class="small text-muted mt-2 mb-0">Affiliate link - we may earn a commission at no cost to you.</p>
+                            <% } else { %>
+                                <p class="small text-muted mb-0">Loading activities...</p>
+                            <% } %>
+                        </div>
                     </div>
                 <% } %>
             <% }); %>
@@ -43,19 +51,67 @@
                 <h5>Somewhere else on this trip?</h5>
                 <p class="mb-2">Search a specific city or stop.</p>
                 <form id="activity-search" class="d-flex gap-2">
-                    <input type="text" id="activity-destination" class="form-control" placeholder="City or destination" required>
+                    <input type="text" id="activity-destination" class="form-control" placeholder="City or destination" maxlength="200" required>
                     <button type="submit" class="btn btn-outline-primary">Browse</button>
                 </form>
-                <p class="small text-muted mt-2 mb-0">Opens a partner site in a new tab. Affiliate link - we may earn a commission at no cost to you. See our <a href="/affiliate-disclosure">affiliate disclosure</a>.</p>
+                <div id="activity-search-results" class="mt-3" hidden></div>
+                <p class="small text-muted mt-2 mb-0">Affiliate links - we may earn a commission at no cost to you. See our <a href="/affiliate-disclosure">affiliate disclosure</a>.</p>
             </div>
+            <% if (cardsEnabled) { %>
+                <script src="/js/activityCards.js"></script>
+            <% } %>
             <script>
-                document.getElementById('activity-search').addEventListener('submit', function (e) {
-                    e.preventDefault();
-                    var dest = document.getElementById('activity-destination').value.trim();
-                    if (!dest) return;
-                    var url = <%- JSON.stringify(affiliates.activities('DESTINATION_TOKEN')) %>.replace('DESTINATION_TOKEN', encodeURIComponent(dest));
-                    window.open(url, '_blank', 'noopener,noreferrer');
-                });
+                (function () {
+                    var tripId = <%- JSON.stringify(String(trip.trip_id)) %>;
+                    var linkTemplate = <%- JSON.stringify(affiliates.activities('DESTINATION_TOKEN')) %>;
+                    var results = document.getElementById('activity-search-results');
+                    var button = document.querySelector('#activity-search button');
+
+                    function openLink(dest) {
+                        if (!linkTemplate) return false;
+                        window.open(linkTemplate.replace('DESTINATION_TOKEN', encodeURIComponent(dest)), '_blank', 'noopener,noreferrer');
+                        return true;
+                    }
+
+                    document.getElementById('activity-search').addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        var dest = document.getElementById('activity-destination').value.trim();
+                        if (!dest) return;
+
+                        // No cards: keep the old behaviour of opening the partner search.
+                        if (!window.KosmosActivityCards) { openLink(dest); return; }
+
+                        results.hidden = false;
+                        results.replaceChildren();
+                        var heading = document.createElement('h6');
+                        heading.textContent = 'Things to do in ' + dest;
+                        var box = document.createElement('div');
+                        box.setAttribute('data-trip-id', tripId);
+                        box.setAttribute('data-destination', dest);
+                        box.setAttribute('data-count', '6');
+                        box.setAttribute('data-layout', 'grid');
+                        box.textContent = 'Loading activities...';
+                        results.append(heading, box);
+                        button.disabled = true;
+
+                        window.KosmosActivityCards.load(box).then(function (ok) {
+                            button.disabled = false;
+                            if (ok) return;
+                            box.textContent = '';
+                            if (linkTemplate) {
+                                var a = document.createElement('a');
+                                a.href = linkTemplate.replace('DESTINATION_TOKEN', encodeURIComponent(dest));
+                                a.target = '_blank';
+                                a.rel = 'sponsored noopener noreferrer';
+                                a.className = 'btn btn-primary btn-sm';
+                                a.textContent = 'Search activities on the partner site';
+                                box.append("We couldn't find activities for that place here. ", a);
+                            } else {
+                                box.textContent = "We couldn't find activities for that place. Try a nearby city.";
+                            }
+                        });
+                    });
+                })();
             </script>
         <% } %>
 

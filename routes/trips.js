@@ -14,7 +14,8 @@ const { computeSettleUp } = require('../controllers/settleUp');
 const { loadTripGaps, gapTouchesDate } = require('../controllers/tripGaps');
 const axios = require('axios');
 const { checkTripAccess, checkExpensesAccess } = require('../middleware/tripAccess'); // Import middleware
-const { aiLimiter, mapsLimiter } = require('../middleware/rateLimits');
+const { aiLimiter, mapsLimiter, activityCardsLimiter } = require('../middleware/rateLimits');
+const viator = require('../controllers/viator');
 require('dotenv').config();
 
 // Expense currency is free-typed (with a datalist of common codes), so
@@ -783,6 +784,30 @@ router.get('/:trip_id/activities', async (req, res) => {
         console.error("❌ Failed to load activities page:", err);
         res.status(500).send("❌ Failed to load activities page.");
     }
+});
+
+// Viator activity cards for one destination, fetched by public/js/activityCards.js.
+// Any trip member may read them (router.param above has already checked
+// membership). The destination is free text so the activities page's "somewhere
+// else?" search works too; it only ever reaches Viator as a search term.
+// { available: false } tells the page to keep its plain affiliate link.
+router.get('/:trip_id/activities/cards', activityCardsLimiter, async (req, res) => {
+    const destination = String(req.query.destination || '').trim().slice(0, 200);
+    if (!destination || !viator.isConfigured()) {
+        return res.json({ available: false });
+    }
+
+    const result = await viator.topActivities(destination, { count: req.query.count });
+    if (!result) {
+        return res.json({ available: false });
+    }
+
+    res.set('Cache-Control', 'private, max-age=600');
+    res.json({
+        available: true,
+        destination: { name: result.destination.name, url: result.destination.url },
+        products: result.products
+    });
 });
 
 // ✍️ Add Activity to Itinerary with Correct Duration

@@ -119,12 +119,18 @@
                     <!-- Activities List -->
                     <div class="list-group overflow-auto" style="height: 400px;">
                         <% const activitiesLink = affiliates.activities(trip.end_location); %>
-                        <% if (activities.length === 0 && activitiesLink) { %>
+                        <% const activityCards = affiliates.activityCardsEnabled() && trip.end_location; %>
+                        <% if (activities.length === 0 && (activitiesLink || activityCards)) { %>
                             <div class="list-group-item">
                                 <strong>Nothing planned for <%= selectedDateFormatted %></strong>
                                 <p class="mb-2">Find things to do in <%= trip.end_location %>.</p>
-                                <a href="<%= activitiesLink %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-sm btn-primary">Browse activities</a>
-                                <p class="small text-muted mt-2 mb-0">Affiliate link - we may earn a commission at no cost to you.</p>
+                                <%# Compact Viator cards replace the link below when they load. %>
+                                <div <% if (activityCards) { %>data-activity-cards data-trip-id="<%= trip.trip_id %>" data-destination="<%= trip.end_location %>" data-count="3" data-layout="compact"<% } %>>
+                                    <% if (activitiesLink) { %>
+                                        <a href="<%= activitiesLink %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-sm btn-primary">Browse activities</a>
+                                        <p class="small text-muted mt-2 mb-0">Affiliate link - we may earn a commission at no cost to you.</p>
+                                    <% } %>
+                                </div>
                             </div>
                         <% } %>
                         <% activities.forEach((activity)=> {
@@ -271,6 +277,9 @@
 
         <!-- Scripts -->
         <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+        <% if (affiliates.activityCardsEnabled()) { %>
+            <script src="/js/activityCards.js"></script>
+        <% } %>
         <script>
             document.getElementById('add-activity-form').addEventListener('submit', function (event) {
                 const existingDurationInput = document.getElementById('hidden-duration-input');
