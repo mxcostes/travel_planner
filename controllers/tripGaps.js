@@ -125,7 +125,9 @@ function findTripGaps(trip, bookings = [], itinerary = []) {
 
     // Days on which some travel is known to happen, from either source.
     const travelDays = new Set();
-    journeys.forEach(j => { for (let d = j.start; d <= j.end; d++) travelDays.add(d); });
+    // A transport booking happens on the day it departs and the day it
+    // arrives (or returns), not on every day in between.
+    journeys.forEach(j => { travelDays.add(j.start); travelDays.add(j.end); });
     itinerary
         .filter(a => isType({ accommodation_type: a.activity_type }, 'travel'))
         .forEach(a => { const d = toDay(a.activity_date); if (d !== null) travelDays.add(d); });
@@ -140,7 +142,10 @@ function findTripGaps(trip, bookings = [], itinerary = []) {
     const lodging = [];
     const nightCovered = (night) =>
         stays.some(s => s.start <= night && night < s.end) ||
-        journeys.some(j => j.start <= night && night < j.end); // overnight train/flight
+        // An overnight train/flight (arriving the day after it leaves) covers
+        // that one night. A longer range is a round trip or separate legs, so
+        // the nights in between still need somewhere to stay.
+        journeys.some(j => j.end === j.start + 1 && j.start === night);
 
     let gapStart = null;
     for (let night = tripStart; night <= tripEnd; night++) {

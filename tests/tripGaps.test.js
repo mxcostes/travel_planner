@@ -97,6 +97,25 @@ test('an overnight train covers the night it runs', () => {
     assert.equal(gaps.count, 0);
 });
 
+test('a round-trip flight booking does not cover the nights between its legs', () => {
+    const gaps = findTripGaps(trip, [
+        transport('2027-03-01', 'New York, NY, USA', 'Palermo, Italy', '2027-03-07')
+    ]);
+    assert.equal(gaps.lodging.length, 1);
+    assert.equal(gaps.lodging[0].checkIn, '2027-03-01');
+    assert.equal(gaps.lodging[0].checkOut, '2027-03-07');
+    assert.ok(gapTouchesDate(gaps.lodging[0], '2027-03-04'));
+});
+
+test('a long transport range does not mark the days in between as travel days', () => {
+    const gaps = findTripGaps(trip, [
+        transport('2027-03-01', 'New York, NY, USA', 'Palermo, Italy', '2027-03-07'),
+        lodging('2027-03-01', '2027-03-03', 'Palermo, Italy'),
+        lodging('2027-03-04', '2027-03-07', 'Taormina, Italy')
+    ]);
+    assert.deepEqual(gaps.transport.map(g => g.leg), ['between']);
+});
+
 test('trips without dates produce no gaps', () => {
     assert.equal(findTripGaps({ ...trip, start_date: null }, []).count, 0);
 });
