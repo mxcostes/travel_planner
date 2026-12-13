@@ -38,7 +38,8 @@ const signupLimiter = rateLimit({
     }
 });
 
-// Routes that call a paid API (Claude extraction, Google Distance Matrix).
+// Routes that call an outside API (Claude extraction, Google Distance Matrix,
+// Viator).
 // Keyed by user, not IP: every route this is used on sits behind the trip
 // access guard, so there is always a logged-in user.
 function paidApiLimiter({ windowMs, limit, message }) {
@@ -72,4 +73,13 @@ const mapsLimiter = paidApiLimiter({
     message: "Too many drive-time estimates. Please try again later."
 });
 
-module.exports = { loginLimiter, signupLimiter, aiLimiter, mapsLimiter };
+// Viator activity cards. Free to us, but Viator rate-limits partner keys, and
+// a busy activities page fires one request per destination. Most hits come
+// from controllers/viator.js's cache, so this only stops a runaway client.
+const activityCardsLimiter = paidApiLimiter({
+    windowMs: 60 * MINUTE,
+    limit: 200,
+    message: "Too many activity lookups. Please try again later."
+});
+
+module.exports = { loginLimiter, signupLimiter, aiLimiter, mapsLimiter, activityCardsLimiter };

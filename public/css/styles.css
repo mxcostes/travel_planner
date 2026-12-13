@@ -211,3 +211,8 @@ body {
 .booking-row {
     scroll-margin-top: 80px;
 }
+
+/* Viator activity cards (public/js/activityCards.js) */
+.activity-card { transition: box-shadow .15s ease, background-color .15s ease; }
+a.card.activity-card:hover { box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .12); }
+a.activity-card:not(.card):hover { background-color: rgba(0, 0, 0, .03); }

@@ -26,6 +26,13 @@ module.exports = {
         return fromTemplate(process.env.ACTIVITIES_AFFILIATE_URL, destination);
     },
 
+    // Whether views should ask /trips/:id/activities/cards for Viator
+    // activity cards (controllers/viator.js). The plain link above stays as
+    // the fallback when the API has nothing or is down.
+    activityCardsEnabled() {
+        return Boolean(process.env.VIATOR_API_KEY);
+    },
+
     insurance(destination) {
         return fromTemplate(process.env.INSURANCE_AFFILIATE_URL, destination);
     },
