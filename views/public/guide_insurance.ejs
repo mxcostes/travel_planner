@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include("../partials/guide_head", {
+        pageTitle: "Travel Insurance Basics for Prepaid Trips and Tours",
+        pageDescription: "A plain-language overview of what travel insurance typically covers for prepaid flights, hotels and tours, and the questions to ask before you buy a policy."
+    }) %>
+</head>
+<body>
+    <%- include("../partials/public_header") %>
+    <main class="container my-5" style="max-width: 800px;">
+        <h1>Travel Insurance Basics for Prepaid Trips and Tours</h1>
+        <p class="text-muted">Last updated: <%= updated %></p>
+
+        <p>The more of a trip you pay for in advance, the more you stand to lose if plans change. Travel insurance is one way to protect that money, but policies vary a lot, and the cheapest is not always the one that covers what you need. This guide explains the common parts of a policy in general terms so you know what to look for.</p>
+
+        <div class="alert alert-secondary small">This is general information, not advice on any specific policy. Cover, exclusions and claim rules vary between insurers and countries. Always read the policy wording before you buy, and contact the insurer if anything is unclear.</div>
+
+        <h3 class="mt-4">Start with what you have already paid</h3>
+        <p>List everything you have paid for that you could not get back: flights, non-refundable accommodation, tours, tickets and deposits. Then check which of those already have some protection:</p>
+        <ul>
+            <li><strong>Free cancellation bookings:</strong> if you can cancel without charge until a day or two before, you may not need insurance to cover that cost.</li>
+            <li><strong>Package holidays:</strong> in some countries these come with legal protections if the company fails.</li>
+            <li><strong>Card protections:</strong> some credit cards include travel cover or purchase protection. Check what yours actually covers rather than assuming.</li>
+        </ul>
+        <p>What is left is the amount you are deciding whether to insure.</p>
+
+        <h3 class="mt-4">The main parts of a typical policy</h3>
+        <ul>
+            <li><strong>Cancellation:</strong> reimburses prepaid, non-refundable costs if you have to cancel for a reason the policy covers, such as illness. "Changed my mind" is not usually covered.</li>
+            <li><strong>Curtailment:</strong> covers the unused part of the trip if you have to come home early for a covered reason.</li>
+            <li><strong>Medical expenses:</strong> often the most important part, especially in countries where healthcare for visitors is expensive. Check the limit and whether emergency repatriation is included.</li>
+            <li><strong>Delay and missed departure:</strong> help with extra costs when transport is delayed. Check how long a delay must be before it applies.</li>
+            <li><strong>Baggage and belongings:</strong> usually with a limit per item, which matters if you carry expensive equipment.</li>
+            <li><strong>Personal liability:</strong> if you accidentally injure someone or damage property.</li>
+        </ul>
+
+        <h3 class="mt-4">Questions to ask about tours and activities</h3>
+        <ul>
+            <li><strong>Are activities like yours covered?</strong> Many policies exclude or limit hazardous activities: diving, skiing, hiking above a certain altitude, motorbike hire. Some can be added for an extra cost.</li>
+            <li><strong>What if the tour operator cancels?</strong> Usually the operator refunds you directly, so check their terms first.</li>
+            <li><strong>What if weather stops the activity?</strong> Boat trips and mountain excursions are often cancelled for weather. The operator's own policy usually matters more here than your insurance.</li>
+            <li><strong>Is the cancellation limit high enough?</strong> Make sure it is at least the total you could lose.</li>
+        </ul>
+
+        <h3 class="mt-4">When to buy</h3>
+        <p>Cancellation cover generally only protects you from the date you buy the policy. If you buy it the week before you leave, it will not help with something that happened a month earlier. Many travellers buy insurance at the same time as their first major booking.</p>
+
+        <h3 class="mt-4">Before you claim</h3>
+        <ul>
+            <li>Keep every receipt and confirmation, and note what you paid and when.</li>
+            <li>Get written evidence of the reason: a doctor's note, a cancellation notice, a delay confirmation from the airline.</li>
+            <li>Ask for refunds from the provider first. Insurers usually expect you to have tried.</li>
+            <li>Claim promptly. Policies often set a deadline.</li>
+        </ul>
+        <p>Keeping your bookings and expenses organised makes this much easier. See <a href="/guides/organising-bookings">how to keep all your bookings in one place</a>.</p>
+
+        <% const insuranceUrl = affiliates.insurance(''); %>
+        <% if (insuranceUrl) { %>
+            <div class="card p-3 mt-4 bg-light">
+                <h5>Compare travel insurance</h5>
+                <a href="<%= insuranceUrl %>" target="_blank" rel="noopener noreferrer sponsored" class="btn btn-primary align-self-start">Get a quote</a>
+                <p class="small text-muted mt-2 mb-0">Opens a partner site in a new tab. This is an affiliate link and we may earn a commission at no cost to you. See our <a href="/affiliate-disclosure">affiliate disclosure</a>.</p>
+            </div>
+        <% } %>
+
+        <%- include("../partials/guide_signup_cta") %>
+    </main>
+    <%- include("../partials/public_footer") %>
+</body>
+</html>

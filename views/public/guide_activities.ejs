@@ -44,33 +44,8 @@
         <h3 class="mt-4">6. Keep it all in one place</h3>
         <p>Once you have booked, put the time, meeting point and confirmation where you can find them on the day. In Kosmos you can forward the confirmation email and it is added to your trip, with the activity on that day of your itinerary.</p>
 
-        <% const tpl = affiliates.activities('DESTINATION_TOKEN'); %>
-        <% if (tpl) { %>
-            <div class="card p-3 mt-4 bg-light">
-                <h5>Find tours and activities</h5>
-                <p class="mb-2">Where are you going?</p>
-                <form id="activity-search" class="d-flex gap-2">
-                    <input type="text" id="activity-destination" class="form-control" placeholder="City or destination" required>
-                    <button type="submit" class="btn btn-primary">Browse</button>
-                </form>
-                <p class="small text-muted mt-2 mb-0">Opens a partner site in a new tab. This is an affiliate link and we may earn a commission at no cost to you. See our <a href="/affiliate-disclosure">affiliate disclosure</a>.</p>
-            </div>
-            <script>
-                document.getElementById('activity-search').addEventListener('submit', function (e) {
-                    e.preventDefault();
-                    var dest = document.getElementById('activity-destination').value.trim();
-                    if (!dest) return;
-                    var url = <%- JSON.stringify(tpl) %>.replace('DESTINATION_TOKEN', encodeURIComponent(dest));
-                    window.open(url, '_blank', 'noopener,noreferrer');
-                });
-            </script>
-        <% } %>
-
-        <div class="card p-3 mt-4 bg-light">
-            <h5>Plan the whole trip in one place</h5>
-            <p class="mb-2">Kosmos keeps your itinerary, bookings, expenses and packing list together.</p>
-            <a href="/auth/signup" class="btn btn-primary align-self-start">Create a free account</a>
-        </div>
+        <%- include("../partials/guide_activity_search") %>
+        <%- include("../partials/guide_signup_cta") %>
     </main>
     <%- include("../partials/public_footer") %>
 </body>

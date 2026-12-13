@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include("../partials/guide_head", {
+        pageTitle: "How to Split Travel Costs With Friends",
+        pageDescription: "A simple system for splitting shared travel costs fairly: agreeing the rules up front, tracking who paid, handling currencies and settling up."
+    }) %>
+</head>
+<body>
+    <%- include("../partials/public_header") %>
+    <main class="container my-5" style="max-width: 800px;">
+        <h1>How to Split Travel Costs With Friends</h1>
+        <p class="text-muted">Last updated: <%= updated %></p>
+
+        <p>Money is the most common source of friction on a group trip, and it rarely comes from anyone being unfair. It comes from nobody being sure who paid for what. A little structure at the start avoids an awkward evening of receipts at the end.</p>
+
+        <h3 class="mt-4">1. Agree the rules before you go</h3>
+        <p>A five-minute conversation before booking saves a lot later. Decide:</p>
+        <ul>
+            <li><strong>What is shared:</strong> accommodation, car hire, fuel and group activities are usually shared. Flights, souvenirs and personal shopping usually are not.</li>
+            <li><strong>How meals work:</strong> split every meal equally, or each pay for your own? Equal splits are simpler; separate bills suit groups with very different budgets or drinking habits.</li>
+            <li><strong>Rough budget:</strong> agree a comfortable range for accommodation and activities so nobody is quietly stretched.</li>
+            <li><strong>When you settle:</strong> at the end of the trip is usual. For long trips, settling weekly keeps the numbers small.</li>
+        </ul>
+
+        <h3 class="mt-4">2. Record expenses as they happen</h3>
+        <p>The single most useful habit is writing down each shared cost when it is paid: what it was, how much, in which currency, and who paid. It takes seconds at the time and is nearly impossible to reconstruct a week later. Take a photo of receipts for larger costs.</p>
+
+        <h3 class="mt-4">3. Let different people pay</h3>
+        <p>There is no need for one person to pay for everything and chase the others. Whoever is nearest the card machine pays, the expense is recorded with their name, and it all evens out at the end. This also spreads the risk if one card is declined or lost.</p>
+
+        <h3 class="mt-4">4. Keep currencies separate</h3>
+        <p>On trips across countries, or where some things were booked at home, you will have costs in more than one currency. Converting each one at the time introduces small errors and arguments about rates. It is simpler to total each currency separately and settle each one, or agree a single conversion rate at the end.</p>
+
+        <h3 class="mt-4">5. Settle up with as few payments as possible</h3>
+        <p>Once everything is recorded, work out each person's balance: what they paid minus their share. Positive balances are owed money; negative balances owe it. Then pair them off so that the group makes as few transfers as possible. In a group of four this is usually two or three payments rather than everyone paying everyone.</p>
+
+        <h3 class="mt-4">6. Handle the awkward cases</h3>
+        <ul>
+            <li><strong>Someone skips an activity:</strong> leave them out of that expense rather than splitting it equally.</li>
+            <li><strong>Uneven rooms:</strong> if one couple gets the room with the view, agree a slightly larger share for them when you book, not after.</li>
+            <li><strong>Deposits paid months earlier:</strong> record them as soon as they are paid, so they are not forgotten.</li>
+            <li><strong>Cash payments:</strong> note them the same day. Cash is where most "I think I paid for that" moments come from.</li>
+        </ul>
+
+        <h3 class="mt-4">How Kosmos helps</h3>
+        <p>Share a trip with your travel companions and everyone can log expenses with the amount, currency, category and who paid. Kosmos works out the balances for each currency and lists the minimum set of "who pays who" transfers to settle up. Trip owners can also hide expense details from specific members, which is useful when a trip combines a shared plan with separate budgets.</p>
+        <p>For more on travelling as a group, see <a href="/guides/group-trips">planning a group trip</a>.</p>
+
+        <%- include("../partials/guide_signup_cta") %>
+    </main>
+    <%- include("../partials/public_footer") %>
+</body>
+</html>

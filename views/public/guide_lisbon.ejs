@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include("../partials/guide_head", {
+        pageTitle: "3 Days in Lisbon: A Day-by-Day Itinerary",
+        pageDescription: "A relaxed three-day Lisbon itinerary: Alfama and the castle, Belém's monuments, and a day trip to Sintra, with tips on what to book ahead."
+    }) %>
+</head>
+<body>
+    <%- include("../partials/public_header") %>
+    <main class="container my-5" style="max-width: 800px;">
+        <h1>3 Days in Lisbon: A Day-by-Day Itinerary</h1>
+        <p class="text-muted">Last updated: <%= updated %></p>
+
+        <p>Lisbon rewards slow travel. It is a city of hills, viewpoints and long lunches, and trying to see everything usually means seeing it from a queue. Three days is enough for the historic centre, the monuments of Belém and a day trip to Sintra, with time left over to wander. This plan follows our usual approach: <a href="/guides/itinerary-planning">one anchor a day</a>, with the rest kept loose.</p>
+
+        <h3 class="mt-4">Before you go</h3>
+        <ul>
+            <li><strong>Bring comfortable shoes with grip.</strong> The traditional stone pavements are beautiful, steep and slippery when wet.</li>
+            <li><strong>Check opening days.</strong> Several major monuments and museums close on Mondays, so avoid planning Belém for a Monday.</li>
+            <li><strong>Book Sintra ahead in busy months.</strong> The palaces use timed tickets and the popular morning slots go first.</li>
+            <li><strong>Best times to visit:</strong> spring and autumn are warm without the peak summer crowds. July and August are hot and busy.</li>
+        </ul>
+
+        <h3 class="mt-4">Day 1: Baixa, Alfama and the castle</h3>
+        <p><strong>Morning:</strong> Start in the Baixa, the grid of streets rebuilt after the 1755 earthquake, and walk down to the riverfront square of Praça do Comércio. From there head uphill into Alfama, the oldest neighbourhood, a maze of lanes and stairways that is best explored without a map for an hour or two. A walking tour on your first morning is a good way to get the history and your bearings at the same time; see <a href="/guides/walking-tours">free versus paid walking tours</a>.</p>
+        <p><strong>Afternoon:</strong> Climb to São Jorge Castle for the walls and the views over the city and river. Afterwards, stop at the viewpoints of Santa Luzia and Portas do Sol on the way down.</p>
+        <p><strong>Evening:</strong> Alfama is the traditional home of fado. Many restaurants offer dinner with live fado; the smaller ones are the most atmospheric and fill up, so book a table if there is one you want.</p>
+        <p><strong>About Tram 28:</strong> the famous yellow tram runs through Alfama, but it is very crowded in season and a known spot for pickpockets. Ride it early in the morning, or simply walk the route.</p>
+
+        <h3 class="mt-4">Day 2: Belém and the riverside</h3>
+        <p><strong>Morning:</strong> Belém is a short tram, bus or train ride west along the river. Go early to the Jerónimos Monastery, the city's great monument to the Age of Discovery, before the tour groups arrive. Nearby are the Belém Tower and the Monument to the Discoveries. Queues for the monastery and tower can be long, so check ticket options in advance.</p>
+        <p><strong>Lunch:</strong> Belém is the home of the custard tart, and the original bakery here is an essential stop despite the queue, which moves faster than it looks.</p>
+        <p><strong>Afternoon:</strong> Walk along the riverfront to the MAAT museum of art, architecture and technology, then on to LX Factory in Alcântara, a former industrial complex full of shops, cafés and a large bookshop.</p>
+        <p><strong>Evening:</strong> Head back into the centre for sunset at the Miradouro de São Pedro de Alcântara, then dinner in Chiado or the bars of Bairro Alto, which come alive late.</p>
+
+        <h3 class="mt-4">Day 3: Sintra day trip</h3>
+        <p>Sintra is a hill town of romantic palaces and forested estates, and the most popular day trip from Lisbon. Trains run from Rossio station in the centre and take about 40 minutes.</p>
+        <ul>
+            <li><strong>Pena Palace:</strong> the colourful hilltop palace is the main draw. Book a timed entry and aim for the earliest slot you can manage.</li>
+            <li><strong>Quinta da Regaleira:</strong> gardens full of grottoes, tunnels and the famous initiation well. Allow a couple of hours.</li>
+            <li><strong>Moorish Castle:</strong> walls running along the ridge, with wide views. Good if you have energy after Pena.</li>
+        </ul>
+        <p>The sights are spread out and the roads are steep, so most visitors use the local bus loop or a tuk-tuk between them. Two sights done well is a better day than four done in a rush.</p>
+        <p><strong>Tour or independent?</strong> Sintra is easy to do independently by train. A guided day trip makes more sense if you want to combine Sintra with the coast at Cabo da Roca and Cascais in one day, which is hard to do on public transport. See <a href="/guides/day-trips">how to choose a day trip</a>.</p>
+
+        <h3 class="mt-4">If you have a fourth day</h3>
+        <ul>
+            <li><strong>Cascais:</strong> a seaside town about 40 minutes by train from Cais do Sodré, with beaches and a relaxed promenade.</li>
+            <li><strong>Museums:</strong> the Gulbenkian Museum's collection and gardens make an excellent half day, as does the National Tile Museum.</li>
+            <li><strong>Food:</strong> a food tour or a long lunch at the Time Out Market by Cais do Sodré.</li>
+        </ul>
+
+        <h3 class="mt-4">What to book ahead</h3>
+        <ul>
+            <li>Sintra palace tickets in spring, summer and on weekends.</li>
+            <li>Any fado dinner you have your heart set on.</li>
+            <li>Guided tours and day trips with small group sizes.</li>
+        </ul>
+        <p>Everything else, including most viewpoints, neighbourhoods and markets, needs no booking at all.</p>
+
+        <p class="small text-muted mt-4">Opening days, ticket arrangements and transport times change. Check the official websites for the sights you plan to visit before you travel.</p>
+
+        <%- include("../partials/guide_activity_search", { destination: "Lisbon", heading: "Tours and day trips in Lisbon" }) %>
+        <%- include("../partials/guide_signup_cta") %>
+    </main>
+    <%- include("../partials/public_footer") %>
+</body>
+</html>

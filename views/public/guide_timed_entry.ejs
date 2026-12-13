@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include("../partials/guide_head", {
+        pageTitle: "How to Book Skip-the-Line and Timed-Entry Tickets",
+        pageDescription: "How timed-entry and skip-the-line tickets work, when to book them, official sites versus resellers, and what to check so you get in on the day."
+    }) %>
+</head>
+<body>
+    <%- include("../partials/public_header") %>
+    <main class="container my-5" style="max-width: 800px;">
+        <h1>How to Book Skip-the-Line and Timed-Entry Tickets</h1>
+        <p class="text-muted">Last updated: <%= updated %></p>
+
+        <p>Many of the world's most visited sights now limit how many people can enter at a time. That is good news once you are inside, but it means turning up on the day is no longer a reliable plan. Here is how these tickets work and how to book them without overpaying.</p>
+
+        <h3 class="mt-4">Timed entry and skip-the-line are not the same thing</h3>
+        <ul>
+            <li><strong>Timed-entry tickets</strong> give you a specific date and entry slot. The site sells a limited number per slot, and once they are gone, they are gone.</li>
+            <li><strong>Skip-the-line</strong> usually means you avoid the ticket queue because you already have a ticket. You will normally still go through security checks, and at very busy times there can be a separate queue for pre-booked visitors too.</li>
+        </ul>
+        <p>Neither means you walk straight in. Both mean you are guaranteed entry and spend far less time waiting.</p>
+
+        <h3 class="mt-4">When to book</h3>
+        <ul>
+            <li><strong>As soon as your dates are fixed</strong> for the best-known sights in peak season. The most popular slots, such as early morning and late afternoon, go first.</li>
+            <li><strong>A week or two ahead</strong> for most major museums and monuments outside peak season.</li>
+            <li><strong>On the day or the day before</strong> for smaller sites, which often have plenty of space.</li>
+        </ul>
+        <p>Find out when tickets go on sale. Some sites release them a fixed number of weeks or months ahead, and set a reminder if your trip falls in a busy period.</p>
+
+        <h3 class="mt-4">Official site or reseller?</h3>
+        <p>The official site is usually the cheapest way to buy a basic entry ticket, and the first place to look. Resellers and tour platforms often charge more, but can be worth it when:</p>
+        <ul>
+            <li>The official allocation is sold out and a reseller has guided-tour places that include entry.</li>
+            <li>A guided visit is genuinely useful, as at large historic or archaeological sites.</li>
+            <li>The reseller offers free cancellation and the official ticket is non-refundable.</li>
+            <li>You want several sights bundled with a single booking and one meeting point.</li>
+        </ul>
+        <p>Be wary of sites that imitate an official ticket office. Check the web address carefully, and if a basic ticket is priced far above what the official site charges, look at what is actually included.</p>
+
+        <h3 class="mt-4">Check these details before you pay</h3>
+        <ul>
+            <li><strong>The name on the ticket:</strong> some sites print visitor names and check them against ID at the entrance.</li>
+            <li><strong>Concessions:</strong> reduced prices for children, students or seniors often require proof on the day.</li>
+            <li><strong>Which entrance:</strong> large sites can have several, and pre-booked tickets may use a specific one.</li>
+            <li><strong>How late you can arrive:</strong> some slots are strict, others allow you in any time after.</li>
+            <li><strong>Whether all areas are included:</strong> special exhibitions, towers, terraces or gardens are sometimes separate tickets.</li>
+            <li><strong>The cancellation and change policy.</strong></li>
+        </ul>
+
+        <h3 class="mt-4">On the day</h3>
+        <ul>
+            <li>Arrive 15 to 30 minutes before your slot, more at sites with airport-style security.</li>
+            <li>Have the ticket downloaded or in your phone wallet. Signal inside thick stone walls is unreliable.</li>
+            <li>Check bag rules. Many sites do not allow large bags and some have no cloakroom.</li>
+            <li>Bring the ID you booked with.</li>
+        </ul>
+
+        <h3 class="mt-4">Plan around the slot</h3>
+        <p>A timed ticket fixes part of your day, so build the rest around it: stay in the same area afterwards, and do not book two timed sights across town from each other within a couple of hours. See <a href="/guides/itinerary-planning">how to plan a day-by-day itinerary</a>.</p>
+
+        <%- include("../partials/guide_activity_search", { heading: "Find tickets and guided entry" }) %>
+        <%- include("../partials/guide_signup_cta") %>
+    </main>
+    <%- include("../partials/public_footer") %>
+</body>
+</html>

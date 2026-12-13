@@ -14,17 +14,18 @@
     <%- include("../partials/public_header") %>
     <main class="container my-5" style="max-width: 800px;">
         <h1>Travel Guides</h1>
-        <p class="text-muted">Practical checklists for planning a trip.</p>
-        <div class="list-group">
-            <a href="/guides/packing-list" class="list-group-item list-group-item-action">
-                <h5 class="mb-1">The Travel Packing Checklist</h5>
-                <p class="mb-0 text-muted">What to pack for almost any trip, by category, and how to avoid overpacking.</p>
-            </a>
-            <a href="/guides/choosing-activities" class="list-group-item list-group-item-action">
-                <h5 class="mb-1">How to Choose Tours and Activities</h5>
-                <p class="mb-0 text-muted">What to book ahead, what to leave open, and what to check before you pay.</p>
-            </a>
-        </div>
+        <p class="text-muted">Practical advice for planning a trip, and itineraries for specific places.</p>
+        <% [['planning', 'Planning your trip'], ['destinations', 'Destination guides']].forEach(([section, label]) => { %>
+            <h2 class="h4 mt-4"><%= label %></h2>
+            <div class="list-group">
+                <% guides.filter(g => g.section === section).forEach(guide => { %>
+                    <a href="/guides/<%= guide.slug %>" class="list-group-item list-group-item-action">
+                        <h5 class="mb-1"><%= guide.title %></h5>
+                        <p class="mb-0 text-muted"><%= guide.blurb %></p>
+                    </a>
+                <% }); %>
+            </div>
+        <% }); %>
     </main>
     <%- include("../partials/public_footer") %>
 </body>

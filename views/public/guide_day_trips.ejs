@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include("../partials/guide_head", {
+        pageTitle: "Day Trips: How to Choose One and When to Book",
+        pageDescription: "How to decide whether a day trip is worth it, whether to go independently or on a tour, and when to book so you are not left without a seat."
+    }) %>
+</head>
+<body>
+    <%- include("../partials/public_header") %>
+    <main class="container my-5" style="max-width: 800px;">
+        <h1>Day Trips: How to Choose One and When to Book</h1>
+        <p class="text-muted">Last updated: <%= updated %></p>
+
+        <p>A good day trip can be the highlight of a city break: a castle, a coastline, a wine region or a smaller town that shows a different side of the country. A bad one is a day spent on buses with an hour at the destination. The difference is mostly in the choosing.</p>
+
+        <h3 class="mt-4">1. Apply the travel time test</h3>
+        <p>Add up the door-to-door journey both ways, including getting to the station or meeting point. As a rule of thumb, you want to spend at least as long at the destination as you spend getting there and back. Under two hours each way is comfortable. Beyond that, consider staying a night instead, or choose somewhere closer.</p>
+
+        <h3 class="mt-4">2. Ask what you will actually do there</h3>
+        <p>"It is supposed to be beautiful" is not quite enough. Know what you will see or do once you arrive: a specific site, a walk, a meal, a view. If the main attraction has a timed entry or limited capacity, your whole day depends on getting in, so book that first.</p>
+
+        <h3 class="mt-4">3. Check the calendar</h3>
+        <p>Many sites close one day a week, and smaller towns can be very quiet on Sundays or out of season. Check opening days for the specific places you want to visit, and look for local holidays or events that might mean closures or crowds.</p>
+
+        <h3 class="mt-4">4. Independent or on a tour?</h3>
+        <p>Going independently is usually cheaper and gives you full control of your time. It works best when:</p>
+        <ul>
+            <li>There is a direct, frequent train or bus.</li>
+            <li>The sights are walkable from the station, or easy to reach on local transport.</li>
+            <li>You can buy entry tickets for the main sites yourself.</li>
+        </ul>
+        <p>A tour is often the better choice when:</p>
+        <ul>
+            <li>Public transport is slow, infrequent or does not reach the sights at all.</li>
+            <li>You want to see several places in one day that are spread out, such as a region of villages or vineyards.</li>
+            <li>The site benefits from a guide, like an archaeological park or a volcano with restricted access.</li>
+            <li>You do not want to drive on unfamiliar roads, or after a wine tasting.</li>
+        </ul>
+
+        <h3 class="mt-4">5. Read a tour listing carefully</h3>
+        <ul>
+            <li><strong>Time at each stop:</strong> a long list of places can mean twenty minutes at each.</li>
+            <li><strong>Entry fees:</strong> are they included, or do you pay on the day?</li>
+            <li><strong>Pick-up:</strong> hotel pick-up saves time, but check whether it covers your area and how early it starts.</li>
+            <li><strong>Group size and vehicle:</strong> a minibus of eight is a different day from a coach of fifty.</li>
+            <li><strong>Weather policy:</strong> boat trips, mountain trips and volcano tours can be cancelled at short notice. Find out whether you are refunded or rebooked.</li>
+            <li><strong>Return time:</strong> leave a margin before any dinner booking or onward travel.</li>
+        </ul>
+
+        <h3 class="mt-4">6. When to book</h3>
+        <ul>
+            <li><strong>Book early:</strong> in peak season, for small-group tours, for anything with a capped number of daily visitors, and for trips that only run on certain days.</li>
+            <li><strong>Book a few days ahead:</strong> for most popular day trips outside peak season.</li>
+            <li><strong>Leave it open:</strong> for independent trips by train to towns without timed entry. Decide on the morning based on the weather.</li>
+        </ul>
+        <p>Where you can, choose free cancellation. It lets you book early to secure a place while keeping the option to move the day if the forecast turns.</p>
+
+        <h3 class="mt-4">7. Place it well in your itinerary</h3>
+        <p>Avoid putting a day trip on the day after a long flight or the day you leave. Follow it with a lighter day in the city. If the trip depends on good weather, schedule it early in your stay so there is time to move it. Our guide to <a href="/guides/itinerary-planning">planning a day-by-day itinerary</a> covers this in more detail.</p>
+
+        <%- include("../partials/guide_activity_search", { heading: "Find day trips" }) %>
+        <%- include("../partials/guide_signup_cta") %>
+    </main>
+    <%- include("../partials/public_footer") %>
+</body>
+</html>

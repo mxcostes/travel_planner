@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include("../partials/guide_head", {
+        pageTitle: "Planning a Group Trip: Who Decides, Who Books, Who Pays",
+        pageDescription: "How to plan a trip with friends or family without the stress: choosing dates and a destination, dividing the bookings, sharing the plan and handling money."
+    }) %>
+</head>
+<body>
+    <%- include("../partials/public_header") %>
+    <main class="container my-5" style="max-width: 800px;">
+        <h1>Planning a Group Trip: Who Decides, Who Books, Who Pays</h1>
+        <p class="text-muted">Last updated: <%= updated %></p>
+
+        <p>Group trips are some of the best trips, and some of the hardest to plan. Every extra person adds opinions, calendars and budgets. The groups that travel well together are rarely the ones that agree on everything; they are the ones that are clear about how decisions get made.</p>
+
+        <h3 class="mt-4">1. Pick a lead planner</h3>
+        <p>One person should hold the plan together. Not to make every decision, but to keep things moving: collecting opinions, setting deadlines and making sure bookings actually happen. Without one, group chats can debate a destination for months. If nobody volunteers, rotate the role from trip to trip.</p>
+
+        <h3 class="mt-4">2. Settle dates before destination</h3>
+        <p>Dates are the hardest constraint and the easiest to lose time on. Ask everyone for their available windows first, pick the dates that work, then choose a destination that suits them. Choosing the place first often leads to a beautiful plan that half the group cannot join.</p>
+
+        <h3 class="mt-4">3. Agree the budget openly</h3>
+        <p>Talk about money early and plainly. A rough per-person range for accommodation, and a sense of how much people want to spend on eating out and activities, avoids the most common group-trip problem: someone quietly unhappy about a cost they felt unable to question. Our guide to <a href="/guides/splitting-costs">splitting travel costs</a> covers how to handle the money once you are away.</p>
+
+        <h3 class="mt-4">4. Share the shortlist, not the whole search</h3>
+        <p>The lead planner, or a small sub-group, should narrow options down to two or three choices for each big decision: accommodation, a key day trip, the one expensive dinner. Then the group votes with a deadline. Twenty links in a group chat rarely lead anywhere.</p>
+
+        <h3 class="mt-4">5. Divide the bookings</h3>
+        <p>Spreading the work keeps one person from doing everything and spreads the up-front cost too. A common split:</p>
+        <ul>
+            <li>One person books accommodation.</li>
+            <li>One person handles transport: car hire, transfers or train tickets.</li>
+            <li>One person organises activities and any tours that need booking ahead.</li>
+            <li>One person books restaurants for the evenings that need it.</li>
+        </ul>
+        <p>Whoever books each one records the cost and who paid, so it can be settled later.</p>
+
+        <h3 class="mt-4">6. Choose activities that suit the group</h3>
+        <p>Plan a few things everyone does together and leave the rest of the time open. Private or small-group tours are often good value for groups: the cost per person can be close to a shared tour, and the guide can adapt to the group's interests and pace. For larger groups, book early; many tours have limited places per departure.</p>
+
+        <h3 class="mt-4">7. Build in time apart</h3>
+        <p>Not everyone wants to do everything, and that is fine. A free afternoon where people split off for a museum, a nap or a run makes the shared time better. Mark these clearly in the plan so nobody feels left out.</p>
+
+        <h3 class="mt-4">8. Keep one shared plan</h3>
+        <p>When the itinerary lives in one person's notes app, everyone else asks them for every detail. Put the plan, bookings and addresses somewhere everyone can see. In Kosmos you can share a trip with your travel companions as viewers or editors, so everyone sees the same itinerary and bookings, and editors can add to it.</p>
+
+        <h3 class="mt-4">9. Have a plan for changes</h3>
+        <p>Someone will drop out, arrive late or need to leave early. Agree in advance what happens to their share of non-refundable costs, and prefer bookings with flexible cancellation while the group is still forming.</p>
+
+        <%- include("../partials/guide_activity_search", { heading: "Find activities for your group" }) %>
+        <%- include("../partials/guide_signup_cta") %>
+    </main>
+    <%- include("../partials/public_footer") %>
+</body>
+</html>
