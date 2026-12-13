@@ -11,6 +11,7 @@ const uploadReceiptMemory = require('../config/multerReceiptMemory');
 const { extractBookingFromPdf, extractItineraryFromPlanText, extractPackingListFromText, extractExpenseFromReceipt } = require('../controllers/bookingExtraction');
 const { insertBookingFromFields, insertSelectedExtras, insertSelectedPackingItems } = require('../controllers/bookingSave');
 const { computeSettleUp } = require('../controllers/settleUp');
+const { loadTripGaps, gapTouchesDate } = require('../controllers/tripGaps');
 const axios = require('axios');
 const { checkTripAccess, checkExpensesAccess } = require('../middleware/tripAccess'); // Import middleware
 require('dotenv').config();
@@ -683,6 +684,9 @@ router.get('/:trip_id/itinerary', async (req, res) => {
             booking.formattedEndDate = new Date(booking.end_date).toLocaleDateString('en-US', options);
         });
 
+        const allGaps = await loadTripGaps(db, trip);
+        const dayGaps = [...allGaps.transport, ...allGaps.lodging].filter(gap => gapTouchesDate(gap, selectedDate));
+
         res.render('pages/itinerary', {
             user: req.session.user || { username: "Guest" },
             trip,
@@ -692,6 +696,7 @@ router.get('/:trip_id/itinerary', async (req, res) => {
             activities: activitiesResult,
             accommodations: accommodationsResult,
             bookings: bookingsResult,
+            tripGaps: dayGaps,
             selectedDate,
             selectedDateFormatted,
             apiKey: process.env.GOOGLE_API_KEY
@@ -1138,7 +1143,18 @@ router.get('/:trip_id/bookings', async (req, res) => {
         const [bookings] = await db.query(bookingsQuery, [trip_id]);
         const safeEndDate = bookings.end_date && bookings.end_date.trim() !== '' ? bookings.end_date : null;
 
-        res.render('pages/bookings', { trip, bookings, safeEndDate, apiKey: process.env.GOOGLE_API_KEY, edit });
+        // "I've booked it" links from trip gaps prefill the Add Booking form.
+        const q = req.query;
+        const prefill = {
+            type: ['Transportation', 'Lodging', 'Activity', 'Food'].includes(q.type) ? q.type : '',
+            start: /^\d{4}-\d{2}-\d{2}$/.test(q.start || '') ? q.start : '',
+            end: /^\d{4}-\d{2}-\d{2}$/.test(q.end || '') ? q.end : '',
+            location: typeof q.location === 'string' ? q.location : '',
+            from: typeof q.from === 'string' ? q.from : '',
+            to: typeof q.to === 'string' ? q.to : ''
+        };
+
+        res.render('pages/bookings', { trip, bookings, safeEndDate, apiKey: process.env.GOOGLE_API_KEY, edit, prefill });
     } catch (err) {
         console.error("❌ Failed to retrieve bookings:", err);
         res.status(500).send("Failed to retrieve bookings.");
@@ -1395,9 +1411,11 @@ router.get('/:trip_id', async (req, res) => {
         trip.formattedEndDate = new Date(trip.end_date).toLocaleDateString('en-US', options);
 
         const [sharedUsers] = await db.query(sharedUsersSql, [tripId]);
+        const gaps = await loadTripGaps(db, trip);
 
         res.render('pages/trip_dashboard', {
             trip,
+            tripGaps: [...gaps.transport, ...gaps.lodging].sort((a, b) => a.startDay - b.startDay),
             sharedUsers,  // ✅ Pass shared users to the EJS file
             apiKey: process.env.GOOGLE_API_KEY
         });

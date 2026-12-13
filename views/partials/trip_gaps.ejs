@@ -1,0 +1,92 @@
+<%#
+    Lists gaps from controllers/tripGaps.js. Expects `trip` and `tripGaps`
+    (an array of lodging/transport gaps). Each gap offers a prefilled
+    "Add booking" link plus partner links when their env vars are set.
+    Dismissals are remembered per browser.
+%>
+<% const gapList = tripGaps || []; %>
+<% let showsAffiliate = false; %>
+<div class="trip-gaps" data-trip-id="<%= trip.trip_id %>">
+    <% gapList.forEach(gap => { %>
+        <% if (gap.kind === 'lodging') {
+            const addUrl = `/trips/${trip.trip_id}/bookings?` + new URLSearchParams({
+                type: 'Lodging', start: gap.checkIn, end: gap.checkOut, location: gap.place || ''
+            }) + '#add-booking';
+            const stayLink = affiliates.lodging(gap.place, gap.checkIn, gap.checkOut);
+            if (stayLink) showsAffiliate = true;
+        %>
+            <div class="alert alert-warning p-2 mb-2 trip-gap" data-gap-id="<%= gap.id %>">
+                <div class="d-flex justify-content-between align-items-start">
+                    <strong>🛏️ No place to stay</strong>
+                    <button type="button" class="btn-close btn-sm trip-gap-dismiss" aria-label="Dismiss"></button>
+                </div>
+                <div class="small mb-2">
+                    <%= gap.label %> · <%= gap.nights %> night<%= gap.nights === 1 ? '' : 's' %><% if (gap.place) { %> in <%= gap.place %><% } %>
+                </div>
+                <div class="d-flex flex-wrap gap-1">
+                    <% if (stayLink) { %>
+                        <a href="<%= stayLink %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-sm btn-primary">Find a stay</a>
+                    <% } %>
+                    <a href="<%= addUrl %>" class="btn btn-sm btn-outline-secondary">I've booked it</a>
+                </div>
+            </div>
+        <% } else {
+            const addUrl = `/trips/${trip.trip_id}/bookings?` + new URLSearchParams({
+                type: 'Transportation', start: gap.date, from: gap.fromPlace || '', to: gap.toPlace || ''
+            }) + '#add-booking';
+            const travelLink = affiliates.transport(gap.fromPlace, gap.toPlace, gap.date);
+            const carLink = gap.leg === 'between' ? affiliates.carRental(gap.fromPlace) : null;
+            if (travelLink || carLink) showsAffiliate = true;
+            const heading = gap.leg === 'outbound' ? 'How are you getting there?'
+                : gap.leg === 'return' ? 'How are you getting home?'
+                : 'How are you getting between stops?';
+        %>
+            <div class="alert alert-info p-2 mb-2 trip-gap" data-gap-id="<%= gap.id %>">
+                <div class="d-flex justify-content-between align-items-start">
+                    <strong>🚆 <%= heading %></strong>
+                    <button type="button" class="btn-close btn-sm trip-gap-dismiss" aria-label="Dismiss"></button>
+                </div>
+                <div class="small mb-2">
+                    <%= gap.fromPlace || 'Start' %> → <%= gap.toPlace || 'destination' %> · around <%= gap.dateLabel %>
+                </div>
+                <div class="d-flex flex-wrap gap-1">
+                    <% if (travelLink) { %>
+                        <a href="<%= travelLink %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-sm btn-primary">Find tickets</a>
+                    <% } %>
+                    <% if (carLink) { %>
+                        <a href="<%= carLink %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-sm btn-outline-primary">Rent a car</a>
+                    <% } %>
+                    <a href="<%= addUrl %>" class="btn btn-sm btn-outline-secondary">I've booked it</a>
+                </div>
+            </div>
+        <% } %>
+    <% }); %>
+    <% if (showsAffiliate) { %>
+        <p class="small text-muted mb-0">Some links are affiliate links - we may earn a commission at no cost to you.</p>
+    <% } %>
+</div>
+<script>
+    (function () {
+        var root = document.currentScript.previousElementSibling;
+        var key = 'kosmos.dismissedGaps.' + root.dataset.tripId;
+        var dismissed;
+        try { dismissed = JSON.parse(localStorage.getItem(key)) || []; } catch (e) { dismissed = []; }
+        var refresh = function () {
+            var visible = 0;
+            root.querySelectorAll('.trip-gap').forEach(function (el) {
+                var hide = dismissed.indexOf(el.dataset.gapId) !== -1;
+                el.classList.toggle('d-none', hide);
+                if (!hide) visible++;
+            });
+            var container = root.closest('[data-trip-gaps-container]');
+            if (container) container.classList.toggle('d-none', visible === 0);
+        };
+        root.addEventListener('click', function (e) {
+            if (!e.target.classList.contains('trip-gap-dismiss')) return;
+            dismissed.push(e.target.closest('.trip-gap').dataset.gapId);
+            try { localStorage.setItem(key, JSON.stringify(dismissed)); } catch (err) {}
+            refresh();
+        });
+        refresh();
+    })();
+</script>

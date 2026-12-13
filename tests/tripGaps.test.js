@@ -1,0 +1,114 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { findTripGaps, gapTouchesDate, cityOf, searchLabel, samePlace } = require('../controllers/tripGaps');
+
+const trip = {
+    trip_id: 1,
+    start_date: '2027-03-01',
+    end_date: '2027-03-07',
+    start_location: 'New York, NY, USA',
+    end_location: 'Palermo, Italy'
+};
+
+const lodging = (start, end, location) => ({ accommodation_type: 'Lodging', vendor_name: 'Hotel', start_date: start, end_date: end, location });
+const transport = (start, from, to, end = null) => ({ accommodation_type: 'Transportation', vendor_name: 'Air', start_date: start, end_date: end, start_location: from, end_location: to });
+
+test('cityOf pulls the town out of common address shapes', () => {
+    assert.equal(cityOf('Via Roma 1, 98039 Taormina ME, Italy'), 'Taormina');
+    assert.equal(cityOf('123 Main St, Austin, TX 78701, USA'), 'Austin');
+    assert.equal(cityOf('Rome, Italy'), 'Rome');
+    assert.equal(cityOf('NYC'), 'NYC');
+    assert.equal(searchLabel('Via Roma 1, 98039 Taormina ME, Italy'), 'Taormina, Italy');
+});
+
+test('samePlace treats two hotels in one town as the same place', () => {
+    assert.ok(samePlace('Via Roma 1, 98039 Taormina ME, Italy', 'Corso Umberto 5, 98039 Taormina ME, Italy'));
+    assert.ok(samePlace('Palermo', 'Piazza Pretoria, 90133 Palermo PA, Italy'));
+    assert.ok(!samePlace('Palermo, Italy', 'Taormina, Italy'));
+    assert.ok(samePlace(null, 'Taormina, Italy'));
+});
+
+test('a fully booked trip has no gaps', () => {
+    const gaps = findTripGaps(trip, [
+        transport('2027-03-01', 'JFK', 'Palermo, Italy'),
+        lodging('2027-03-01', '2027-03-04', 'Palermo, Italy'),
+        transport('2027-03-04', 'Palermo, Italy', 'Taormina, Italy'),
+        lodging('2027-03-04', '2027-03-07', 'Taormina, Italy'),
+        transport('2027-03-07', 'Taormina, Italy', 'New York, NY, USA')
+    ]);
+    assert.equal(gaps.count, 0);
+});
+
+test('uncovered nights are grouped into one lodging gap', () => {
+    const gaps = findTripGaps(trip, [
+        transport('2027-03-01', 'JFK', 'Palermo, Italy'),
+        lodging('2027-03-01', '2027-03-03', 'Palermo, Italy'),
+        lodging('2027-03-05', '2027-03-07', 'Palermo, Italy'),
+        transport('2027-03-07', 'Palermo, Italy', 'JFK')
+    ]);
+    assert.equal(gaps.transport.length, 0);
+    assert.equal(gaps.lodging.length, 1);
+    assert.equal(gaps.lodging[0].checkIn, '2027-03-03');
+    assert.equal(gaps.lodging[0].checkOut, '2027-03-05');
+    assert.equal(gaps.lodging[0].nights, 2);
+    assert.equal(gaps.lodging[0].place, 'Palermo, Italy');
+});
+
+test('a move between towns with no transport booked is flagged', () => {
+    const gaps = findTripGaps(trip, [
+        transport('2027-03-01', 'JFK', 'Palermo, Italy'),
+        lodging('2027-03-01', '2027-03-04', 'Palermo, Italy'),
+        lodging('2027-03-04', '2027-03-07', 'Taormina, Italy'),
+        transport('2027-03-07', 'Taormina, Italy', 'JFK')
+    ]);
+    assert.equal(gaps.lodging.length, 0);
+    assert.equal(gaps.transport.length, 1);
+    assert.equal(gaps.transport[0].leg, 'between');
+    assert.equal(gaps.transport[0].fromPlace, 'Palermo, Italy');
+    assert.equal(gaps.transport[0].toPlace, 'Taormina, Italy');
+    assert.equal(gaps.transport[0].date, '2027-03-04');
+});
+
+test('an itinerary Travel entry counts as transport', () => {
+    const gaps = findTripGaps(trip, [
+        transport('2027-03-01', 'JFK', 'Palermo, Italy'),
+        lodging('2027-03-01', '2027-03-04', 'Palermo, Italy'),
+        lodging('2027-03-04', '2027-03-07', 'Taormina, Italy'),
+        transport('2027-03-07', 'Taormina, Italy', 'JFK')
+    ], [{ activity_type: 'Travel', activity_date: new Date(2027, 2, 4), location: 'Palermo Centrale' }]);
+    assert.equal(gaps.count, 0);
+});
+
+test('an empty trip needs getting there, every night, and getting home', () => {
+    const gaps = findTripGaps(trip, []);
+    assert.equal(gaps.lodging.length, 1);
+    assert.equal(gaps.lodging[0].nights, 6);
+    assert.deepEqual(gaps.transport.map(g => g.leg), ['outbound', 'return']);
+});
+
+test('an overnight train covers the night it runs', () => {
+    const gaps = findTripGaps(trip, [
+        transport('2027-03-01', 'JFK', 'Palermo, Italy'),
+        lodging('2027-03-01', '2027-03-03', 'Palermo, Italy'),
+        transport('2027-03-03', 'Palermo, Italy', 'Palermo, Italy', '2027-03-04'),
+        lodging('2027-03-04', '2027-03-07', 'Palermo, Italy'),
+        transport('2027-03-07', 'Palermo, Italy', 'JFK')
+    ]);
+    assert.equal(gaps.count, 0);
+});
+
+test('trips without dates produce no gaps', () => {
+    assert.equal(findTripGaps({ ...trip, start_date: null }, []).count, 0);
+});
+
+test('gapTouchesDate matches the days a gap spans', () => {
+    const [gap] = findTripGaps(trip, [
+        transport('2027-03-01', 'JFK', 'Palermo, Italy'),
+        lodging('2027-03-01', '2027-03-03', 'Palermo, Italy'),
+        lodging('2027-03-05', '2027-03-07', 'Palermo, Italy'),
+        transport('2027-03-07', 'Palermo, Italy', 'JFK')
+    ]).lodging;
+    assert.ok(gapTouchesDate(gap, '2027-03-03'));
+    assert.ok(gapTouchesDate(gap, '2027-03-04'));
+    assert.ok(!gapTouchesDate(gap, '2027-03-05'));
+});

@@ -161,7 +161,8 @@
                             <button type="submit" class="btn btn-outline-primary w-100">Scan Document</button>
                         </form>
                     </div>
-                    <div class="card p-3">
+                    <% const pf = (typeof prefill !== 'undefined' && prefill) || {}; %>
+                    <div class="card p-3 <%= pf.type ? 'border-primary' : '' %>" id="add-booking">
                         <h4>Add Booking</h4>
                         <form action="/trips/<%= trip.trip_id %>/bookings/add" method="POST"
                             enctype="multipart/form-data">
@@ -169,10 +170,9 @@
                                 <label for="accommodation_type" class="form-label">Accommodation Type</label>
                                 <select class="form-select" id="accommodation_type" name="accommodation_type" required>
                                     <option value="">Select Type</option>
-                                    <option value="Transportation">Transportation</option>
-                                    <option value="Lodging">Lodging</option>
-                                    <option value="Activity">Activity</option>
-                                    <option value="Food">Food</option>
+                                    <% ['Transportation', 'Lodging', 'Activity', 'Food'].forEach(t => { %>
+                                        <option value="<%= t %>" <%= pf.type === t ? 'selected' : '' %>><%= t %></option>
+                                    <% }) %>
                                 </select>
                             </div>
 
@@ -183,12 +183,12 @@
 
                             <div class="mb-3">
                                 <label for="start_date" class="form-label">Start Date</label>
-                                <input type="date" class="form-control" id="start_date" name="start_date" required>
+                                <input type="date" class="form-control" id="start_date" name="start_date" value="<%= pf.start || '' %>" required>
                             </div>
 
                             <div class="mb-3">
                                 <label for="end_date" class="form-label">End Date</label>
-                                <input type="date" class="form-control" id="end_date" name="end_date">
+                                <input type="date" class="form-control" id="end_date" name="end_date" value="<%= pf.end || '' %>">
                             </div>
 
                             <!-- Booking Link -->
@@ -201,19 +201,19 @@
                             <!-- Location Inputs -->
                             <div id="regular_location_group" class="mb-3">
                                 <label for="location" class="form-label">Location</label>
-                                <input type="text" class="form-control" id="location" name="location"
+                                <input type="text" class="form-control" id="location" name="location" value="<%= pf.location || '' %>"
                                     placeholder="Enter a location">
                             </div>
 
                             <div id="transport_location_group" class="row d-none">
                                 <div class="col">
                                     <label for="start_location" class="form-label">Start Location</label>
-                                    <input type="text" class="form-control" id="start_location" name="start_location"
+                                    <input type="text" class="form-control" id="start_location" name="start_location" value="<%= pf.from || '' %>"
                                         placeholder="Enter start location">
                                 </div>
                                 <div class="col">
                                     <label for="end_location" class="form-label">End Location</label>
-                                    <input type="text" class="form-control" id="end_location" name="end_location"
+                                    <input type="text" class="form-control" id="end_location" name="end_location" value="<%= pf.to || '' %>"
                                         placeholder="Enter end location">
                                 </div>
                             </div>
@@ -276,7 +276,7 @@
 
         <!-- Toggle Location Inputs for Transportation -->
         <script>
-            document.getElementById('accommodation_type').addEventListener('change', function () {
+            function toggleTransportFields() {
                 const transportFields = document.getElementById('transport_location_group');
                 const regularField = document.getElementById('regular_location_group');
 
@@ -287,7 +287,9 @@
                     transportFields.classList.add('d-none');
                     regularField.classList.remove('d-none');
                 }
-            });
+            }
+            document.getElementById('accommodation_type').addEventListener('change', toggleTransportFields);
+            toggleTransportFields.call(document.getElementById('accommodation_type'));
         </script>
 
         <!-- Bootstrap JS -->

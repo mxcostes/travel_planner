@@ -60,6 +60,16 @@
                             </a>
                         </div>
 
+                        <% if (tripGaps.length) { %>
+                            <div class="col-12" data-trip-gaps-container>
+                                <div class="card p-3">
+                                    <h5 class="mb-1">Trip check</h5>
+                                    <p class="small text-muted mb-2">Parts of this trip that don't have a booking yet.</p>
+                                    <%- include('../partials/trip_gaps', { trip, tripGaps }) %>
+                                </div>
+                            </div>
+                        <% } %>
+
                         <% const insuranceLink = affiliates.insurance(trip.end_location); %>
                         <% if (insuranceLink) { %>
                             <div class="card p-3">

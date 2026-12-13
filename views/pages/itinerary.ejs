@@ -206,6 +206,12 @@
                     <div class="card p-3">
                         <h5><a href="/trips/<%= trip.trip_id %>/bookings" class="text-reset text-decoration-none">Accommodations & Bookings</a></h5>
 
+                        <% if (tripGaps.length) { %>
+                            <div data-trip-gaps-container class="mb-2">
+                                <%- include('../partials/trip_gaps', { trip, tripGaps }) %>
+                            </div>
+                        <% } %>
+
                         <% if (accommodations.length===0 && bookings.length===0) { %>
                             <p>No accommodations or bookings for this date.</p>
                             <% } %>
