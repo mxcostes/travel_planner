@@ -192,11 +192,11 @@ router.post('/email-import/:import_id/confirm', async (req, res) => {
             await db.query("INSERT INTO trip_users (trip_id, user_id, role) VALUES (?, ?, 'owner')", [tripId, userId]);
         } else {
             const [access] = await db.query(
-                "SELECT 1 FROM trip_users WHERE trip_id = ? AND user_id = ?",
+                "SELECT role FROM trip_users WHERE trip_id = ? AND user_id = ?",
                 [tripId, userId]
             );
-            if (access.length === 0) {
-                return res.status(403).send("Access denied: not your trip.");
+            if (access.length === 0 || access[0].role === 'viewer') {
+                return res.status(403).send("Access denied: you can't add bookings to this trip.");
             }
         }
 

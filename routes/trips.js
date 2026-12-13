@@ -23,25 +23,52 @@ function normalizeCurrency(code) {
     return /^[A-Z]{3}$/.test(normalized) ? normalized : 'USD';
 }
 
-// Makes `hideExpenses` available to every trip-scoped view (e.g. the navbar,
-// to hide the Expenses link) without every route having to look it up and
-// pass it through individually.
-router.use('/:trip_id', async (req, res, next) => {
+// POST routes a viewer may still use: the drive-time estimate only reads, and
+// the budget routes are gated by checkExpensesAccess (any member who can see
+// expenses may add them, so costs can be split with everyone on the trip).
+const VIEWER_WRITABLE = [/^\/\d+\/estimate-drive-time$/, /^\/\d+\/budget(\/|$)/];
+
+// Access guard for every route with a :trip_id in its path. router.param runs
+// before the route's own middleware (including the upload handlers), so no
+// trip data is read or written, and no file reaches R2, for someone who isn't
+// on the trip. Members can read; changing anything needs editor or owner.
+// Routes that need more (owner-only sharing, hidden expenses) still add their
+// own checkTripAccess / checkExpensesAccess on top.
+// Also sets `hideExpenses` for every trip-scoped view (e.g. the navbar, to
+// hide the Expenses link).
+router.param('trip_id', async (req, res, next, tripId) => {
+    if (!/^\d+$/.test(tripId)) {
+        return res.status(404).send("Trip not found.");
+    }
+
     const userId = req.session.user?.id;
-    if (!userId || !/^\d+$/.test(req.params.trip_id)) {
-        return next();
+    if (!userId) {
+        return req.method === 'GET'
+            ? res.redirect('/auth/login')
+            : res.status(401).send("Unauthorized: Please log in.");
     }
 
     try {
         const [[access]] = await db.query(
             "SELECT role, hide_expenses FROM trip_users WHERE trip_id = ? AND user_id = ?",
-            [req.params.trip_id, userId]
+            [tripId, userId]
         );
-        res.locals.hideExpenses = !!(access && access.role !== 'owner' && access.hide_expenses);
+        if (!access) {
+            return res.status(403).send("Access denied: You are not a participant in this trip.");
+        }
+
+        const isRead = req.method === 'GET' || req.method === 'HEAD';
+        if (!isRead && access.role === 'viewer' && !VIEWER_WRITABLE.some((re) => re.test(req.path))) {
+            return res.status(403).send("Access denied: Viewers can't change this trip.");
+        }
+
+        res.locals.tripRole = access.role;
+        res.locals.hideExpenses = !!(access.role !== 'owner' && access.hide_expenses);
+        next();
     } catch (err) {
-        res.locals.hideExpenses = false;
+        console.error("❌ Trip access check failed:", err);
+        res.status(500).send("Database error.");
     }
-    next();
 });
 
 // Example route to verify it's working
@@ -632,7 +659,14 @@ router.get('/:trip_id/itinerary', async (req, res) => {
     const bookingsSql = `
         SELECT * FROM bookings
         WHERE trip_id = ?
-        AND (start_date <= ? AND end_date >= ?)
+        AND (
+            -- Flights and other transport belong only to the days they
+            -- depart and arrive, not every day in between.
+            (accommodation_type = 'Transportation' AND (start_date = ? OR end_date = ?))
+            -- Lodging and everything else covers its whole range; a booking
+            -- with no end date is a single-day booking.
+            OR (accommodation_type <> 'Transportation' AND start_date <= ? AND COALESCE(end_date, start_date) >= ?)
+        )
     `;
 
     try {
@@ -678,7 +712,7 @@ router.get('/:trip_id/itinerary', async (req, res) => {
 
         const [accommodationsResult] = await db.query(accommodationsSql, [trip_id]);
 
-        const [bookingsResult] = await db.query(bookingsSql, [trip_id, selectedDate, selectedDate]);
+        const [bookingsResult] = await db.query(bookingsSql, [trip_id, selectedDate, selectedDate, selectedDate, selectedDate]);
         bookingsResult.forEach(booking => {
             booking.formattedStartDate = new Date(booking.start_date).toLocaleDateString('en-US', options);
             booking.formattedEndDate = new Date(booking.end_date).toLocaleDateString('en-US', options);
@@ -1187,11 +1221,11 @@ router.post('/:trip_id/bookings/update/:booking_id', async (req, res) => {
 
 // Download Booking
 router.get('/:trip_id/bookings/download/:booking_id', async (req, res) => {
-    const { booking_id } = req.params;
-    const sql = "SELECT * FROM bookings WHERE booking_id = ?";
+    const { trip_id, booking_id } = req.params;
+    const sql = "SELECT * FROM bookings WHERE booking_id = ? AND trip_id = ?";
 
     try {
-        const [results] = await db.query(sql, [booking_id]);
+        const [results] = await db.query(sql, [booking_id, trip_id]);
         if (results.length === 0) return res.status(404).send("File not found.");
 
         const command = new GetObjectCommand({
@@ -1210,9 +1244,9 @@ router.get('/:trip_id/bookings/download/:booking_id', async (req, res) => {
 // Delete Booking
 router.post('/:trip_id/bookings/delete/:booking_id', async (req, res) => {
     const { trip_id, booking_id } = req.params;
-    const sql = "DELETE FROM bookings WHERE booking_id = ?";
+    const sql = "DELETE FROM bookings WHERE booking_id = ? AND trip_id = ?";
     try {
-        await db.query(sql, [booking_id]);
+        await db.query(sql, [booking_id, trip_id]);
         console.log(`🗑 File ${booking_id} deleted.`);
         res.redirect(`/trips/${trip_id}/bookings`);
     } catch (err) {
@@ -1225,7 +1259,10 @@ router.post('/:trip_id/bookings/delete/:booking_id', async (req, res) => {
 
 //Route to upcomming trips
 router.get('/upcoming', async (req, res) => {
-    const userId = req.session.user?.id || 1;  // 👈 Hardcoded fallback for testing
+    if (!req.session.user?.id) {
+        return res.redirect('/auth/login');
+    }
+    const userId = req.session.user.id;
     const today = new Date().toISOString().split('T')[0];
 
     console.log("🔎 Debug - userId:", userId);
@@ -1265,7 +1302,10 @@ router.get('/upcoming', async (req, res) => {
 
 //route to past trips
 router.get('/past', async (req, res) => {
-    const userId = req.session.user?.id || 1;  // 👈 Hardcoded fallback for testing
+    if (!req.session.user?.id) {
+        return res.redirect('/auth/login');
+    }
+    const userId = req.session.user.id;
     const today = new Date().toISOString().split('T')[0];
 
     console.log("🔎 Debug - userId:", userId);
@@ -1305,7 +1345,10 @@ router.get('/past', async (req, res) => {
 
 //route to unscheduled trips
 router.get('/unscheduled', async (req, res) => {
-    const userId = req.session.user?.id || 1;  // 👈 Hardcoded fallback for testing
+    if (!req.session.user?.id) {
+        return res.redirect('/auth/login');
+    }
+    const userId = req.session.user.id;
     const today = new Date().toISOString().split('T')[0];
 
     console.log("🔎 Debug - userId:", userId);
@@ -1345,7 +1388,10 @@ router.get('/unscheduled', async (req, res) => {
 
 //route to shared trips
 router.get('/shared', async (req, res) => {
-    const userId = req.session.user?.id || 1;  // 👈 Hardcoded fallback for testing
+    if (!req.session.user?.id) {
+        return res.redirect('/auth/login');
+    }
+    const userId = req.session.user.id;
     const today = new Date().toISOString().split('T')[0];
 
     console.log("🔎 Debug - userId:", userId);

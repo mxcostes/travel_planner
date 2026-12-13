@@ -19,10 +19,17 @@ app.set('trust proxy', 1);
 // to Railway's MYSQLHOST-style vars) instead of building a second,
 // independently-configured connection that can silently drift out of sync.
 const sessionStore = new MySQLStore({}, db);
+
+// Session cookies are signed with this secret; a guessable default would let
+// anyone forge a login, so production refuses to start without a real one.
+if (!process.env.SESSION_SECRET && process.env.NODE_ENV === 'production') {
+    throw new Error('Missing required environment variable: SESSION_SECRET');
+}
+const sessionSecret = process.env.SESSION_SECRET || require('crypto').randomBytes(32).toString('hex');
   
   app.use(session({
     key: 'kosmos_sid',
-    secret: process.env.SESSION_SECRET || 'some_default_secret',
+    secret: sessionSecret,
     store: sessionStore,
     resave: false,
     saveUninitialized: false,
