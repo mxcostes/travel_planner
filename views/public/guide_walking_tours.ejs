@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include("../partials/guide_head", {
+        pageTitle: "Free Walking Tours vs Paid Guided Tours: When Each Is Worth It",
+        pageDescription: "How tip-based free walking tours compare with paid guided tours, what you actually get from each, and how to choose for your trip."
+    }) %>
+</head>
+<body>
+    <%- include("../partials/public_header") %>
+    <main class="container my-5" style="max-width: 800px;">
+        <h1>Free Walking Tours vs Paid Guided Tours: When Each Is Worth It</h1>
+        <p class="text-muted">Last updated: <%= updated %></p>
+
+        <p>In most cities you can join a "free" walking tour almost every day, and alongside it there is a whole range of paid tours covering similar streets. Neither is always the better choice. They are different products, and knowing what each is for makes it much easier to decide.</p>
+
+        <h3 class="mt-4">How "free" walking tours work</h3>
+        <p>Free walking tours are usually tip-based. There is no fixed price; at the end, you pay the guide what you think the tour was worth. In many cities the guide also pays the tour company a fee for each person who joins, so a tip is expected, not optional. Budget for a tip roughly in line with what a short paid activity would cost locally.</p>
+        <p>What you typically get:</p>
+        <ul>
+            <li>A two to three hour walk around the main old town or central sights.</li>
+            <li>A broad introduction: history, landmarks, local tips on food and getting around.</li>
+            <li>Larger groups, sometimes very large in high season.</li>
+            <li>No entry to paid sites. You see most places from outside.</li>
+        </ul>
+
+        <h3 class="mt-4">What a paid tour adds</h3>
+        <p>Paid tours cost more up front, and the difference is mostly in four things:</p>
+        <ul>
+            <li><strong>Group size:</strong> small-group and private tours mean you can hear the guide, ask questions and move at a reasonable pace.</li>
+            <li><strong>Access:</strong> many include entry to a site, a reserved time slot, or areas you cannot visit alone.</li>
+            <li><strong>Depth:</strong> a specialist guide on one subject, such as food, architecture, a single museum or an archaeological site, rather than a general overview.</li>
+            <li><strong>Logistics:</strong> transport, timing and tickets handled for you, which matters most for day trips and sites outside the city.</li>
+        </ul>
+
+        <h3 class="mt-4">When a free walking tour is the better choice</h3>
+        <ul>
+            <li>Your first afternoon in a new city, to get your bearings and collect recommendations.</li>
+            <li>Compact old towns where most of the interest is in the streets themselves.</li>
+            <li>When you are not sure how interested you are in a place's history yet.</li>
+            <li>Travelling solo and happy to meet other people.</li>
+        </ul>
+
+        <h3 class="mt-4">When paying is worth it</h3>
+        <ul>
+            <li><strong>Large or complex sites:</strong> archaeological parks, palaces and major museums where a guide turns a confusing visit into a story.</li>
+            <li><strong>Food tours:</strong> tastings are included, and a local guide takes you to places you would not find alone.</li>
+            <li><strong>Day trips:</strong> when public transport is slow or infrequent, a tour can be the difference between seeing two places and one. See <a href="/guides/day-trips">how to choose a day trip</a>.</li>
+            <li><strong>Limited time:</strong> on a short trip, a well-paced tour with entry included can save hours of queueing and planning.</li>
+            <li><strong>Travelling with children or anyone who tires easily:</strong> private tours can adapt their pace and route.</li>
+        </ul>
+
+        <h3 class="mt-4">What to check before booking either</h3>
+        <ul>
+            <li><strong>Meeting point and finish point:</strong> tours often end somewhere different from where they start.</li>
+            <li><strong>Language and group size:</strong> both are usually listed; if they are not, ask.</li>
+            <li><strong>Accessibility:</strong> old towns often mean stairs, cobbles and hills.</li>
+            <li><strong>For free tours:</strong> whether booking is required. Many cap numbers and give priority to people who reserved.</li>
+            <li><strong>For paid tours:</strong> what entry fees are included and the cancellation terms.</li>
+            <li><strong>Recent reviews:</strong> guides change, so the last few months of reviews matter more than the overall score.</li>
+        </ul>
+
+        <h3 class="mt-4">A good combination</h3>
+        <p>On a city break of three or four days, a free walking tour on day one followed by one paid tour on the subject you care most about is hard to beat. The free tour shows you what you want to go deeper on; the paid tour does the going deeper.</p>
+
+        <%- include("../partials/guide_activity_search", { heading: "Compare guided tours" }) %>
+        <%- include("../partials/guide_signup_cta") %>
+    </main>
+    <%- include("../partials/public_footer") %>
+</body>
+</html>

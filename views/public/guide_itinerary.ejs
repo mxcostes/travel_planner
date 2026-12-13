@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include("../partials/guide_head", {
+        pageTitle: "How to Plan a Day-by-Day Travel Itinerary",
+        pageDescription: "A practical method for turning a list of places into a realistic day-by-day travel itinerary, with anchors, buffers and room to wander."
+    }) %>
+</head>
+<body>
+    <%- include("../partials/public_header") %>
+    <main class="container my-5" style="max-width: 800px;">
+        <h1>How to Plan a Day-by-Day Travel Itinerary</h1>
+        <p class="text-muted">Last updated: <%= updated %></p>
+
+        <p>Most itineraries fail in the same way: a long list of places, squeezed into too few days, with no allowance for getting between them. A good itinerary is less a schedule and more a set of decisions made in advance, so that on the day you can enjoy the place instead of planning it. Here is a method that works for a weekend or a month.</p>
+
+        <h3 class="mt-4">1. Fix the edges first</h3>
+        <p>Start with what cannot move: flight or train times, check-in and check-out, and any booking that is already paid for. Write those in before anything else. Then be honest about arrival and departure days. If you land mid-afternoon after an early start, that day is for checking in, eating well and a short walk. Plan nothing on it that you would mind missing.</p>
+
+        <h3 class="mt-4">2. Make a long list, then sort it</h3>
+        <p>Collect everything you might want to do in one place: sights, neighbourhoods, restaurants, day trips, tours. Then sort the list into three groups:</p>
+        <ul>
+            <li><strong>Must do:</strong> the reasons you chose this destination. Usually three to five things.</li>
+            <li><strong>Would like to:</strong> good if they fit, no regret if they do not.</li>
+            <li><strong>If we are nearby:</strong> small things worth doing only when you are already in the area.</li>
+        </ul>
+        <p>Only the first group gets scheduled. The other two fill the gaps.</p>
+
+        <h3 class="mt-4">3. Group by area, not by type</h3>
+        <p>Put every item on a map and look for clusters. A day that stays in one or two neighbourhoods feels relaxed. A day that crosses the city three times is mostly spent in transit. Plan each day around one area, and pick the restaurants and smaller stops from what is already nearby.</p>
+
+        <h3 class="mt-4">4. Give each day one anchor</h3>
+        <p>An anchor is the one thing that day is built around: a museum with a timed entry, a guided tour, a day trip, a long lunch you booked months ago. Put it in the morning when you can, since popular sites are usually quieter early and you have the most energy. Two anchors in a day is the most you should attempt, and only if they are close together.</p>
+
+        <h3 class="mt-4">5. Count travel time honestly</h3>
+        <p>Look up how long it takes to get between each stop, then add a margin for finding the entrance, queues, ticket checks and getting lost. Out-of-town trips need the most care: a two-hour drive each way leaves surprisingly little time at the destination. In Kosmos you can estimate the driving time between stops directly on your itinerary.</p>
+
+        <h3 class="mt-4">6. Alternate busy days with light ones</h3>
+        <p>After a long day of walking or an early-start day trip, plan a slower day: a late breakfast, one neighbourhood, an afternoon with nothing booked. On trips longer than a week, keep one day almost completely open. It becomes your catch-up day if the weather ruins a plan, or simply a rest.</p>
+
+        <h3 class="mt-4">7. Book what is limited, leave the rest open</h3>
+        <p>Once the shape of each day is clear, book the things that sell out or cap numbers: timed-entry sights, small-group tours, popular restaurants and day trips with limited seats. Everything else can wait until you are there. Our guide to <a href="/guides/choosing-activities">choosing tours and activities</a> covers what to check before paying, and <a href="/guides/skip-the-line-tickets">booking timed-entry tickets</a> covers the sights that need it.</p>
+
+        <h3 class="mt-4">8. Have a plan B for weather</h3>
+        <p>For any day built around something outdoors, note an indoor alternative nearby: a museum, a market, a covered food hall. Swapping two days around is often easier than cancelling, so keep outdoor anchors on days you can move.</p>
+
+        <h3 class="mt-4">9. Keep the details where you will see them</h3>
+        <p>For each item, save the time, the address, the confirmation number and anything you need to bring. On the day you should not be searching your inbox at a station. Kosmos keeps each day's plan next to the bookings that cover that date, and you can forward confirmation emails so they are added for you. See <a href="/guides/organising-bookings">how to keep all your bookings in one place</a>.</p>
+
+        <h3 class="mt-4">A simple template</h3>
+        <ul>
+            <li><strong>Morning:</strong> the anchor, booked if it needs to be.</li>
+            <li><strong>Lunch:</strong> near the anchor, chosen in advance if the area is busy.</li>
+            <li><strong>Afternoon:</strong> one or two "would like to" items in the same area, or nothing at all.</li>
+            <li><strong>Evening:</strong> dinner, plus a viewpoint or a walk if you have energy.</li>
+        </ul>
+
+        <%- include("../partials/guide_activity_search", { heading: "Find an anchor for each day" }) %>
+        <%- include("../partials/guide_signup_cta") %>
+    </main>
+    <%- include("../partials/public_footer") %>
+</body>
+</html>

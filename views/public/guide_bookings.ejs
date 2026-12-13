@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <%- include("../partials/guide_head", {
+        pageTitle: "How to Keep All Your Travel Bookings in One Place",
+        pageDescription: "A simple system for organising flight, hotel, rental and tour confirmations so you can find every booking detail when you need it."
+    }) %>
+</head>
+<body>
+    <%- include("../partials/public_header") %>
+    <main class="container my-5" style="max-width: 800px;">
+        <h1>How to Keep All Your Travel Bookings in One Place</h1>
+        <p class="text-muted">Last updated: <%= updated %></p>
+
+        <p>A typical trip produces a dozen confirmation emails from different airlines, hotels, rental companies and tour operators, each in its own format and arriving weeks apart. The moment you need one is usually the worst moment to search for it: at a check-in desk, on patchy roaming data, with a queue behind you. A little organisation before you leave fixes that.</p>
+
+        <h3 class="mt-4">1. Know what you need from each booking</h3>
+        <p>For almost every booking, you only ever need a handful of details:</p>
+        <ul>
+            <li>The confirmation or booking reference.</li>
+            <li>The date and time, including the time zone for flights.</li>
+            <li>The address or meeting point.</li>
+            <li>Check-in rules: earliest check-in, latest arrival, key collection, ID required.</li>
+            <li>The cancellation deadline and what you have already paid.</li>
+            <li>A phone number or contact for the provider.</li>
+        </ul>
+        <p>Everything else in a confirmation email is marketing. Pull these details out and you rarely need to open the email again.</p>
+
+        <h3 class="mt-4">2. Capture bookings the moment you make them</h3>
+        <p>The easiest time to file a booking is straight after making it, while the email is at the top of your inbox. Leaving it until the week before you travel means searching through months of email for a booking you half remember.</p>
+
+        <h3 class="mt-4">3. Organise by day, not by type</h3>
+        <p>Folders labelled "flights", "hotels" and "tours" are tidy but not very useful on the road. What you actually want to know is: what is happening today, and what do I need for it? Attach each booking to the day it applies to, and multi-day bookings like hotels and car hire to every day they cover.</p>
+
+        <h3 class="mt-4">4. Keep an offline copy</h3>
+        <p>Do not rely on mobile data. Save boarding passes to your phone's wallet where possible, download tickets as PDFs, and make sure your trip details are available without a connection. For anything essential, such as the first night's hotel address, having it written down somewhere is still sensible.</p>
+
+        <h3 class="mt-4">5. Track cancellation deadlines</h3>
+        <p>Free cancellation is only useful if you remember when it ends. Note the deadline for every refundable booking, especially if you booked several options while your plans were still taking shape.</p>
+
+        <h3 class="mt-4">6. Share the plan with whoever is travelling with you</h3>
+        <p>If only one person holds every booking, the trip depends on their phone battery. Make sure everyone in the group can see the same details, and that at least two people can access each confirmation.</p>
+
+        <h3 class="mt-4">7. Record what you paid at the same time</h3>
+        <p>Every booking is also an expense. Logging the cost when you file the booking gives you an accurate budget before you leave, and on a group trip makes it clear who paid for what. See <a href="/guides/splitting-costs">how to split travel costs with friends</a>.</p>
+
+        <h3 class="mt-4">How Kosmos handles this</h3>
+        <p>Every Kosmos account has a personal import address. Forward a hotel, flight, rental or tour confirmation to it, or upload the PDF, and Kosmos reads it and drafts the booking, the itinerary items and the expense for you to review before anything is saved. Each booking then appears on the days it covers in your itinerary, and you can share the whole trip with your travel companions. If you would rather not forward emails by hand, there are instructions for setting up automatic forwarding from Gmail.</p>
+
+        <%- include("../partials/guide_signup_cta") %>
+    </main>
+    <%- include("../partials/public_footer") %>
+</body>
+</html>
