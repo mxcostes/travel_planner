@@ -16,10 +16,11 @@ const fileFilter = (req, file, cb) => {
     if (file.mimetype === 'application/pdf') {
         cb(null, true);
     } else {
-        cb(new Error('Only PDF files are allowed!'), false);
+        cb(Object.assign(new Error('Only PDF files are allowed!'), { status: 400 }), false);
     }
 };
 
-const upload = multer({ storage: storage, fileFilter: fileFilter });
+const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
+const upload = multer({ storage: storage, fileFilter: fileFilter, limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
 
 module.exports = upload;

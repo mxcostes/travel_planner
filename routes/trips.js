@@ -14,6 +14,7 @@ const { computeSettleUp } = require('../controllers/settleUp');
 const { loadTripGaps, gapTouchesDate } = require('../controllers/tripGaps');
 const axios = require('axios');
 const { checkTripAccess, checkExpensesAccess } = require('../middleware/tripAccess'); // Import middleware
+const { aiLimiter, mapsLimiter } = require('../middleware/rateLimits');
 require('dotenv').config();
 
 // Expense currency is free-typed (with a datalist of common codes), so
@@ -431,7 +432,7 @@ router.get('/:trip_id/budget/scan-receipt', checkExpensesAccess(), async (req, r
     }
 });
 
-router.post('/:trip_id/budget/scan-receipt', checkExpensesAccess(), uploadReceiptMemory.single('receiptFile'), async (req, res) => {
+router.post('/:trip_id/budget/scan-receipt', checkExpensesAccess(), aiLimiter, uploadReceiptMemory.single('receiptFile'), async (req, res) => {
     const { trip_id } = req.params;
 
     if (!req.file) {
@@ -571,7 +572,7 @@ router.get('/:trip_id/packing_list/import', async (req, res) => {
     }
 });
 
-router.post('/:trip_id/packing_list/import', async (req, res) => {
+router.post('/:trip_id/packing_list/import', aiLimiter, async (req, res) => {
     const { trip_id } = req.params;
     const listText = (req.body.listText || '').trim();
 
@@ -844,7 +845,7 @@ router.post('/:trip_id/itinerary/delete/:activity_id', async (req, res) => {
 
 //estimate drive time route
 
-router.post('/:trip_id/estimate-drive-time', async (req, res) => {
+router.post('/:trip_id/estimate-drive-time', mapsLimiter, async (req, res) => {
     const { start, end } = req.body;
     // GOOGLE_API_KEY is restricted by HTTP referrer for the client-side Maps
     // JS/Places Autocomplete embedded in page source - that restriction makes
@@ -980,7 +981,7 @@ router.post('/:trip_id/bookings/add', upload.single('bookingFile'), async (req, 
 
 // Upload a booking PDF and let Claude extract the fields, for the user to
 // review and edit before anything is saved.
-router.post('/:trip_id/bookings/extract', uploadMemory.single('bookingFile'), async (req, res) => {
+router.post('/:trip_id/bookings/extract', aiLimiter, uploadMemory.single('bookingFile'), async (req, res) => {
     const { trip_id } = req.params;
 
     if (!req.file) {
@@ -1104,7 +1105,7 @@ router.get('/:trip_id/itinerary/import', async (req, res) => {
     }
 });
 
-router.post('/:trip_id/itinerary/import', async (req, res) => {
+router.post('/:trip_id/itinerary/import', aiLimiter, async (req, res) => {
     const { trip_id } = req.params;
     const planText = (req.body.planText || '').trim();
 

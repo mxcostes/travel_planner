@@ -4,6 +4,7 @@ const path = require('path');
 const methodOverride = require('method-override');
 const bodyParser = require('body-parser');
 const session = require('express-session');
+const multer = require('multer');
 const db = require('./config/db');
 
 const MySQLStore = require('express-mysql-session')(session);
@@ -243,6 +244,25 @@ app.get('/trip_add', (req, res) => {
         user: req.session.user || { username: "Guest" } ,
         apiKey: process.env.GOOGLE_API_KEY  // Pass API key to EJS
     });
+});
+
+// Upload and other unhandled errors. Without this, a too-large or wrong-type
+// upload falls through to Express's default handler as a bare 500.
+app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+
+    if (err instanceof multer.MulterError) {
+        const message = err.code === 'LIMIT_FILE_SIZE'
+            ? 'That file is too large. Please upload a file under 10 MB.'
+            : 'That upload could not be accepted.';
+        return res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 400).send(message);
+    }
+    if (err.status === 400) {
+        return res.status(400).send(err.message);
+    }
+
+    console.error('❌ Unhandled error:', err);
+    res.status(500).send('Something went wrong.');
 });
 
 // Start the Server

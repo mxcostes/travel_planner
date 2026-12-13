@@ -3,6 +3,7 @@ const router = express.Router();
 const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 const db = require('../config/db');
+const { loginLimiter, signupLimiter } = require('../middleware/rateLimits');
 
 // Render Sign Up Page
 router.get('/signup', (req, res) => {
@@ -10,7 +11,7 @@ router.get('/signup', (req, res) => {
 });
 
 // Handle Sign Up Form Submission
-router.post('/signup', async (req, res) => {
+router.post('/signup', signupLimiter, async (req, res) => {
     const { username, email, password } = req.body;
 
     if (!username || !email || !password) {
@@ -41,7 +42,7 @@ router.get('/login', (req, res) => {
 });
 
 // Handle Login
-router.post('/login', async (req, res) => {
+router.post('/login', loginLimiter, async (req, res) => {
     const { email, password } = req.body;
 
     if (!email || !password) {
