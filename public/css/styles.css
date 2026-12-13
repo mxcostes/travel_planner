@@ -202,3 +202,12 @@ body {
         grid-auto-rows: auto;
     }
 }
+
+/* Row linked to from the itinerary's bookings card (/bookings#booking-<id>) */
+.booking-row:target > td {
+    background-color: #fff3cd;
+    transition: background-color 0.6s ease;
+}
+.booking-row {
+    scroll-margin-top: 80px;
+}

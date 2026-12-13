@@ -204,7 +204,7 @@
                 <!-- Accommodations & Bookings Section -->
                 <div class="col-md-3">
                     <div class="card p-3">
-                        <h5>Accommodations & Bookings</h5>
+                        <h5><a href="/trips/<%= trip.trip_id %>/bookings" class="text-reset text-decoration-none">Accommodations & Bookings</a></h5>
 
                         <% if (accommodations.length===0 && bookings.length===0) { %>
                             <p>No accommodations or bookings for this date.</p>
@@ -224,7 +224,7 @@
                                         <% bookings.forEach(booking=> { %>
                                             <div class="card bg-primary text-light mb-2 p-2">
                                                 <strong>
-                                                    <%= booking.vendor_name %>
+                                                    <a href="/trips/<%= trip.trip_id %>/bookings#booking-<%= booking.booking_id %>" class="text-light"><%= booking.vendor_name %></a>
                                                 </strong> - <%= booking.accommodation_type %>
                                                     <p>
                                                         <%= booking.formattedStartDate %> - <%= booking.formattedEndDate
@@ -241,6 +241,7 @@
                                                                 <% } %>
                                             </div>
                                             <% }); %>
+                        <a href="/trips/<%= trip.trip_id %>/bookings" class="small mt-1">View all bookings &rarr;</a>
                     </div>
                 </div>
             </div>
