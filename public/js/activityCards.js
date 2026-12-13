@@ -139,9 +139,15 @@
 
         var params = new URLSearchParams({ destination: destination, count: container.getAttribute('data-count') || '6' });
         container.setAttribute('aria-busy', 'true');
+        // Give up after 20s so a stuck request falls back to the plain link
+        // (or the empty text) instead of "Loading..." forever. The server's
+        // own Viator calls time out well before this.
+        var controller = window.AbortController ? new AbortController() : null;
+        var timer = controller ? setTimeout(function () { controller.abort(); }, 20000) : null;
         return fetch('/trips/' + encodeURIComponent(tripId) + '/activities/cards?' + params.toString(), {
             headers: { Accept: 'application/json' },
-            credentials: 'same-origin'
+            credentials: 'same-origin',
+            signal: controller ? controller.signal : undefined
         })
             .then(function (res) { return res.ok ? res.json() : null; })
             .then(function (data) {
@@ -150,7 +156,10 @@
                 return true;
             })
             .catch(function () { return false; })
-            .finally(function () { container.removeAttribute('aria-busy'); });
+            .finally(function () {
+                if (timer) clearTimeout(timer);
+                container.removeAttribute('aria-busy');
+            });
     }
 
     window.KosmosActivityCards = { load: load };

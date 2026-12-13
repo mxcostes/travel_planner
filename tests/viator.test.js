@@ -12,6 +12,10 @@ const tax = buildTaxonomy([
     { destinationId: 57, name: 'Italy', type: 'COUNTRY', lookupId: '6.57' },
     { destinationId: 77, name: 'USA', type: 'COUNTRY', lookupId: '8.77' },
     { destinationId: 205, name: 'Sicily', type: 'REGION', lookupId: '6.57.205' },
+    { destinationId: 51, name: 'France', type: 'COUNTRY', lookupId: '6.51' },
+    { destinationId: 5636, name: 'Île-de-France', type: 'REGION', lookupId: '6.51.5636' },
+    { destinationId: 479, name: 'Paris', type: 'CITY', lookupId: '6.51.5636.479' },
+    { destinationId: 4815, name: 'Palermo', type: 'CITY', lookupId: '6.57.205.4815' },
     { destinationId: 4237, name: 'Taormina', type: 'CITY', lookupId: '6.57.205.4237' },
     { destinationId: 26110, name: 'Cefalù', type: 'CITY', lookupId: '6.57.205.26110' },
     { destinationId: 508, name: 'Naples', type: 'CITY', lookupId: '6.57.508' },
@@ -31,6 +35,14 @@ test('matchInTaxonomy finds the town from a full street address', () => {
     assert.equal(idOf('Via Roma 1, 98039 Taormina ME, Italy'), 4237);
     assert.equal(idOf('Cefalu'), 26110);
     assert.equal(idOf('Cefalu, Italy'), 26110);
+});
+
+test('matchInTaxonomy reads Google\'s "town, province, country" format', () => {
+    assert.equal(idOf('Cefalù, Province of Palermo, Italy'), 26110);
+    assert.equal(idOf('Taormina, Metropolitan City of Messina, Italy'), 4237);
+    // The region is in the tree too, but the city wins.
+    assert.equal(idOf('Paris, Île-de-France, France'), 479);
+    assert.equal(idOf('Palermo, Province of Palermo, Italy'), 4815);
 });
 
 test('matchInTaxonomy uses the country to pick between same-named towns', () => {

@@ -156,19 +156,43 @@ function placeParts(location) {
     };
 }
 
+// Every part of the address that might be the town, best guess first.
+// cityOf picks the part just before the country, which is right for street
+// addresses but not for Google's city format ("Cefalù, Province of Palermo,
+// Italy"), so the other parts are tried too.
+function townCandidates(location) {
+    const segments = String(location).split(',').map(s => s.trim()).filter(Boolean);
+    const { city } = placeParts(location);
+    const others = segments.slice(0, segments.length >= 2 ? -1 : undefined)
+        .map(seg => cityOf(seg))
+        .filter(Boolean)
+        .map(seg => alias(normalize(seg)));
+    return [...new Set([city, ...others].filter(Boolean))];
+}
+
 // Look the town up in the destination tree. With a country in the address,
-// only a destination inside that country counts.
+// only a destination inside that country counts. Across the address parts,
+// a real town beats a region ("Paris, Île-de-France, France" is Paris), and
+// otherwise the earlier guess wins.
 function matchInTaxonomy(tax, location) {
     if (!tax) return null;
-    const { city, country } = placeParts(location);
-    if (!city) return null;
+    const { country } = placeParts(location);
 
-    let candidates = (tax.byName.get(city) || []).filter(d => d.type !== 'COUNTRY' || city === country);
-    if (country && country !== city) {
-        candidates = candidates.filter(d => ancestorNames(tax, d).includes(country));
-    }
-    if (candidates.length === 0) return null;
-    return [...candidates].sort(compareDestinations)[0];
+    let best = null;
+    townCandidates(location).forEach((name, order) => {
+        let candidates = (tax.byName.get(name) || []).filter(d => d.type !== 'COUNTRY' || name === country);
+        if (country && country !== name) {
+            candidates = candidates.filter(d => ancestorNames(tax, d).includes(country));
+        }
+        candidates.forEach(d => {
+            const rank = TYPE_RANK[d.type] ?? 9;
+            if (!best || rank < best.rank || (rank === best.rank && order < best.order)
+                || (rank === best.rank && order === best.order && d.destinationId < best.d.destinationId)) {
+                best = { d, rank, order };
+            }
+        });
+    });
+    return best ? best.d : null;
 }
 
 // Free-text fallback for places the tree doesn't name the same way. Viator

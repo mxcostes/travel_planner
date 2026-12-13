@@ -58,7 +58,8 @@
                 <p class="small text-muted mt-2 mb-0">Affiliate links - we may earn a commission at no cost to you. See our <a href="/affiliate-disclosure">affiliate disclosure</a>.</p>
             </div>
             <% if (cardsEnabled) { %>
-                <script src="/js/activityCards.js"></script>
+                <%# Bump ?v= when activityCards.js changes: Cloudflare tells browsers to keep static files for 4 hours. %>
+                <script src="/js/activityCards.js?v=2"></script>
             <% } %>
             <script>
                 (function () {
@@ -73,8 +74,8 @@
                         return true;
                     }
 
-                    document.getElementById('activity-search').addEventListener('submit', function (e) {
-                        e.preventDefault();
+                    var form = document.getElementById('activity-search');
+                    function search() {
                         var dest = document.getElementById('activity-destination').value.trim();
                         if (!dest) return;
 
@@ -110,9 +111,43 @@
                                 box.textContent = "We couldn't find activities for that place. Try a nearby city.";
                             }
                         });
+                    }
+
+                    form.addEventListener('submit', function (e) {
+                        e.preventDefault();
+                        search();
                     });
+
+                    // Google Places city suggestions, as on the other location
+                    // fields. Picking one runs the search straight away. Without
+                    // the Maps script (no key, blocked) it's a plain text box.
+                    window.initActivitySearchAutocomplete = function () {
+                        if (!window.google || !google.maps || !google.maps.places) return;
+                        var input = document.getElementById('activity-destination');
+                        var autocomplete = new google.maps.places.Autocomplete(input, {
+                            types: ['(cities)'],
+                            fields: ['formatted_address', 'name']
+                        });
+                        autocomplete.addListener('place_changed', function () {
+                            var place = autocomplete.getPlace();
+                            // Enter on typed text (no suggestion picked) also fires this,
+                            // with only a name; the form's submit handles that one.
+                            if (!place || !place.formatted_address) return;
+                            input.value = place.formatted_address;
+                            search();
+                        });
+                        // Enter picks a suggestion instead of also submitting the form.
+                        input.addEventListener('keydown', function (e) {
+                            if (e.key === 'Enter' && document.querySelector('.pac-container .pac-item-selected')) {
+                                e.preventDefault();
+                            }
+                        });
+                    };
                 })();
             </script>
+            <% if (apiKey) { %>
+                <script async src="https://maps.googleapis.com/maps/api/js?key=<%= apiKey %>&libraries=places&callback=initActivitySearchAutocomplete"></script>
+            <% } %>
         <% } %>
 
         <a href="/trips/<%= trip.trip_id %>/itinerary" class="btn btn-secondary">Back to Itinerary</a>

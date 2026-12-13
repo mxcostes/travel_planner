@@ -778,7 +778,8 @@ router.get('/:trip_id/activities', async (req, res) => {
         res.render('pages/activities', {
             user: req.session.user || { username: "Guest" },
             trip,
-            destinations
+            destinations,
+            apiKey: process.env.GOOGLE_API_KEY // city autocomplete on the search box
         });
     } catch (err) {
         console.error("❌ Failed to load activities page:", err);
