@@ -112,43 +112,41 @@ app.get('/', async (req, res) => {
         let nextTrip = null;
         let currentTrip = null; // Trip that has started but hasn't ended yet (today falls inside it)
 
-        const seenTripIds = new Set(); // 🔹 Prevent duplicates in non-shared lists
+        const seenTripIds = new Set(); // Guard against a trip appearing twice in the date buckets
 
         trips.forEach(trip => {
             const startDate = trip.formatted_start_date;
             const endDate = trip.formatted_end_date;
-            const isShared = trip.role && trip.role !== 'owner'; // ✅ Only trips where user is NOT the owner are shared
+            const isShared = trip.role && trip.role !== 'owner'; // Trips someone else owns and shared with this user
 
-            if (isShared) {
-                if (endDate && endDate < today) {
-                    pastTrips.push(trip); // ✅ Past shared trips count as past, same as owned trips
-                } else {
-                    sharedTrips.push(trip);
+            // Shared trips are also listed on their own card ("Shared with me"),
+            // on top of being placed in their date bucket below.
+            if (isShared && !(endDate && endDate < today)) {
+                sharedTrips.push(trip);
+            }
+
+            if (seenTripIds.has(trip.trip_id)) return;
+            seenTripIds.add(trip.trip_id);
+
+            if (!startDate || !endDate) {
+                unscheduledTrips.push(trip);
+            } else if (endDate < today) {
+                pastTrips.push(trip);
+            } else if (startDate < today) {
+                // Already started, hasn't ended - this is happening right now,
+                // not "upcoming". Keeping it out of upcomingTrips is what keeps
+                // that card's count in sync with the /trips/upcoming page below,
+                // which only queries start_date >= today.
+                if (!currentTrip) {
+                    currentTrip = trip;
                 }
-            } else if (!seenTripIds.has(trip.trip_id)) {
-                // ✅ Avoid duplicate entries for owned trips
-                seenTripIds.add(trip.trip_id);
-
-                if (!startDate || !endDate) {
-                    unscheduledTrips.push(trip);
-                } else if (endDate < today) {
-                    pastTrips.push(trip);
-                } else if (startDate < today) {
-                    // Already started, hasn't ended - this is happening right now,
-                    // not "upcoming". Keeping it out of upcomingTrips is what keeps
-                    // that card's count in sync with the /trips/upcoming page below,
-                    // which only queries start_date >= today.
-                    if (!currentTrip) {
-                        currentTrip = trip;
-                    }
-                } else {
-                    // startDate >= today
-                    upcomingTrips.push(trip); // ✅ Push first, then assign nextTrip
-                    if (!nextTrip) {
-                        nextTrip = trip; // ✅ Now nextTrip is guaranteed to be in upcomingTrips
-                        const msPerDay = 1000 * 60 * 60 * 24;
-                        nextTrip.days_until = Math.round((new Date(startDate) - new Date(today)) / msPerDay);
-                    }
+            } else {
+                // startDate >= today
+                upcomingTrips.push(trip); // ✅ Push first, then assign nextTrip
+                if (!nextTrip) {
+                    nextTrip = trip; // ✅ Now nextTrip is guaranteed to be in upcomingTrips
+                    const msPerDay = 1000 * 60 * 60 * 24;
+                    nextTrip.days_until = Math.round((new Date(startDate) - new Date(today)) / msPerDay);
                 }
             }
         });

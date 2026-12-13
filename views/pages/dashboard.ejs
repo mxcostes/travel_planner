@@ -75,6 +75,9 @@
                     <% if (featuredTrip) { %>
                         <h5 class="card-title"><%= isCurrent ? 'Current Trip' : 'Next Trip' %></h5>
                         <h5 class="card-title"><%= featuredTrip.trip_name %></h5>
+                        <% if (featuredTrip.role && featuredTrip.role !== 'owner') { %>
+                            <span class="badge bg-info text-dark mb-2">Shared trip</span>
+                        <% } %>
                         <p class="card-text">
                             <%= featuredTrip.start_location %> - <%= featuredTrip.end_location %><br>
                             <%= featuredTrip.formatted_start_date %> - <%= featuredTrip.formatted_end_date %><br>
@@ -88,7 +91,7 @@
                     <% } %>
                 </div>
             </div>
-            <% tripCard("Shared Trips", "/trips/shared", trips.sharedTrips) %>
+            <% tripCard("Shared With Me", "/trips/shared", trips.sharedTrips) %>
             <% tripCard("Unscheduled Trips", "/trips/unscheduled", trips.unscheduledTrips) %>
         </div>
 

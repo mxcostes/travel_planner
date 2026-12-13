@@ -17,7 +17,7 @@
 
     <!-- Main Content -->
     <div class="container mt-5">
-        <h2 class="text-center mb-4">Shared Trips</h2>
+        <h2 class="text-center mb-4">Shared With Me</h2>
 
         <div class="row">
             <% if (trips.length > 0) { %>
@@ -32,6 +32,7 @@
                                     <strong>From:</strong> <%= trip.start_location %> <br>
                                     <strong>To:</strong> <%= trip.end_location %> <br>
                                     <strong>Dates:</strong> <%= trip.formattedStartDate %> - <%= trip.formattedEndDate %> <br>
+                                    <strong>Shared by:</strong> <%= trip.owner_name || 'Unknown' %> <br>
                                     <strong>Your Role:</strong> <%= trip.role %>
                                 </p>
                                 <a href="/trips/<%= trip.trip_id %>" class="btn btn-primary w-100">Open Trip</a>
