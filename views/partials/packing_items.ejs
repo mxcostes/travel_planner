@@ -29,7 +29,7 @@
                     </form>
                 <% } %>
                 <% if (canChange) { %>
-                    <button class="btn btn-sm btn-light" onclick="toggleEditForm(<%= item.item_id %>)" aria-label="Rename <%= item.item_name %>">✏️</button>
+                    <button class="btn btn-sm btn-light" data-toggle-edit="<%= item.item_id %>" aria-label="Rename <%= item.item_name %>">✏️</button>
                     <form action="/trips/<%= trip.trip_id %>/packing_list/delete/<%= item.item_id %>" method="POST" class="d-inline">
                         <button type="submit" class="btn btn-sm btn-danger" aria-label="Delete <%= item.item_name %>">🗑️</button>
                     </form>

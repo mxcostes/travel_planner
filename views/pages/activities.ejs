@@ -58,7 +58,7 @@
             <div class="card p-3 mb-3 bg-light">
                 <h5>Somewhere else on this trip?</h5>
                 <p class="mb-2">Search a specific city or stop.</p>
-                <form id="activity-search" class="d-flex gap-2">
+                <form id="activity-search" class="d-flex gap-2" data-trip-id="<%= trip.trip_id %>" data-link-template="<%= affiliates.activities('DESTINATION_TOKEN') || '' %>">
                     <input type="text" id="activity-destination" class="form-control" placeholder="City or destination" maxlength="200" required>
                     <button type="submit" class="btn btn-outline-primary">Browse</button>
                 </form>
@@ -69,90 +69,7 @@
                 <%# Bump ?v= when activityCards.js changes: Cloudflare tells browsers to keep static files for 4 hours. %>
                 <script src="/js/activityCards.js?v=2"></script>
             <% } %>
-            <script>
-                (function () {
-                    var tripId = <%- JSON.stringify(String(trip.trip_id)) %>;
-                    var linkTemplate = <%- JSON.stringify(affiliates.activities('DESTINATION_TOKEN')) %>;
-                    var results = document.getElementById('activity-search-results');
-                    var button = document.querySelector('#activity-search button');
-
-                    function openLink(dest) {
-                        if (!linkTemplate) return false;
-                        window.open(linkTemplate.replace('DESTINATION_TOKEN', encodeURIComponent(dest)), '_blank', 'noopener,noreferrer');
-                        return true;
-                    }
-
-                    var form = document.getElementById('activity-search');
-                    function search() {
-                        var dest = document.getElementById('activity-destination').value.trim();
-                        if (!dest) return;
-
-                        // No cards: keep the old behaviour of opening the partner search.
-                        if (!window.KosmosActivityCards) { openLink(dest); return; }
-
-                        results.hidden = false;
-                        results.replaceChildren();
-                        var heading = document.createElement('h6');
-                        heading.textContent = 'Things to do in ' + dest;
-                        var box = document.createElement('div');
-                        box.setAttribute('data-trip-id', tripId);
-                        box.setAttribute('data-destination', dest);
-                        box.setAttribute('data-count', '6');
-                        box.setAttribute('data-layout', 'grid');
-                        box.textContent = 'Loading activities...';
-                        results.append(heading, box);
-                        button.disabled = true;
-
-                        window.KosmosActivityCards.load(box).then(function (ok) {
-                            button.disabled = false;
-                            if (ok) return;
-                            box.textContent = '';
-                            if (linkTemplate) {
-                                var a = document.createElement('a');
-                                a.href = linkTemplate.replace('DESTINATION_TOKEN', encodeURIComponent(dest));
-                                a.target = '_blank';
-                                a.rel = 'sponsored noopener noreferrer';
-                                a.className = 'btn btn-primary btn-sm';
-                                a.textContent = 'Search activities on the partner site';
-                                box.append("We couldn't find activities for that place here. ", a);
-                            } else {
-                                box.textContent = "We couldn't find activities for that place. Try a nearby city.";
-                            }
-                        });
-                    }
-
-                    form.addEventListener('submit', function (e) {
-                        e.preventDefault();
-                        search();
-                    });
-
-                    // Google Places city suggestions, as on the other location
-                    // fields. Picking one runs the search straight away. Without
-                    // the Maps script (no key, blocked) it's a plain text box.
-                    window.initActivitySearchAutocomplete = function () {
-                        if (!window.google || !google.maps || !google.maps.places) return;
-                        var input = document.getElementById('activity-destination');
-                        var autocomplete = new google.maps.places.Autocomplete(input, {
-                            types: ['(cities)'],
-                            fields: ['formatted_address', 'name']
-                        });
-                        autocomplete.addListener('place_changed', function () {
-                            var place = autocomplete.getPlace();
-                            // Enter on typed text (no suggestion picked) also fires this,
-                            // with only a name; the form's submit handles that one.
-                            if (!place || !place.formatted_address) return;
-                            input.value = place.formatted_address;
-                            search();
-                        });
-                        // Enter picks a suggestion instead of also submitting the form.
-                        input.addEventListener('keydown', function (e) {
-                            if (e.key === 'Enter' && document.querySelector('.pac-container .pac-item-selected')) {
-                                e.preventDefault();
-                            }
-                        });
-                    };
-                })();
-            </script>
+            <script src="/js/activitySearch.js"></script>
             <% if (apiKey) { %>
                 <script async src="https://maps.googleapis.com/maps/api/js?key=<%= apiKey %>&libraries=places&callback=initActivitySearchAutocomplete"></script>
             <% } %>

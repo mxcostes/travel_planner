@@ -8,11 +8,12 @@ const isProduction = process.env.NODE_ENV === 'production';
 // Google's own CSP guidance). Images are allowed from any HTTPS host because
 // activity cards and map tiles come from third-party CDNs.
 //
-// Scripts still allow 'unsafe-inline': the views use inline <script> blocks
-// and a few onclick handlers. Moving those into public/js would let this be
-// dropped, which is what makes CSP a real XSS defence. Until then the policy
-// still blocks plugins, <base> hijacking, framing by other sites
-// (clickjacking) and forms posting to other sites.
+// Scripts may only come from files: no inline <script> blocks and no
+// onclick=""-style handlers, so markup injected into a page can't run code.
+// Page scripts live in public/js and get server values from data-
+// attributes. jsDelivr is limited to the pinned Bootstrap release, because
+// the whole host serves any npm package. 'unsafe-eval' is only for Google
+// Maps, which still needs it; it can't run injected markup.
 const GOOGLE_MAPS = [
     'https://*.googleapis.com',
     'https://*.gstatic.com',
@@ -26,8 +27,8 @@ const securityHeaders = helmet({
         useDefaults: true,
         directives: {
             defaultSrc: ["'self'"],
-            scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", 'https://cdn.jsdelivr.net', 'blob:', ...GOOGLE_MAPS],
-            scriptSrcAttr: ["'unsafe-inline'"],
+            scriptSrc: ["'self'", "'unsafe-eval'", 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/', 'blob:', ...GOOGLE_MAPS],
+            scriptSrcAttr: ["'none'"],
             styleSrc: ["'self'", "'unsafe-inline'", 'https://cdn.jsdelivr.net', 'https://fonts.googleapis.com'],
             fontSrc: ["'self'", 'data:', 'https://cdn.jsdelivr.net', 'https://fonts.gstatic.com'],
             imgSrc: ["'self'", 'data:', 'blob:', 'https:'],

@@ -69,7 +69,7 @@
                                     </div>
                                 </div>
 
-                                <input type="text" class="form-control mb-2" name="location" id="locationInput"
+                                <input type="text" class="form-control mb-2" name="location" id="locationInput" data-places-autocomplete
                                     placeholder="Location">
                                 <textarea class="form-control mb-2" name="details" placeholder="Details"></textarea>
                                 <button type="submit" class="btn btn-primary w-100">Add Activity</button>
@@ -146,8 +146,7 @@
                                         <label class="form-check-label" for="scope_until">Until</label>
                                     </div>
                                     <input type="date" class="form-control form-control-sm d-inline-block w-auto" name="leave_date"
-                                        aria-label="Leave date" min="<%= selectedDate %>"
-                                        onfocus="document.getElementById('scope_until').checked = true">
+                                        aria-label="Leave date" min="<%= selectedDate %>">
                                 </div>
                                 <button type="submit" class="btn btn-sm btn-primary">Save</button>
                                 <p class="small text-muted mt-2 mb-0">Saved as a stop - see them all on <a href="/trips/<%= trip.trip_id %>/edit#stops">Edit Trip</a>.</p>
@@ -320,9 +319,9 @@
         </div>
         <div class="drive-time-widget p-3 bg-light shadow rounded">
             <h5>Estimate Driving Time</h5>
-            <input type="text" class="form-control mb-2" id="startEstimate" placeholder="Start Location">
-            <input type="text" class="form-control mb-2" id="endEstimate" placeholder="End Location">
-            <button id="estimateTimeBtn" class="btn btn-primary w-100 mb-2">Estimate Time</button>
+            <input type="text" class="form-control mb-2" id="startEstimate" data-places-autocomplete placeholder="Start Location">
+            <input type="text" class="form-control mb-2" id="endEstimate" data-places-autocomplete placeholder="End Location">
+            <button id="estimateTimeBtn" class="btn btn-primary w-100 mb-2" data-trip-id="<%= trip.trip_id %>">Estimate Time</button>
             <!-- Drive Time Result Wrapper -->
             <div id="driveTimeResultWrapper" style="display: none;">
                 <span id="driveTimeResult" class="form-control text-center mb-2" readonly></span>
@@ -341,97 +340,12 @@
         <% if (affiliates.activityCardsEnabled()) { %>
             <script src="/js/activityCards.js?v=2"></script>
         <% } %>
-        <script>
-            document.getElementById('add-activity-form').addEventListener('submit', function (event) {
-                const existingDurationInput = document.getElementById('hidden-duration-input');
-                if (existingDurationInput) existingDurationInput.remove();
-
-                const hours = document.getElementById('duration_hours').value || 0;
-                const minutes = document.getElementById('duration_minutes').value || 0;
-                const formattedDuration = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`;
-
-                let durationInput = document.createElement("input");
-                durationInput.type = "hidden";
-                durationInput.id = "hidden-duration-input";
-                durationInput.name = "duration";
-                durationInput.value = formattedDuration;
-
-                this.appendChild(durationInput);
-            });
-        </script>
-        <script>
-            function initAutocomplete() {
-                let startInput = document.getElementById('startEstimate');
-                let endInput = document.getElementById('endEstimate');
-                let locationInput = document.getElementById('locationInput');
-
-                new google.maps.places.Autocomplete(startInput);
-                new google.maps.places.Autocomplete(endInput);
-                new google.maps.places.Autocomplete(locationInput);
-            }
-
-            function adjustAutocompletePosition() {
-                document.querySelectorAll('.pac-container').forEach(container => {
-                    container.style.zIndex = "1051";
-                    container.style.position = "absolute";
-                });
-            }
-
-            google.maps.event.addDomListener(window, 'load', initAutocomplete);
-            document.addEventListener('focus', adjustAutocompletePosition, true);
-        </script>
-        <script>
-            document.getElementById('estimateTimeBtn').addEventListener('click', async function () {
-                const start = document.getElementById('startEstimate').value;
-                const end = document.getElementById('endEstimate').value;
-
-                // Hide result before fetch
-                document.getElementById('driveTimeResultWrapper').style.display = "none";
-
-                if (!start || !end) return alert("Please provide both locations.");
-
-                const response = await fetch(`/trips/<%= trip.trip_id %>/estimate-drive-time`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ start, end })
-                });
-
-                const data = await response.json();
-
-                if (data.duration) {
-                    document.getElementById('driveTimeResult').innerText = `Estimated Driving Time: ${data.duration}`;
-                    document.getElementById('useEstimateBtn').dataset.duration = data.duration;
-                    document.getElementById('driveTimeResultWrapper').style.display = "block"; // ✅ Show result
-                } else {
-                    document.getElementById('driveTimeResult').innerText = "❌ Unable to calculate driving time.";
-                    document.getElementById('driveTimeResultWrapper').style.display = "block"; // Still show error
-                }
-            });
-
-            document.getElementById('useEstimateBtn').addEventListener('click', function () {
-                const durationText = this.dataset.duration;
-                if (!durationText) return alert("Please estimate time first.");
-
-                const hoursMatch = durationText.match(/(\d+)\s*hour/);
-                const minutesMatch = durationText.match(/(\d+)\s*min/);
-
-                const hours = hoursMatch ? parseInt(hoursMatch[1], 10) : 0;
-                const minutes = minutesMatch ? parseInt(minutesMatch[1], 10) : 0;
-
-                document.getElementById('duration_hours').value = hours;
-                document.getElementById('duration_minutes').value = minutes;
-            });
-        </script>
-        <script>
-            document.addEventListener('DOMContentLoaded', function () {
-                const popoverTriggerList = document.querySelectorAll('[data-bs-toggle="popover"]');
-                [...popoverTriggerList].map(popoverTriggerEl =>
-                    new bootstrap.Popover(popoverTriggerEl, {
-                        trigger: 'click', html: true, sanitize: false, placement: 'right'
-                    })
-                );
-            });
-        </script>
+        <script src="/js/placesAutocomplete.js"></script>
+        <script src="/js/itinerary.js"></script>
+        <script src="/js/popovers.js"></script>
+        
+        
+        
 
         <!-- Help Modal -->
         <div class="modal fade" id="itineraryHelpModal" tabindex="-1" aria-hidden="true">

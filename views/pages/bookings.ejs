@@ -93,10 +93,10 @@
                                                     class="form-control mb-1">
                                             </td>
                                             <td>
-                                                <input type="text" id="inline_start_location_<%= file.booking_id %>"
+                                                <input type="text" id="inline_start_location_<%= file.booking_id %>" data-places-autocomplete
                                                     name="start_location" value="<%= file.start_location || '' %>"
                                                     class="form-control mb-1" placeholder="Start location">
-                                                <input type="text" id="inline_end_location_<%= file.booking_id %>"
+                                                <input type="text" id="inline_end_location_<%= file.booking_id %>" data-places-autocomplete
                                                     name="end_location" value="<%= file.end_location || '' %>"
                                                     class="form-control mb-1" placeholder="End location">
                                             </td>
@@ -201,19 +201,19 @@
                             <!-- Location Inputs -->
                             <div id="regular_location_group" class="mb-3">
                                 <label for="location" class="form-label">Location</label>
-                                <input type="text" class="form-control" id="location" name="location" value="<%= pf.location || '' %>"
+                                <input type="text" class="form-control" id="location" data-places-autocomplete name="location" value="<%= pf.location || '' %>"
                                     placeholder="Enter a location">
                             </div>
 
                             <div id="transport_location_group" class="row d-none">
                                 <div class="col">
                                     <label for="start_location" class="form-label">Start Location</label>
-                                    <input type="text" class="form-control" id="start_location" name="start_location" value="<%= pf.from || '' %>"
+                                    <input type="text" class="form-control" id="start_location" data-places-autocomplete name="start_location" value="<%= pf.from || '' %>"
                                         placeholder="Enter start location">
                                 </div>
                                 <div class="col">
                                     <label for="end_location" class="form-label">End Location</label>
-                                    <input type="text" class="form-control" id="end_location" name="end_location" value="<%= pf.to || '' %>"
+                                    <input type="text" class="form-control" id="end_location" data-places-autocomplete name="end_location" value="<%= pf.to || '' %>"
                                         placeholder="Enter end location">
                                 </div>
                             </div>
@@ -232,65 +232,11 @@
         </div>
 
         <!-- Google Places Autocomplete Script -->
-        <script>
-            function initAutocomplete() {
-                console.log("✅ Initializing Google Places Autocomplete...");
-
-                if (!window.google || !google.maps || !google.maps.places) {
-                    console.error("❌ Google Places API is not loaded.");
-                    return;
-                }
-
-                new google.maps.places.Autocomplete(document.getElementById('location'));
-                new google.maps.places.Autocomplete(document.getElementById('start_location'));
-                new google.maps.places.Autocomplete(document.getElementById('end_location'));
-
-                console.log("✨ Google Places API initialized successfully.");
-            }
-            google.maps.event.addDomListener(window, 'load', initAutocomplete);
-        </script>
-        <script>
-            function initInlineAutocomplete() {
-                const google = window.google;
-                if (!google || !google.maps || !google.maps.places) {
-                    console.error("❌ Google Places API is not loaded.");
-                    return;
-                }
-
-                // Target all inputs starting with 'inline_start_location_' or 'inline_end_location_'
-                const startInputs = document.querySelectorAll("input[id^='inline_start_location_']");
-                const endInputs = document.querySelectorAll("input[id^='inline_end_location_']");
-
-                startInputs.forEach(input => {
-                    new google.maps.places.Autocomplete(input);
-                });
-
-                endInputs.forEach(input => {
-                    new google.maps.places.Autocomplete(input);
-                });
-            }
-
-            // Trigger it once DOM is ready and Google Maps API is loaded
-            google.maps.event.addDomListener(window, 'load', initInlineAutocomplete);
-        </script>
+        <script src="/js/placesAutocomplete.js"></script>
+        
 
         <!-- Toggle Location Inputs for Transportation -->
-        <script>
-            function toggleTransportFields() {
-                const transportFields = document.getElementById('transport_location_group');
-                const regularField = document.getElementById('regular_location_group');
-
-                if (this.value === 'Transportation') {
-                    transportFields.classList.remove('d-none');
-                    regularField.classList.add('d-none');
-                } else {
-                    transportFields.classList.add('d-none');
-                    regularField.classList.remove('d-none');
-                }
-            }
-            document.getElementById('accommodation_type').addEventListener('change', toggleTransportFields);
-            toggleTransportFields.call(document.getElementById('accommodation_type'));
-        </script>
+        <script src="/js/bookings.js"></script>
 
         <!-- Bootstrap JS -->
         <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>

@@ -216,3 +216,8 @@ body {
 .activity-card { transition: box-shadow .15s ease, background-color .15s ease; }
 a.card.activity-card:hover { box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .12); }
 a.activity-card:not(.card):hover { background-color: rgba(0, 0, 0, .03); }
+
+/* Activity details popovers show the text as typed (public/js/popovers.js). */
+.popover-plain-text .popover-body {
+    white-space: pre-line;
+}

@@ -24,20 +24,12 @@
         <div class="card p-3 mt-4 bg-light">
             <h5><%= searchHeading %></h5>
             <p class="mb-2">Where are you going?</p>
-            <form id="activity-search" class="d-flex gap-2">
+            <form id="activity-search" class="d-flex gap-2" data-link-template="<%= tpl %>">
                 <input type="text" id="activity-destination" class="form-control" placeholder="City or destination" required>
                 <button type="submit" class="btn btn-primary">Browse</button>
             </form>
             <p class="small text-muted mt-2 mb-0">Opens a partner site in a new tab. This is an affiliate link and we may earn a commission at no cost to you. See our <a href="/affiliate-disclosure">affiliate disclosure</a>.</p>
         </div>
-        <script>
-            document.getElementById('activity-search').addEventListener('submit', function (e) {
-                e.preventDefault();
-                var dest = document.getElementById('activity-destination').value.trim();
-                if (!dest) return;
-                var url = <%- JSON.stringify(tpl) %>.replace('DESTINATION_TOKEN', encodeURIComponent(dest));
-                window.open(url, '_blank', 'noopener,noreferrer');
-            });
-        </script>
+        <script src="/js/guideActivitySearch.js"></script>
     <% } %>
 <% } %>

@@ -40,13 +40,13 @@
                 <% if (noMatchingTrip) { %>
                     <div class="alert alert-warning d-flex justify-content-between align-items-center" id="noTripMatchAlert">
                         <span>None of your trips cover these dates. Want to create a new trip for this booking?</span>
-                        <button type="button" class="btn btn-sm btn-primary flex-shrink-0 ms-2" onclick="useNewTrip()">Create new trip</button>
+                        <button type="button" class="btn btn-sm btn-primary flex-shrink-0 ms-2" id="useNewTripBtn">Create new trip</button>
                     </div>
                 <% } %>
 
                 <div class="mb-3">
                     <label for="trip_choice" class="form-label">Which trip is this for?</label>
-                    <select class="form-select" id="trip_choice" name="trip_choice" required onchange="toggleNewTripFields()">
+                    <select class="form-select" id="trip_choice" name="trip_choice" required>
                         <option value="">Select a trip</option>
                         <% trips.forEach(function(trip) { %>
                             <option value="<%= trip.trip_id %>"><%= trip.trip_name %></option>
@@ -117,17 +117,17 @@
 
                 <div class="mb-3">
                     <label for="location" class="form-label">Location</label>
-                    <input type="text" class="form-control" id="location" name="location" placeholder="Enter a location" value="<%= booking.location || '' %>">
+                    <input type="text" class="form-control" id="location" data-places-autocomplete name="location" placeholder="Enter a location" value="<%= booking.location || '' %>">
                 </div>
 
                 <div class="row mb-3">
                     <div class="col">
                         <label for="start_location" class="form-label">Start Location</label>
-                        <input type="text" class="form-control" id="start_location" name="start_location" placeholder="Enter start location" value="<%= booking.start_location || '' %>">
+                        <input type="text" class="form-control" id="start_location" data-places-autocomplete name="start_location" placeholder="Enter start location" value="<%= booking.start_location || '' %>">
                     </div>
                     <div class="col">
                         <label for="end_location" class="form-label">End Location</label>
-                        <input type="text" class="form-control" id="end_location" name="end_location" placeholder="Enter end location" value="<%= booking.end_location || '' %>">
+                        <input type="text" class="form-control" id="end_location" data-places-autocomplete name="end_location" placeholder="Enter end location" value="<%= booking.end_location || '' %>">
                     </div>
                 </div>
 
@@ -144,28 +144,8 @@
         </div>
     </div>
 
-    <script>
-        function toggleNewTripFields() {
-            const choice = document.getElementById('trip_choice').value;
-            document.getElementById('newTripFields').classList.toggle('d-none', choice !== 'new');
-        }
-
-        function useNewTrip() {
-            document.getElementById('trip_choice').value = 'new';
-            toggleNewTripFields();
-            const alertBox = document.getElementById('noTripMatchAlert');
-            if (alertBox) alertBox.classList.add('d-none');
-            document.getElementById('new_trip_name').focus();
-        }
-
-        function initAutocomplete() {
-            if (!window.google || !google.maps || !google.maps.places) return;
-            new google.maps.places.Autocomplete(document.getElementById('location'));
-            new google.maps.places.Autocomplete(document.getElementById('start_location'));
-            new google.maps.places.Autocomplete(document.getElementById('end_location'));
-        }
-        google.maps.event.addDomListener(window, 'load', initAutocomplete);
-    </script>
+    <script src="/js/placesAutocomplete.js"></script>
+    <script src="/js/emailImportReview.js"></script>
     <script src="/js/importCompare.js"></script>
 </body>
 </html>
