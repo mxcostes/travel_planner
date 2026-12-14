@@ -7,6 +7,22 @@ const { PutObjectCommand } = require('@aws-sdk/client-s3');
 const uploadAny = require('../config/multerAny');
 const { extractBookingFromPdf, extractBookingFromText } = require('../controllers/bookingExtraction');
 const { insertBookingFromFields } = require('../controllers/bookingSave');
+const { findBookingDuplicates } = require('../controllers/importDuplicates');
+
+// Bookings on every trip the user can add to, with the trip's name, for
+// spotting a forwarded email that updates something already saved.
+async function loadEditableBookings(userId) {
+    const [rows] = await db.query(
+        `SELECT b.*, t.trip_name FROM bookings b
+         JOIN trips t ON t.trip_id = b.trip_id
+         JOIN trip_users s ON s.trip_id = b.trip_id AND s.user_id = ?
+         WHERE s.role <> 'viewer'`,
+        [userId]
+    );
+    return rows;
+}
+
+const bookingOf = (pendingImport) => (pendingImport.extracted_data && pendingImport.extracted_data.booking) || {};
 
 function verifyMailgunSignature(body) {
     const signingKey = process.env.MAILGUN_SIGNING_KEY;
@@ -99,6 +115,17 @@ router.get('/email-import', async (req, res) => {
             [userId]
         );
 
+        // Point out an import that updates a saved booking, or that a newer
+        // pending import supersedes (e.g. two emails about the same change).
+        const saved = await loadEditableBookings(userId);
+        pending.forEach((item, i) => {
+            const [match] = findBookingDuplicates(bookingOf(item), saved);
+            item.matchesBooking = match ? { vendor: match.booking.vendor_name, tripName: match.booking.trip_name, identical: match.identical } : null;
+            const newer = pending.slice(0, i).map(p => ({ ...bookingOf(p), received_at: p.received_at }));
+            const [later] = findBookingDuplicates(bookingOf(item), newer);
+            item.supersededBy = later ? later.booking.received_at : null;
+        });
+
         res.render('pages/email_import', {
             user: req.session.user,
             forwardingToken,
@@ -149,8 +176,11 @@ router.get('/email-import/:import_id/review', async (req, res) => {
             return tripStart <= bookingEnd && tripEnd >= bookingStart;
         });
 
+        const duplicates = findBookingDuplicates(booking, await loadEditableBookings(userId));
+
         res.render('pages/email_import_review', {
             pendingImport,
+            duplicates,
             booking,
             extractedData: JSON.stringify(extracted),
             trips,
@@ -183,7 +213,20 @@ router.post('/email-import/:import_id/confirm', async (req, res) => {
         }
 
         let tripId = trip_choice;
-        if (trip_choice === 'new') {
+        const replaceId = parseInt(req.body.replace_booking_id, 10);
+        if (replaceId) {
+            // Keeping this version of a saved booking: it stays on its trip.
+            const [rows] = await db.query(
+                `SELECT b.trip_id FROM bookings b
+                 JOIN trip_users s ON s.trip_id = b.trip_id AND s.user_id = ?
+                 WHERE b.booking_id = ? AND s.role <> 'viewer'`,
+                [userId, replaceId]
+            );
+            if (rows.length === 0) {
+                return res.status(403).send("Access denied: you can't change that booking.");
+            }
+            tripId = rows[0].trip_id;
+        } else if (trip_choice === 'new') {
             const [result] = await db.query(
                 "INSERT INTO trips (user_id, trip_name, start_date, end_date, start_location, end_location) VALUES (?, ?, ?, ?, ?, ?)",
                 [userId, new_trip_name, new_trip_start_date || null, new_trip_end_date || null, new_trip_start_location, new_trip_end_location]
@@ -200,11 +243,11 @@ router.post('/email-import/:import_id/confirm', async (req, res) => {
             }
         }
 
-        const { bookingId, hasExtras } = await insertBookingFromFields(tripId, req.body);
+        const { bookingId, hasExtras, replaced } = await insertBookingFromFields(tripId, req.body);
         await db.query("UPDATE pending_imports SET status = 'reviewed' WHERE import_id = ?", [import_id]);
 
         if (hasExtras) {
-            res.redirect(`/trips/${tripId}/bookings/${bookingId}/review-extras`);
+            res.redirect(`/trips/${tripId}/bookings/${bookingId}/review-extras${replaced ? '?replaced=1' : ''}`);
         } else {
             res.redirect(`/trips/${tripId}/bookings`);
         }

@@ -1,21 +1,51 @@
 const db = require('../config/db');
 
 // Shared by the normal "scan a booking's PDF" flow and the email-import flow:
-// insert a reviewed/confirmed booking, and report whether its extracted_data
+// save a reviewed/confirmed booking, and report whether its extracted_data
 // has itinerary/expense items worth offering the user next.
+//
+// With fields.replace_booking_id (the user chose "keep this version" for a
+// duplicate on the review page), that booking is overwritten in place rather
+// than a second one added; it must belong to tripId. Anything the new version
+// leaves blank (no end date, no link, no PDF because it was an email body)
+// keeps the saved booking's value.
 async function insertBookingFromFields(tripId, fields) {
-    let { accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, file_name, original_name, extracted_data } = fields;
+    let { accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, file_name, original_name, extracted_data, replace_booking_id } = fields;
 
     if (!end_date || end_date.trim() === '') {
         end_date = null;
     }
 
-    const sql = `
-        INSERT INTO bookings
-        (trip_id, accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, file_name, original_name, extracted_data)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `;
-    const [result] = await db.query(sql, [tripId, accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, file_name || null, original_name || null, extracted_data || null]);
+    let bookingId;
+    let replaced = false;
+    const replaceId = parseInt(replace_booking_id, 10);
+    if (replaceId) {
+        const [result] = await db.query(
+            // Optional fields the new document leaves blank keep their saved value.
+            `UPDATE bookings SET accommodation_type = ?, vendor_name = ?, start_date = ?,
+                end_date = COALESCE(?, end_date), location = COALESCE(NULLIF(?, ''), location),
+                start_location = COALESCE(NULLIF(?, ''), start_location), end_location = COALESCE(NULLIF(?, ''), end_location),
+                booking_link = COALESCE(NULLIF(?, ''), booking_link),
+                file_name = COALESCE(?, file_name), original_name = COALESCE(?, original_name),
+                extracted_data = COALESCE(?, extracted_data)
+             WHERE booking_id = ? AND trip_id = ?`,
+            [accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link,
+             file_name || null, file_name ? (original_name || null) : null, extracted_data || null, replaceId, tripId]
+        );
+        if (result.affectedRows === 0) {
+            throw new Error(`Booking ${replaceId} is not in trip ${tripId}`);
+        }
+        bookingId = replaceId;
+        replaced = true;
+    } else {
+        const sql = `
+            INSERT INTO bookings
+            (trip_id, accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, file_name, original_name, extracted_data)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `;
+        const [result] = await db.query(sql, [tripId, accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, file_name || null, original_name || null, extracted_data || null]);
+        bookingId = result.insertId;
+    }
 
     let parsed = null;
     try {
@@ -25,7 +55,19 @@ async function insertBookingFromFields(tripId, fields) {
     }
     const hasExtras = !!(parsed && ((parsed.itinerary_segments && parsed.itinerary_segments.length) || (parsed.expense_items && parsed.expense_items.length)));
 
-    return { bookingId: result.insertId, hasExtras };
+    return { bookingId, hasExtras, replaced };
+}
+
+// Each reviewed item says what to do with it: the duplicate-aware review
+// pages send action = "add" | "update:<id>" | "skip"; the plain ones send a
+// checkbox, include = "on".
+function itemAction(item) {
+    if (item.action) {
+        const match = /^update:(\d+)$/.exec(item.action);
+        if (match) return { type: 'update', id: parseInt(match[1], 10) };
+        return { type: item.action === 'add' ? 'add' : 'skip' };
+    }
+    return { type: item.include ? 'add' : 'skip' };
 }
 
 // Shared by the booking-extras review and the pasted-itinerary-plan review:
@@ -37,7 +79,15 @@ async function insertSelectedExtras(tripId, body, paidByUserId) {
     const expenses = Object.values(body.expenses || {});
 
     for (const item of itinerary) {
-        if (!item.include) continue;
+        const action = itemAction(item);
+        if (action.type === 'skip') continue;
+        if (action.type === 'update') {
+            await db.query(
+                "UPDATE itinerary SET activity_type = ?, activity_name = ?, activity_date = ?, start_time = ?, location = ?, details = ? WHERE activity_id = ? AND trip_id = ?",
+                [item.activity_type, item.activity_name, item.activity_date || null, item.start_time || null, item.location || null, item.details || null, action.id, tripId]
+            );
+            continue;
+        }
         await db.query(
             "INSERT INTO itinerary (trip_id, activity_type, activity_name, activity_date, start_time, location, details) VALUES (?, ?, ?, ?, ?, ?, ?)",
             [tripId, item.activity_type, item.activity_name, item.activity_date || null, item.start_time || null, item.location || null, item.details || null]
@@ -45,8 +95,17 @@ async function insertSelectedExtras(tripId, body, paidByUserId) {
     }
 
     for (const item of expenses) {
-        if (!item.include) continue;
+        const action = itemAction(item);
+        if (action.type === 'skip') continue;
         const currency = /^[A-Za-z]{3}$/.test((item.currency || '').trim()) ? item.currency.trim().toUpperCase() : 'USD';
+        if (action.type === 'update') {
+            // Who paid stays as it was: only what the document says changes.
+            await db.query(
+                "UPDATE expenses SET category = ?, amount = ?, currency = ?, description = ?, expense_date = COALESCE(?, expense_date) WHERE expense_id = ? AND trip_id = ?",
+                [item.category, parseFloat(item.amount) || 0, currency, item.description || null, item.expense_date || null, action.id, tripId]
+            );
+            continue;
+        }
         await db.query(
             "INSERT INTO expenses (trip_id, category, amount, currency, paid_by_user_id, description, expense_date) VALUES (?, ?, ?, ?, ?, ?, ?)",
             [tripId, item.category, parseFloat(item.amount) || 0, currency, paidByUserId || null, item.description || null, item.expense_date || null]

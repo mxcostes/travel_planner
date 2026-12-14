@@ -1,0 +1,297 @@
+// Spots when something being imported is already in the trip, so the review
+// pages can show the two side by side and let the user keep one instead of
+// saving a second copy. The common case is an update: an airline emails a
+// schedule change for a flight that's already saved, and the new times should
+// replace the old ones.
+//
+// Everything here is pure (rows in, matches out) so it can be unit tested;
+// the routes load the rows.
+
+const { toDay, dayToYmd } = require('./tripGaps');
+
+// ---------- small normalizers ----------
+
+function clean(value) {
+    if (value === null || value === undefined) return '';
+    return String(value).trim();
+}
+
+function ymd(value) {
+    const day = toDay(value);
+    return day === null ? '' : dayToYmd(day);
+}
+
+// "10:05:00" and "10:05" are the same time.
+function hhmm(value) {
+    const match = /^(\d{1,2}):(\d{2})/.exec(clean(value));
+    return match ? `${match[1].padStart(2, '0')}:${match[2]}` : '';
+}
+
+function parseJson(value) {
+    if (!value) return null;
+    if (typeof value === 'object') return value;
+    try { return JSON.parse(value); } catch (e) { return null; }
+}
+
+// Confirmation codes get written "ABC-123", "abc 123" or "ABC123".
+function normalizeConfirmation(value) {
+    const code = clean(value).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    return code.length >= 4 ? code : '';
+}
+
+// A saved booking's confirmation number lives in the extraction it came from.
+function confirmationOf(booking) {
+    if (!booking) return '';
+    if (booking.confirmation_number) return clean(booking.confirmation_number);
+    const extracted = parseJson(booking.extracted_data);
+    return clean(extracted && extracted.booking && extracted.booking.confirmation_number);
+}
+
+const STOPWORDS = new Set(['the', 'a', 'an', 'and', 'of', 'to', 'at', 'in', 'on', 'for', 'from', 'by', 'with', 'de', 'la', 'le']);
+
+// Words that say what kind of business it is rather than which one, so
+// "UNA Hotels Capotaormina" and "Capotaormina" still line up.
+const GENERIC_VENDOR_WORDS = new Set([
+    'air', 'airline', 'airlines', 'airways', 'lines', 'hotel', 'hotels', 'resort', 'resorts', 'inn', 'suites',
+    'hostel', 'rent', 'rental', 'rentals', 'car', 'cars', 'inc', 'llc', 'ltd', 'co', 'company', 'group',
+    'international', 'com', 'booking', 'bookings', 'reservation', 'reservations'
+]);
+
+function words(value) {
+    return clean(value).toLowerCase()
+        .normalize('NFD').replace(/[̀-ͯ]/g, '')
+        .split(/[^a-z0-9]+/)
+        .filter(w => w && !STOPWORDS.has(w));
+}
+
+function vendorWords(value) {
+    const all = words(value);
+    const specific = all.filter(w => !GENERIC_VENDOR_WORDS.has(w));
+    return new Set(specific.length ? specific : all);
+}
+
+function vendorsSimilar(a, b) {
+    const setA = vendorWords(a);
+    const setB = vendorWords(b);
+    if (!setA.size || !setB.size) return false;
+    const [small, big] = setA.size <= setB.size ? [setA, setB] : [setB, setA];
+    return [...small].every(w => big.has(w));
+}
+
+// Share of words in common, 0..1.
+function nameSimilarity(a, b) {
+    const setA = new Set(words(a));
+    const setB = new Set(words(b));
+    if (!setA.size || !setB.size) return 0;
+    let shared = 0;
+    setA.forEach(w => { if (setB.has(w)) shared++; });
+    return shared / Math.min(setA.size, setB.size);
+}
+
+// Flight numbers like "AC 870", "U21234", "LH0402". Only upper-case codes
+// count, so ordinary words ("at 9") don't.
+function flightNumbers(...texts) {
+    const found = new Set();
+    const pattern = /\b([A-Z]{2}|[A-Z][0-9]|[0-9][A-Z])\s?0*([1-9][0-9]{0,3})\b/g;
+    texts.forEach(text => {
+        let match;
+        const source = clean(text);
+        while ((match = pattern.exec(source)) !== null) {
+            found.add(match[1] + match[2]);
+        }
+    });
+    return found;
+}
+
+// Days between two date ranges; 0 when they overlap. null if either is undated.
+function rangeGap(startA, endA, startB, endB) {
+    const sA = toDay(startA), sB = toDay(startB);
+    if (sA === null || sB === null) return null;
+    const eA = toDay(endA) ?? sA;
+    const eB = toDay(endB) ?? sB;
+    return Math.max(0, Math.max(sA, sB) - Math.min(eA, eB));
+}
+
+function same(a, b) {
+    return clean(a).toLowerCase() === clean(b).toLowerCase();
+}
+
+function diffFields(fields, saved, incoming) {
+    return fields.map(({ field, label, format = clean }) => {
+        const savedValue = format(saved[field]);
+        const incomingValue = format(incoming[field]);
+        return { field, label, saved: savedValue, incoming: incomingValue, changed: !same(savedValue, incomingValue) };
+    });
+}
+
+// ---------- bookings ----------
+
+const BOOKING_FIELDS = [
+    { field: 'accommodation_type', label: 'Type' },
+    { field: 'vendor_name', label: 'Vendor' },
+    { field: 'start_date', label: 'Start date', format: ymd },
+    { field: 'end_date', label: 'End date', format: ymd },
+    { field: 'location', label: 'Location' },
+    { field: 'start_location', label: 'Start location' },
+    { field: 'end_location', label: 'End location' },
+    { field: 'booking_link', label: 'Booking link' },
+    { field: 'confirmation_number', label: 'Confirmation #', format: normalizeConfirmation }
+];
+
+// How close two booking dates can be and still be "the same booking, moved".
+const BOOKING_DATE_SLACK_DAYS = 3;
+
+function bookingMatch(candidate, existing) {
+    const confA = normalizeConfirmation(confirmationOf(candidate));
+    const confB = normalizeConfirmation(confirmationOf(existing));
+    if (confA && confB) {
+        // Both have one: it settles the question either way.
+        return confA === confB
+            ? { strength: 'strong', reason: `Same confirmation number (${confirmationOf(existing)})` }
+            : null;
+    }
+
+    if (!same(candidate.accommodation_type, existing.accommodation_type)) return null;
+    if (!vendorsSimilar(candidate.vendor_name, existing.vendor_name)) return null;
+
+    const gap = rangeGap(candidate.start_date, candidate.end_date, existing.start_date, existing.end_date);
+    if (gap === null || gap > BOOKING_DATE_SLACK_DAYS) return null;
+    return {
+        strength: 'likely',
+        reason: gap === 0
+            ? `Same ${clean(existing.accommodation_type).toLowerCase() || 'booking'} with ${clean(existing.vendor_name)} on overlapping dates`
+            : `Same ${clean(existing.accommodation_type).toLowerCase() || 'booking'} with ${clean(existing.vendor_name)}, ${gap} day${gap === 1 ? '' : 's'} apart`,
+        gap
+    };
+}
+
+/**
+ * Saved bookings that look like the same reservation as `candidate`,
+ * best first, each with a field-by-field comparison.
+ * @param candidate  extracted booking fields (confirmation_number included)
+ * @param existing   rows from `bookings` (extra columns like trip_name pass through)
+ */
+function findBookingDuplicates(candidate, existing = []) {
+    const incoming = { ...candidate, confirmation_number: confirmationOf(candidate) };
+    return existing
+        .map(row => {
+            const match = bookingMatch(candidate, row);
+            if (!match) return null;
+            const saved = { ...row, confirmation_number: confirmationOf(row) };
+            const diff = diffFields(BOOKING_FIELDS, saved, incoming);
+            return { booking: row, ...match, diff, identical: diff.every(d => !d.changed || !d.incoming) };
+        })
+        .filter(Boolean)
+        .sort((a, b) => (a.strength === b.strength ? (a.gap || 0) - (b.gap || 0) : a.strength === 'strong' ? -1 : 1));
+}
+
+// ---------- itinerary entries ----------
+
+const ITINERARY_FIELDS = [
+    { field: 'activity_type', label: 'Type' },
+    { field: 'activity_name', label: 'Name' },
+    { field: 'activity_date', label: 'Date', format: ymd },
+    { field: 'start_time', label: 'Time', format: hhmm },
+    { field: 'location', label: 'Location' },
+    { field: 'details', label: 'Details' }
+];
+
+function itineraryMatch(segment, item) {
+    const gap = rangeGap(segment.activity_date, null, item.activity_date, null);
+
+    const shared = [...flightNumbers(segment.activity_name, segment.details)]
+        .filter(code => flightNumbers(item.activity_name, item.details).has(code));
+    // A schedule change can move a flight across midnight.
+    if (shared.length && (gap === null || gap <= 1)) {
+        return { strength: 'strong', reason: `Same flight (${shared[0]})` };
+    }
+
+    if (gap === 0 && nameSimilarity(segment.activity_name, item.activity_name) >= 0.6) {
+        return { strength: 'likely', reason: 'Same name on the same day' };
+    }
+    return null;
+}
+
+// ---------- expenses ----------
+
+const EXPENSE_FIELDS = [
+    { field: 'category', label: 'Category' },
+    { field: 'description', label: 'Description' },
+    { field: 'amount', label: 'Amount', format: v => (clean(v) === '' ? '' : (Math.round(parseFloat(v) * 100) / 100).toFixed(2)) },
+    { field: 'currency', label: 'Currency', format: v => clean(v).toUpperCase() || 'USD' },
+    { field: 'expense_date', label: 'Date', format: ymd }
+];
+
+function expenseMatch(item, expense) {
+    if (!same(item.category, expense.category)) return null;
+    const gap = rangeGap(item.expense_date, null, expense.expense_date, null);
+    if (gap !== null && gap > 1) return null;
+
+    const sameAmount = Math.abs((parseFloat(item.amount) || 0) - (parseFloat(expense.amount) || 0)) < 0.005
+        && same(clean(item.currency) || 'USD', clean(expense.currency) || 'USD');
+    const similarName = nameSimilarity(item.description, expense.description) >= 0.6;
+
+    if (sameAmount && (similarName || !clean(item.description) || !clean(expense.description))) {
+        return { strength: 'strong', reason: 'Same amount and category' };
+    }
+    if (similarName) {
+        return { strength: 'likely', reason: 'Same description, different amount' };
+    }
+    return null;
+}
+
+// Pairs each incoming item with at most one saved row, and never gives one
+// saved row to two incoming items (strong matches are handed out first).
+function pairUp(incomingItems, savedRows, matchFn, fields) {
+    const candidates = [];
+    incomingItems.forEach((item, i) => {
+        savedRows.forEach((row, j) => {
+            const match = matchFn(item, row);
+            if (match) candidates.push({ i, j, match });
+        });
+    });
+    candidates.sort((a, b) => (a.match.strength === b.match.strength ? 0 : a.match.strength === 'strong' ? -1 : 1));
+
+    const result = incomingItems.map(() => null);
+    const taken = new Set();
+    candidates.forEach(({ i, j, match }) => {
+        if (result[i] || taken.has(j)) return;
+        taken.add(j);
+        const diff = diffFields(fields, savedRows[j], incomingItems[i]);
+        result[i] = { row: savedRows[j], ...match, diff, identical: diff.every(d => !d.changed || !d.incoming) };
+    });
+    return result;
+}
+
+/** One entry per segment: null, or { row, strength, reason, diff, identical }. */
+function matchItinerary(segments = [], existing = []) {
+    return pairUp(segments, existing, itineraryMatch, ITINERARY_FIELDS);
+}
+
+function matchExpenses(items = [], existing = []) {
+    return pairUp(items, existing, expenseMatch, EXPENSE_FIELDS);
+}
+
+// ---------- packing list ----------
+
+function packingKey(name) {
+    return words(name).map(w => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w)).join(' ');
+}
+
+/** Marks items already on the list (case, punctuation and plurals ignored). */
+function markPackedAlready(items = [], existing = []) {
+    const have = new Set(existing.map(row => packingKey(row.item_name)).filter(Boolean));
+    return items.map(item => ({ ...item, alreadyAdded: have.has(packingKey(item.item_name)) }));
+}
+
+module.exports = {
+    findBookingDuplicates,
+    matchItinerary,
+    matchExpenses,
+    markPackedAlready,
+    confirmationOf,
+    // exported for tests
+    vendorsSimilar,
+    flightNumbers,
+    normalizeConfirmation
+};

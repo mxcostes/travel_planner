@@ -1,0 +1,47 @@
+<%#
+  The "what to do with this item" control on an import review card. With no
+  saved look-alike it's the usual "add this" checkbox (posts [include]); with
+  one (controllers/importDuplicates.js) it shows what changed and offers
+  update / add as new / skip (posts [action]).
+
+  locals: prefix ('itinerary' | 'expenses'), i, match (or null), idField, addLabel
+%>
+<% if (!match) { %>
+    <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" name="<%= prefix %>[<%= i %>][include]" id="<%= prefix %>-include-<%= i %>" checked>
+        <label class="form-check-label" for="<%= prefix %>-include-<%= i %>"><%= addLabel %></label>
+    </div>
+<% } else { %>
+    <% const changes = match.diff.filter(function(d) { return d.changed && d.incoming; }); %>
+    <% const savedSummary = match.diff.filter(function(d) { return d.saved && d.field !== 'details'; }).slice(0, 4).map(function(d) { return d.saved; }).join(' · '); %>
+    <div class="alert <%= match.identical ? 'alert-secondary' : 'alert-warning' %> py-2 px-3 small mb-2">
+        <div>
+            <strong><%= match.identical ? 'Already saved:' : 'Looks like an update to:' %></strong>
+            <%= savedSummary %>
+            <span class="text-muted">(<%= match.reason %>)</span>
+        </div>
+        <% if (changes.length) { %>
+            <ul class="mb-0 mt-1 ps-3">
+                <% changes.forEach(function(d) { %>
+                    <li><%= d.label %>: <span class="text-decoration-line-through text-muted"><%= d.saved || 'none' %></span> &rarr; <strong><%= d.incoming %></strong></li>
+                <% }); %>
+            </ul>
+        <% } %>
+    </div>
+    <div class="mb-2 d-flex flex-wrap gap-3" data-item-choice>
+        <div class="form-check">
+            <input class="form-check-input" type="radio" name="<%= prefix %>[<%= i %>][action]" id="<%= prefix %>-update-<%= i %>"
+                value="update:<%= match.row[idField] %>" <%= match.identical ? '' : 'checked' %>>
+            <label class="form-check-label" for="<%= prefix %>-update-<%= i %>">Update the saved one</label>
+        </div>
+        <div class="form-check">
+            <input class="form-check-input" type="radio" name="<%= prefix %>[<%= i %>][action]" id="<%= prefix %>-add-<%= i %>" value="add">
+            <label class="form-check-label" for="<%= prefix %>-add-<%= i %>">Add as a new entry</label>
+        </div>
+        <div class="form-check">
+            <input class="form-check-input" type="radio" name="<%= prefix %>[<%= i %>][action]" id="<%= prefix %>-skip-<%= i %>"
+                value="skip" <%= match.identical ? 'checked' : '' %>>
+            <label class="form-check-label" for="<%= prefix %>-skip-<%= i %>">Keep the saved one</label>
+        </div>
+    </div>
+<% } %>

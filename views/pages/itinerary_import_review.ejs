@@ -65,10 +65,7 @@
                 <h5 class="mt-4">Itinerary</h5>
                 <% itinerarySegments.forEach(function(seg, i) { %>
                     <div class="card p-3 mb-2">
-                        <div class="form-check mb-2">
-                            <input class="form-check-input" type="checkbox" name="itinerary[<%= i %>][include]" id="itin-include-<%= i %>" checked>
-                            <label class="form-check-label" for="itin-include-<%= i %>">Add this to the itinerary</label>
-                        </div>
+                        <%- include('../partials/import_item_choice', { prefix: 'itinerary', i: i, match: itineraryMatches[i], idField: 'activity_id', addLabel: 'Add this to the itinerary' }) %>
                         <% if (seg.outsideTrip) { %>
                             <div class="alert alert-warning py-1 px-2 small mb-2">This date is outside the trip's dates (<%= tripStartDate %> to <%= tripEndDate %>) - check it before saving.</div>
                         <% } %>
@@ -110,10 +107,7 @@
                 <h5 class="mt-4">Expenses</h5>
                 <% expenseItems.forEach(function(exp, i) { %>
                     <div class="card p-3 mb-2">
-                        <div class="form-check mb-2">
-                            <input class="form-check-input" type="checkbox" name="expenses[<%= i %>][include]" id="exp-include-<%= i %>" checked>
-                            <label class="form-check-label" for="exp-include-<%= i %>">Add this to expenses</label>
-                        </div>
+                        <%- include('../partials/import_item_choice', { prefix: 'expenses', i: i, match: expenseMatches[i], idField: 'expense_id', addLabel: 'Add this to expenses' }) %>
                         <div class="row g-2">
                             <div class="col-md-3">
                                 <label class="form-label small">Category</label>
@@ -150,6 +144,7 @@
             </div>
         </form>
     </div>
+    <script src="/js/importCompare.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

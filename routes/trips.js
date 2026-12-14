@@ -10,6 +10,7 @@ const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const uploadReceiptMemory = require('../config/multerReceiptMemory');
 const { extractBookingFromPdf, extractItineraryFromPlanText, extractPackingListFromText, extractExpenseFromReceipt } = require('../controllers/bookingExtraction');
 const { insertBookingFromFields, insertSelectedExtras, insertSelectedPackingItems, insertSelectedStops } = require('../controllers/bookingSave');
+const { findBookingDuplicates, matchItinerary, matchExpenses, markPackedAlready } = require('../controllers/importDuplicates');
 const { computeSettleUp } = require('../controllers/settleUp');
 const { loadTripGaps, gapTouchesDate, samePlace, toDay, dayToYmd } = require('../controllers/tripGaps');
 const destinations = require('../controllers/destinations');
@@ -177,6 +178,19 @@ router.post('/:trip_id/edit', checkTripAccess("editor"), async (req, res) => {
 
 // The places a trip visits (trip_stops), for the edit page. A database that
 // predates the table shows none rather than failing the page.
+// For an import's review page: which extracted itinerary entries and
+// expenses look like ones the trip already has (see importDuplicates.js).
+async function matchExtrasToTrip(tripId, itinerarySegments = [], expenseItems = []) {
+    const [itinerary] = itinerarySegments.length
+        ? await db.query("SELECT * FROM itinerary WHERE trip_id = ?", [tripId]) : [[]];
+    const [expenses] = expenseItems.length
+        ? await db.query("SELECT * FROM expenses WHERE trip_id = ?", [tripId]) : [[]];
+    return {
+        itineraryMatches: matchItinerary(itinerarySegments, itinerary),
+        expenseMatches: matchExpenses(expenseItems, expenses)
+    };
+}
+
 async function loadStops(tripId) {
     try {
         const [stops] = await db.query(
@@ -675,9 +689,11 @@ router.post('/:trip_id/packing_list/import', aiLimiter, async (req, res) => {
             return res.status(422).send("❌ Couldn't find any items in that text. Try pasting the full list.");
         }
 
+        const [packed] = await db.query("SELECT item_name FROM packing_list WHERE trip_id = ?", [trip_id]);
+
         res.render('pages/packing_list_import_review', {
             trip: tripResult[0],
-            items
+            items: markPackedAlready(items, packed)
         });
     } catch (err) {
         console.error("❌ Failed to extract packing list:", err);
@@ -1104,8 +1120,12 @@ router.post('/:trip_id/bookings/extract', aiLimiter, uploadMemory.single('bookin
             ContentType: 'application/pdf'
         }));
 
+        const [savedBookings] = await db.query("SELECT * FROM bookings WHERE trip_id = ?", [trip_id]);
+        const duplicates = findBookingDuplicates(extracted.booking || {}, savedBookings);
+
         res.render('pages/booking_review', {
             trip,
+            duplicates,
             booking: extracted.booking || {},
             extractedData: JSON.stringify(extracted),
             fileName: key,
@@ -1124,10 +1144,10 @@ router.post('/:trip_id/bookings/add-extracted', async (req, res) => {
     const { trip_id } = req.params;
 
     try {
-        const { bookingId, hasExtras } = await insertBookingFromFields(trip_id, req.body);
+        const { bookingId, hasExtras, replaced } = await insertBookingFromFields(trip_id, req.body);
 
         if (hasExtras) {
-            res.redirect(`/trips/${trip_id}/bookings/${bookingId}/review-extras`);
+            res.redirect(`/trips/${trip_id}/bookings/${bookingId}/review-extras${replaced ? '?replaced=1' : ''}`);
         } else {
             res.redirect(`/trips/${trip_id}/bookings`);
         }
@@ -1160,11 +1180,16 @@ router.get('/:trip_id/bookings/:booking_id/review-extras', async (req, res) => {
             return res.redirect(`/trips/${trip_id}/bookings`);
         }
 
+        const { itineraryMatches, expenseMatches } = await matchExtrasToTrip(trip_id, itinerarySegments, expenseItems);
+
         res.render('pages/booking_extras_review', {
             trip: tripResult[0],
             bookingId: booking_id,
+            replaced: req.query.replaced === '1',
             itinerarySegments,
             expenseItems,
+            itineraryMatches,
+            expenseMatches,
             apiKey: process.env.GOOGLE_API_KEY
         });
     } catch (err) {
@@ -1244,13 +1269,17 @@ router.post('/:trip_id/itinerary/import', aiLimiter, async (req, res) => {
             stop.alreadyAdded = existingStops.some(e => e.arrive_date === stop.arrive_date && samePlace(e.place, stop.place));
         });
 
+        const { itineraryMatches, expenseMatches } = await matchExtrasToTrip(trip_id, extracted.itinerary_segments, extracted.expense_items);
+
         res.render('pages/itinerary_import_review', {
             trip,
             tripStartDate: startDate,
             tripEndDate: endDate,
             stops: extracted.stops,
             itinerarySegments: extracted.itinerary_segments,
-            expenseItems: extracted.expense_items
+            expenseItems: extracted.expense_items,
+            itineraryMatches,
+            expenseMatches
         });
     } catch (err) {
         console.error("❌ Failed to extract itinerary plan:", err);

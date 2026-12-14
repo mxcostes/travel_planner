@@ -28,8 +28,9 @@
         <form action="/trips/<%= trip.trip_id %>/packing_list/import/confirm" method="POST">
             <% items.forEach(function(item, i) { %>
                 <div class="d-flex align-items-center gap-2 mb-2">
-                    <input class="form-check-input flex-shrink-0" type="checkbox" name="items[<%= i %>][include]" id="item-include-<%= i %>" checked>
+                    <input class="form-check-input flex-shrink-0" type="checkbox" name="items[<%= i %>][include]" id="item-include-<%= i %>" <%= item.alreadyAdded ? '' : 'checked' %>>
                     <input type="text" class="form-control form-control-sm" name="items[<%= i %>][item_name]" value="<%= item.item_name || '' %>">
+                    <% if (item.alreadyAdded) { %><span class="small text-muted text-nowrap">Already on the list</span><% } %>
                 </div>
             <% }); %>
 

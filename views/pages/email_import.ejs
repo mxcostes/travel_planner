@@ -47,6 +47,13 @@
                                 From <%= item.sender_email || 'unknown sender' %>
                                 &middot; <%= new Date(item.received_at).toLocaleDateString() %>
                             </span>
+                            <% if (item.supersededBy) { %>
+                                <br><span class="badge text-bg-secondary">Older version: a newer email about this booking came in <%= new Date(item.supersededBy).toLocaleDateString() %></span>
+                            <% } else if (item.matchesBooking) { %>
+                                <br><span class="badge <%= item.matchesBooking.identical ? 'text-bg-secondary' : 'text-bg-warning' %>">
+                                    <%= item.matchesBooking.identical ? 'Already saved' : 'Update to' %>: <%= item.matchesBooking.vendor %> in <%= item.matchesBooking.tripName %>
+                                </span>
+                            <% } %>
                         </div>
                         <div class="d-flex gap-2">
                             <a href="/email-import/<%= item.import_id %>/review" class="btn btn-primary btn-sm">Review</a>

@@ -34,6 +34,8 @@
 
         <div class="card p-3">
             <form action="/email-import/<%= pendingImport.import_id %>/confirm" method="POST" id="importConfirmForm">
+                <%- include('../partials/booking_duplicates', { duplicates: duplicates, showTrip: true, discardFormId: 'discardImportForm' }) %>
+
 
                 <% if (noMatchingTrip) { %>
                     <div class="alert alert-warning d-flex justify-content-between align-items-center" id="noTripMatchAlert">
@@ -138,6 +140,7 @@
                     <a href="/email-import" class="btn btn-secondary">Back</a>
                 </div>
             </form>
+            <form action="/email-import/<%= pendingImport.import_id %>/discard" method="POST" id="discardImportForm" class="d-none"></form>
         </div>
     </div>
 
@@ -163,5 +166,6 @@
         }
         google.maps.event.addDomListener(window, 'load', initAutocomplete);
     </script>
+    <script src="/js/importCompare.js"></script>
 </body>
 </html>
