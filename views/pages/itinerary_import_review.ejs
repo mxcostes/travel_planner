@@ -28,6 +28,39 @@
 
         <form action="/trips/<%= trip.trip_id %>/itinerary/import/confirm" method="POST">
 
+            <% const planStops = (typeof stops !== 'undefined' && stops) || []; %>
+            <% if (planStops.length > 0) { %>
+                <h5 class="mt-4">Stops</h5>
+                <p class="small text-muted mb-2">
+                    Where you sleep along the way. Saving these lets Kosmos show each day's destination and point out
+                    missing stays and transport between towns.
+                </p>
+                <% planStops.forEach(function(stop, i) { %>
+                    <div class="card p-3 mb-2">
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" name="stops[<%= i %>][include]" id="stop-include-<%= i %>" <%= stop.alreadyAdded ? '' : 'checked' %>>
+                            <label class="form-check-label" for="stop-include-<%= i %>">
+                                Add this stop<% if (stop.alreadyAdded) { %> <span class="text-muted">(this trip already has it)</span><% } %>
+                            </label>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label class="form-label small">Place</label>
+                                <input type="text" class="form-control form-control-sm" name="stops[<%= i %>][place]" value="<%= stop.place %>">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small">Arrive</label>
+                                <input type="date" class="form-control form-control-sm" name="stops[<%= i %>][arrive_date]" value="<%= stop.arrive_date || '' %>">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small">Leave</label>
+                                <input type="date" class="form-control form-control-sm" name="stops[<%= i %>][leave_date]" value="<%= stop.leave_date || '' %>">
+                            </div>
+                        </div>
+                    </div>
+                <% }); %>
+            <% } %>
+
             <% if (itinerarySegments.length > 0) { %>
                 <h5 class="mt-4">Itinerary</h5>
                 <% itinerarySegments.forEach(function(seg, i) { %>
@@ -36,6 +69,9 @@
                             <input class="form-check-input" type="checkbox" name="itinerary[<%= i %>][include]" id="itin-include-<%= i %>" checked>
                             <label class="form-check-label" for="itin-include-<%= i %>">Add this to the itinerary</label>
                         </div>
+                        <% if (seg.outsideTrip) { %>
+                            <div class="alert alert-warning py-1 px-2 small mb-2">This date is outside the trip's dates (<%= tripStartDate %> to <%= tripEndDate %>) - check it before saving.</div>
+                        <% } %>
                         <div class="row g-2">
                             <div class="col-md-3">
                                 <label class="form-label small">Type</label>

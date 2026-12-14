@@ -1,4 +1,5 @@
 const anthropic = require('../config/anthropic');
+const { stopsFromNights } = require('./planStops');
 
 const EXTRACTION_TOOL = {
     name: 'extract_trip_document',
@@ -127,6 +128,11 @@ function findObjectWithKeys(node, requiredKeys, depth = 0) {
 }
 
 function findArrayOfShape(node, requiredKeys, depth = 0) {
+    // The model sometimes sends a field's value as a JSON string instead of
+    // the array/object itself; read through that.
+    if (typeof node === 'string' && /^\s*[\[{]/.test(node)) {
+        try { node = JSON.parse(node); } catch (e) { return null; }
+    }
     if (!node || typeof node !== 'object' || depth > 4) {
         return null;
     }
@@ -156,6 +162,20 @@ const PLAN_EXTRACTION_TOOL = {
     input_schema: {
         type: 'object',
         properties: {
+            // Listed first so the model settles which content belongs to
+            // which date before it writes out the activities.
+            nights: {
+                type: 'array',
+                description: 'One entry per date the plan covers, in date order: the town or city where the traveller sleeps that night. Fill this in before the activities, and give each activity the same date it has here.',
+                items: {
+                    type: 'object',
+                    properties: {
+                        date: { type: 'string', description: 'YYYY-MM-DD' },
+                        place: { type: ['string', 'null'], description: 'Town or city name, e.g. "Kyoto". On a travel day, the place they end the day in. Null when they spend the night in transit (e.g. an overnight flight) or the plan gives no clue.' }
+                    },
+                    required: ['date', 'place']
+                }
+            },
             itinerary_segments: {
                 type: 'array',
                 description: 'Every individual dated activity/stop described in the plan, offered to the user afterward to add to their itinerary.',
@@ -180,7 +200,7 @@ const PLAN_EXTRACTION_TOOL = {
                     properties: {
                         category: { type: 'string', enum: ['Transportation', 'Lodging', 'Food', 'Activities', 'Miscellaneous'] },
                         amount: { type: 'number' },
-                        currency: { type: ['string', 'null'], description: '3-letter ISO 4217 currency code, e.g. USD, EUR, JPY. Null if not stated (assume USD).' },
+                        currency: { type: ['string', 'null'], description: "3-letter ISO 4217 currency code, e.g. USD, EUR, JPY. If not stated, the traveller's home currency (from where the trip starts); null only if there is no clue." },
                         description: { type: ['string', 'null'] },
                         expense_date: { type: ['string', 'null'], description: 'YYYY-MM-DD' }
                     },
@@ -188,19 +208,34 @@ const PLAN_EXTRACTION_TOOL = {
                 }
             }
         },
-        required: ['itinerary_segments']
+        required: ['nights', 'itinerary_segments']
     }
 };
 
-async function extractItineraryFromPlanText(planText) {
+const PLAN_LAYOUT_NOTES = `Plans are often copied out of a calendar or spreadsheet grid, which flattens the layout: a whole week's day headers can come first (e.g. "Sun 25 / Mon 26 / ... / Sat May 1"), followed by each of those days' contents in the same order, separated by blank lines, with each day's block often starting or ending with the town for that day. When you see that, pair each block with its day in order rather than putting everything on the last header. A line like "Tokyo/Kyoto" marks a travel day from the first town to the second. Months may only be written when they change, so carry the month forward (and over to the next month when the day number drops).`;
+
+/**
+ * @param planText  the pasted plan
+ * @param context   { tripName, startDate, endDate, home } from the trip, all optional;
+ *                  dates as YYYY-MM-DD
+ */
+async function extractItineraryFromPlanText(planText, context = {}) {
+    const tripLines = [];
+    if (context.tripName) tripLines.push(`Trip name: ${context.tripName}`);
+    if (context.startDate && context.endDate) {
+        tripLines.push(`Trip dates: ${context.startDate} to ${context.endDate}. Every date you give must fall in this range: use it to work out the year and month when the plan leaves them out.`);
+    }
+    if (context.home) tripLines.push(`The traveller starts from (home): ${context.home}`);
+    const tripContext = tripLines.length ? `About this trip:\n${tripLines.join('\n')}\n\n` : '';
+
     const response = await anthropic.messages.create({
         model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5',
-        max_tokens: 4096,
+        max_tokens: 8192,
         tools: [PLAN_EXTRACTION_TOOL],
         tool_choice: { type: 'tool', name: 'extract_itinerary_plan' },
         messages: [{
             role: 'user',
-            content: `Extract every individual dated activity from this trip plan as itinerary segments, and any cost estimates as expense items. If a year isn't stated, infer it from context such as other dates in the plan. If a field is not present, omit it or use null rather than guessing.\n\n---\n\n${planText}`
+            content: `${tripContext}Read this trip plan. First work out, for every date it covers, where the traveller sleeps that night. Then extract every individual dated activity as itinerary segments (flights, trains, ferries and other journeys as "Travel"), and any cost estimates as expense items. If a year isn't stated, infer it from the trip dates above or other context. If a field is not present, omit it or use null rather than guessing.\n\n${PLAN_LAYOUT_NOTES}\n\n---\n\n${planText}`
         }]
     });
 
@@ -208,9 +243,11 @@ async function extractItineraryFromPlanText(planText) {
     if (!toolUse) {
         throw new Error('Extraction did not return structured data');
     }
+    const nights = findArrayOfShape(toolUse.input, ['date', 'place']) || [];
     return {
         itinerary_segments: findArrayOfShape(toolUse.input, ['activity_type', 'activity_date']) || [],
-        expense_items: findArrayOfShape(toolUse.input, ['category', 'amount']) || []
+        expense_items: findArrayOfShape(toolUse.input, ['category', 'amount']) || [],
+        stops: stopsFromNights(nights, context.home)
     };
 }
 

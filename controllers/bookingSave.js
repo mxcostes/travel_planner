@@ -54,6 +54,24 @@ async function insertSelectedExtras(tripId, body, paidByUserId) {
     }
 }
 
+// Save whichever stops from a pasted plan the user ticked. A stop needs a
+// place; a leave date that isn't after the arrival is dropped (open-ended).
+async function insertSelectedStops(tripId, body) {
+    const isYmd = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value || '');
+    for (const stop of Object.values(body.stops || {})) {
+        if (!stop.include) continue;
+        const place = String(stop.place || '').trim().slice(0, 255);
+        if (!place || /^(undefined|null)$/i.test(place)) continue;
+        const arrive = isYmd(stop.arrive_date) ? stop.arrive_date : null;
+        let leave = isYmd(stop.leave_date) ? stop.leave_date : null;
+        if (arrive && leave && leave <= arrive) leave = null;
+        await db.query(
+            "INSERT INTO trip_stops (trip_id, place, arrive_date, leave_date) VALUES (?, ?, ?, ?)",
+            [tripId, place, arrive, leave]
+        );
+    }
+}
+
 // Save whichever extracted packing-list items the user checked off.
 async function insertSelectedPackingItems(tripId, body) {
     const items = Object.values(body.items || {});
@@ -68,4 +86,4 @@ async function insertSelectedPackingItems(tripId, body) {
     }
 }
 
-module.exports = { insertBookingFromFields, insertSelectedExtras, insertSelectedPackingItems };
+module.exports = { insertBookingFromFields, insertSelectedExtras, insertSelectedPackingItems, insertSelectedStops };

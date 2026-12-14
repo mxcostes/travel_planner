@@ -9,9 +9,9 @@ const { GetObjectCommand, PutObjectCommand } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const uploadReceiptMemory = require('../config/multerReceiptMemory');
 const { extractBookingFromPdf, extractItineraryFromPlanText, extractPackingListFromText, extractExpenseFromReceipt } = require('../controllers/bookingExtraction');
-const { insertBookingFromFields, insertSelectedExtras, insertSelectedPackingItems } = require('../controllers/bookingSave');
+const { insertBookingFromFields, insertSelectedExtras, insertSelectedPackingItems, insertSelectedStops } = require('../controllers/bookingSave');
 const { computeSettleUp } = require('../controllers/settleUp');
-const { loadTripGaps, gapTouchesDate } = require('../controllers/tripGaps');
+const { loadTripGaps, gapTouchesDate, samePlace, toDay, dayToYmd } = require('../controllers/tripGaps');
 const destinations = require('../controllers/destinations');
 const axios = require('axios');
 const { checkTripAccess, checkExpensesAccess } = require('../middleware/tripAccess'); // Import middleware
@@ -1218,14 +1218,37 @@ router.post('/:trip_id/itinerary/import', aiLimiter, async (req, res) => {
             return res.status(404).send("Trip not found.");
         }
 
-        const extracted = await extractItineraryFromPlanText(planText);
+        const trip = tripResult[0];
+        const ymd = (value) => { const day = toDay(value); return day === null ? null : dayToYmd(day); };
+        const startDate = ymd(trip.start_date);
+        const endDate = ymd(trip.end_date);
 
-        if (extracted.itinerary_segments.length === 0 && extracted.expense_items.length === 0) {
+        const extracted = await extractItineraryFromPlanText(planText, {
+            tripName: trip.trip_name,
+            startDate,
+            endDate,
+            home: trip.start_location
+        });
+
+        if (extracted.itinerary_segments.length === 0 && extracted.expense_items.length === 0 && extracted.stops.length === 0) {
             return res.status(422).send("❌ Couldn't find any dated activities in that text. Try pasting the full day-by-day plan.");
         }
 
+        // Flag dates outside the trip so the review page can point them out.
+        const outsideTrip = (date) => Boolean(startDate && endDate && isYmd(date) && (date < startDate || date > endDate));
+        extracted.itinerary_segments.forEach(seg => { seg.outsideTrip = outsideTrip(seg.activity_date); });
+
+        // A stop the trip already has (same town, same arrival) starts unticked.
+        const existingStops = await loadStops(trip_id);
+        extracted.stops.forEach(stop => {
+            stop.alreadyAdded = existingStops.some(e => e.arrive_date === stop.arrive_date && samePlace(e.place, stop.place));
+        });
+
         res.render('pages/itinerary_import_review', {
-            trip: tripResult[0],
+            trip,
+            tripStartDate: startDate,
+            tripEndDate: endDate,
+            stops: extracted.stops,
             itinerarySegments: extracted.itinerary_segments,
             expenseItems: extracted.expense_items
         });
@@ -1239,6 +1262,7 @@ router.post('/:trip_id/itinerary/import/confirm', async (req, res) => {
     const { trip_id } = req.params;
 
     try {
+        await insertSelectedStops(trip_id, req.body);
         await insertSelectedExtras(trip_id, req.body, req.session.user?.id);
         res.redirect(`/trips/${trip_id}/itinerary`);
     } catch (err) {
