@@ -41,7 +41,16 @@
                                 </select>
                                 <input type="text" class="form-control mb-2" name="activity_name"
                                     placeholder="Activity Name" required>
-                                <input type="date" class="form-control mb-2" name="activity_date" required>
+                                <% if (unscheduled) { %>
+                                    <%# No dates yet: file it under a day number. %>
+                                    <select class="form-select mb-2" name="day_number" aria-label="Day" required>
+                                        <% for (let d = 1; d <= totalDays + (openEnded ? 1 : 0); d++) { %>
+                                            <option value="<%= d %>" <%= d === selectedDay ? 'selected' : '' %>>Day <%= d %></option>
+                                        <% } %>
+                                    </select>
+                                <% } else { %>
+                                    <input type="date" class="form-control mb-2" name="activity_date" required>
+                                <% } %>
                                 <input type="time" class="form-control mb-2" name="start_time" required>
 
                                 <!-- Duration (Hours & Minutes) -->
@@ -106,7 +115,8 @@
                         nearby: 'guessed from nearby days',
                         trip: "the trip's main destination"
                     }[dd.source]; %>
-                    <% const canEditStops = tripRole !== 'viewer'; %>
+                    <%# Stops are dated, so an unscheduled trip sets them on Edit Trip later. %>
+                    <% const canEditStops = tripRole !== 'viewer' && !unscheduled; %>
                     <div id="day-destination" class="text-center mb-2">
                         <span class="fw-semibold">📍 <%= dd.place || 'Destination not set' %></span>
                         <% if (sourceText) { %><span class="small text-muted"> · <%= sourceText %></span><% } %>
@@ -158,6 +168,18 @@
                     <div class="d-flex justify-content-center">
                         <div class="pagination-container">
                             <ul class="pagination flex-nowrap">
+                                <% if (unscheduled) { %>
+                                    <% for (let d = 1; d <= totalDays; d++) { %>
+                                        <li class="page-item <%= d === selectedDay ? 'active' : '' %>">
+                                            <a class="page-link" href="/trips/<%= trip.trip_id %>/itinerary?day=<%= d %>">Day <%= d %></a>
+                                        </li>
+                                    <% } %>
+                                    <% if (openEnded) { %>
+                                        <li class="page-item">
+                                            <a class="page-link" href="/trips/<%= trip.trip_id %>/itinerary?day=<%= totalDays + 1 %>" title="Plan another day">+ Day</a>
+                                        </li>
+                                    <% } %>
+                                <% } else { %>
                                 <% for (let i=0; i < totalDays; i++) { const date=new Date(trip.start_date);
                                     date.setDate(date.getDate() + i); const
                                     formattedDate=date.toLocaleDateString('en-US', { weekday: 'short' , month: 'short' ,
@@ -171,6 +193,7 @@
                                         </a>
                                     </li>
                                     <% } %>
+                                <% } %>
                             </ul>
                         </div>
                     </div>
@@ -197,7 +220,7 @@
                             %>
                             <% if (isEditing) { %>
                                 <form method="POST"
-                                    action="/trips/<%= trip.trip_id %>/itinerary/update/<%= activity.activity_id %>?date=<%= selectedDate %>">
+                                    action="/trips/<%= trip.trip_id %>/itinerary/update/<%= activity.activity_id %>?<%= dayQuery %>">
                                     <div class="list-group-item">
                                         <select class="form-select mb-2" name="activity_type" required>
                                             <%= activity.activity_name %>
@@ -214,7 +237,7 @@
                                         <textarea name="details"
                                             class="form-control mb-2"><%= activity.details %></textarea>
                                         <button type="submit" class="btn btn-success btn-sm">Save</button>
-                                        <a href="/trips/<%= trip.trip_id %>/itinerary?date=<%= selectedDate %>"
+                                        <a href="/trips/<%= trip.trip_id %>/itinerary?<%= dayQuery %>"
                                             class="btn btn-secondary btn-sm">Cancel</a>
                                     </div>
                                 </form>
@@ -250,12 +273,16 @@
                                                             target="_blank"
                                                             class="btn btn-sm btn-success w-100 mb-1">📍</a>
                                                         <% } %>
-                                                            <a href="/trips/<%= trip.trip_id %>/itinerary?edit=<%= activity.activity_id %>&date=<%= selectedDate %>"
+                                                            <a href="/trips/<%= trip.trip_id %>/itinerary?edit=<%= activity.activity_id %>&<%= dayQuery %>"
                                                                 class="btn btn-warning btn-sm mb-1">✏️</a>
                                                             <form method="POST"
                                                                 action="/trips/<%= trip.trip_id %>/itinerary/delete/<%= activity.activity_id %>"
                                                                 style="display:inline;">
-                                                                <input type="hidden" name="date" value="<%= selectedDate %>">
+                                                                <% if (unscheduled) { %>
+                                                                    <input type="hidden" name="day" value="<%= selectedDay %>">
+                                                                <% } else { %>
+                                                                    <input type="hidden" name="date" value="<%= selectedDate %>">
+                                                                <% } %>
                                                                 <button class="btn btn-danger btn-sm"
                                                                     type="submit">🗑️</button>
                                                             </form>
@@ -278,7 +305,7 @@
                         <% } %>
 
                         <% if (accommodations.length===0 && bookings.length===0) { %>
-                            <p>No accommodations or bookings for this date.</p>
+                            <p><%= unscheduled ? 'Bookings show on their dates once the trip has dates.' : 'No accommodations or bookings for this date.' %></p>
                             <% } %>
 
                                 <% accommodations.forEach(acc=> { %>

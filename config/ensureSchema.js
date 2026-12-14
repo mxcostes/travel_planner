@@ -31,6 +31,21 @@ const COLUMNS = [
             ADD COLUMN user_id int DEFAULT NULL,
             ADD KEY packing_list_user_id (user_id),
             ADD CONSTRAINT packing_list_user_fk FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE`
+    },
+    // An unscheduled trip (no start/end date) may still know how many days it
+    // lasts. NULL for scheduled trips, whose dates give the length.
+    {
+        table: 'trips',
+        column: 'trip_length',
+        alter: `ALTER TABLE trips ADD COLUMN trip_length smallint DEFAULT NULL`
+    },
+    // An unscheduled trip files its itinerary by day (1 = first day) rather
+    // than by date. When the trip gets dates, day N becomes start_date + N - 1
+    // and this goes back to NULL (see controllers/tripSchedule.js).
+    {
+        table: 'itinerary',
+        column: 'day_number',
+        alter: `ALTER TABLE itinerary ADD COLUMN day_number smallint DEFAULT NULL`
     }
 ];
 

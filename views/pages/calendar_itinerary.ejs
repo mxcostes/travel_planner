@@ -39,7 +39,7 @@
                     <p class="text-center">
                         <a href="/trips/<%= trip.trip_id %>/itinerary" class="btn btn-light w-100 mt-2">Daily View</a>
                         <strong>
-                            <%= trip.formattedStartDate %> - <%= trip.formattedEndDate %>
+                            <%= trip.formattedDateRange %>
                         </strong></p>
 
                     <div class="row">
@@ -50,8 +50,9 @@
                                         <%= dateObj.formattedDate %>
                                     </h5>
 
-                                    <% let dateActivities=activities.filter(activity=> activity.formatted_activity_date
-                                        === dateObj.rawDate); %>
+                                    <% let dateActivities=activities.filter(activity=> dateObj.day
+                                        ? activity.day_number === dateObj.day
+                                        : activity.formatted_activity_date === dateObj.rawDate); %>
 
 <ul class="list-group">
     <% if (dateActivities.length > 0) { %>

@@ -35,14 +35,35 @@
             <input type="hidden" id="end_location_hidden" name="end_location_hidden">
         </div>
     
-        <div class="mb-3">
-            <label for="start_date" class="form-label">Start Date</label>
-            <input type="date" class="form-control" id="start_date" name="start_date" value="<%= trip.start_date.toISOString().split('T')[0] %>" required>
-        </div>
-    
-        <div class="mb-3">
-            <label for="end_date" class="form-label">End Date</label>
-            <input type="date" class="form-control" id="end_date" name="end_date" value="<%= trip.end_date.toISOString().split('T')[0] %>" required>
+        <!-- Dates, or "Unscheduled" with an optional length
+             (public/js/tripDatesToggle.js). Picking dates for an unscheduled
+             trip moves its Day N activities onto start date + N - 1. -->
+        <div data-trip-dates>
+            <div class="form-check mb-2">
+                <input class="form-check-input" type="checkbox" id="unscheduled" name="unscheduled" value="1" data-unscheduled-toggle <%= unscheduled ? 'checked' : '' %>>
+                <label class="form-check-label" for="unscheduled">Unscheduled (no dates yet)</label>
+            </div>
+
+            <div data-dates-group class="<%= unscheduled ? 'd-none' : '' %>">
+                <div class="mb-3">
+                    <label for="start_date" class="form-label">Start Date</label>
+                    <input type="date" class="form-control" id="start_date" name="start_date" value="<%= startYmd %>" <%= unscheduled ? '' : 'required' %>>
+                </div>
+
+                <div class="mb-3">
+                    <label for="end_date" class="form-label">End Date</label>
+                    <input type="date" class="form-control" id="end_date" name="end_date" value="<%= endYmd %>" <%= unscheduled ? '' : 'required' %>>
+                    <% if (unscheduled && tripLength) { %>
+                        <div class="form-text">Day 1 to Day <%= tripLength %> will move onto these dates.</div>
+                    <% } %>
+                </div>
+            </div>
+
+            <div class="mb-3 <%= unscheduled ? '' : 'd-none' %>" data-length-group>
+                <label for="trip_length" class="form-label">Trip length in days <span class="text-muted small">(optional)</span></label>
+                <input type="number" class="form-control" id="trip_length" name="trip_length" value="<%= tripLength %>" min="1" max="365" step="1" inputmode="numeric" placeholder="e.g. 7">
+                <div class="form-text">The itinerary shows Day 1, Day 2 and so on until you pick dates.</div>
+            </div>
         </div>
     
         <button type="submit" class="btn btn-primary w-100">Save Changes</button>
@@ -86,12 +107,12 @@
                 <div class="col">
                     <label for="stop_arrive" class="form-label">Arrive</label>
                     <input type="date" class="form-control" id="stop_arrive" name="arrive_date"
-                        min="<%= trip.start_date.toISOString().split('T')[0] %>" max="<%= trip.end_date.toISOString().split('T')[0] %>">
+                        <% if (!unscheduled) { %>min="<%= startYmd %>" max="<%= endYmd %>"<% } %>>
                 </div>
                 <div class="col">
                     <label for="stop_leave" class="form-label">Leave</label>
                     <input type="date" class="form-control" id="stop_leave" name="leave_date"
-                        min="<%= trip.start_date.toISOString().split('T')[0] %>" max="<%= trip.end_date.toISOString().split('T')[0] %>">
+                        <% if (!unscheduled) { %>min="<%= startYmd %>" max="<%= endYmd %>"<% } %>>
                 </div>
             </div>
             <button type="submit" class="btn btn-outline-primary w-100">Add stop</button>
@@ -104,6 +125,7 @@
     
     <!-- ✅ Fix for Google Places API Form Submission -->
     <script src="/js/editTrip.js?v=<%= assetVersion %>"></script>
+    <script src="/js/tripDatesToggle.js?v=<%= assetVersion %>"></script>
 
 </body>
 </html>
