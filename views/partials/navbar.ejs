@@ -21,7 +21,7 @@
 
                 <% if (typeof user !== 'undefined' && user) { %>
                     <li class="nav-item"><a class="nav-link disabled">Hello, <%= user.username %></a></li>
-                    <li class="nav-item"><a class="nav-link" href="/auth/logout">Logout</a></li>
+                    <li class="nav-item"><form action="/auth/logout" method="POST" class="d-flex"><button type="submit" class="nav-link">Logout</button></form></li>
                 <% } else { %>
                     <li class="nav-item"><a class="nav-link" href="/auth/signup">Sign Up</a></li>
                     <li class="nav-item"><a class="nav-link" href="/auth/login">Login</a></li>

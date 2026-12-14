@@ -5,6 +5,7 @@ const methodOverride = require('method-override');
 const bodyParser = require('body-parser');
 const session = require('express-session');
 const multer = require('multer');
+const { securityHeaders, sameOriginWrites } = require('./middleware/security');
 const db = require('./config/db');
 
 const MySQLStore = require('express-mysql-session')(session);
@@ -15,6 +16,11 @@ const PORT = process.env.PORT || 3307;
 // Railway (and most PaaS hosts) terminate TLS at a proxy in front of the app,
 // so Express needs this to know the original request was HTTPS.
 app.set('trust proxy', 1);
+
+// Security headers (CSP, HSTS, no framing by other sites, ...) and the
+// cross-site request check; see middleware/security.js.
+app.use(securityHeaders);
+app.use(sameOriginWrites);
 
 // Reuse the same pool as config/db.js (which already knows how to fall back
 // to Railway's MYSQLHOST-style vars) instead of building a second,
@@ -36,6 +42,9 @@ const sessionSecret = process.env.SESSION_SECRET || require('crypto').randomByte
     saveUninitialized: false,
     cookie: {
       secure: process.env.NODE_ENV === 'production',
+      httpOnly: true,
+      // Not sent on cross-site POSTs, so another site can't submit forms as the user.
+      sameSite: 'lax',
       maxAge: 1000 * 60 * 60 * 24
     }
   }));

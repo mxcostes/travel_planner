@@ -64,19 +64,33 @@ router.post('/login', loginLimiter, async (req, res) => {
             return res.render('auth/login', { error: "Invalid email or password." });
         }
 
-        req.session.user = { id: user.user_id, username: user.username };
-        res.redirect('/');
+        // Start a fresh session on login, so a session id planted before
+        // login (session fixation) can't be used to ride this one.
+        req.session.regenerate((regenErr) => {
+            if (regenErr) {
+                console.error(regenErr);
+                return res.render('auth/login', { error: "Login failed. Try again." });
+            }
+            req.session.user = { id: user.user_id, username: user.username };
+            req.session.save(() => res.redirect('/'));
+        });
     } catch (err) {
         console.error(err);
         res.render('auth/login', { error: "Login failed. Try again." });
     }
 });
 
-// Handle Logout
-router.get('/logout', (req, res) => {
+// Handle Logout. POST only, so another site can't log users out with an
+// <img src="/auth/logout">; GET just shows where to go.
+router.post('/logout', (req, res) => {
     req.session.destroy(() => {
+        res.clearCookie('kosmos_sid');
         res.redirect('/auth/login');
     });
+});
+
+router.get('/logout', (req, res) => {
+    res.redirect(req.session.user ? '/' : '/auth/login');
 });
 
 module.exports = router;
