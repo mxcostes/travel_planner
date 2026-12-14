@@ -63,6 +63,8 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Set EJS as the templating engine
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+// Cache-busting tag for /css and /js URLs in every view (config/assetVersion.js).
+app.locals.assetVersion = require('./config/assetVersion').computeAssetVersion();
 
 
 const tripsRoutes = require('./routes/trips'); // Routes for trips
