@@ -42,9 +42,9 @@ const NOT_ECHOED = new Set(['duplicate_action', 'upload_token']);
 
 /**
  * Render the "you may already have this" page.
- * @param opts { trip, noun, match, cancelHref, canUpdate }
+ * @param opts { trip, noun, match, cancelHref, canUpdate, updateLabel }
  */
-function renderDuplicatePrompt(req, res, { trip, noun, match, cancelHref, canUpdate = true }) {
+function renderDuplicatePrompt(req, res, { trip, noun, match, cancelHref, canUpdate = true, updateLabel = 'Update the saved one' }) {
     const fields = Object.entries(req.body || {})
         .filter(([name, value]) => !NOT_ECHOED.has(name) && (typeof value === 'string' || typeof value === 'number'))
         .map(([name, value]) => ({ name, value: String(value) }));
@@ -55,6 +55,7 @@ function renderDuplicatePrompt(req, res, { trip, noun, match, cancelHref, canUpd
         match,
         cancelHref,
         canUpdate,
+        updateLabel,
         fields,
         uploadToken: holdUpload(req, req.file) || (req.body && req.body.upload_token) || '',
         action: req.originalUrl

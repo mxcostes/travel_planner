@@ -37,12 +37,7 @@
                 </p>
                 <% planStops.forEach(function(stop, i) { %>
                     <div class="card p-3 mb-2">
-                        <div class="form-check mb-2">
-                            <input class="form-check-input" type="checkbox" name="stops[<%= i %>][include]" id="stop-include-<%= i %>" <%= stop.alreadyAdded ? '' : 'checked' %>>
-                            <label class="form-check-label" for="stop-include-<%= i %>">
-                                Add this stop<% if (stop.alreadyAdded) { %> <span class="text-muted">(this trip already has it)</span><% } %>
-                            </label>
-                        </div>
+                        <%- include('../partials/import_item_choice', { prefix: 'stops', i: i, match: (typeof stopMatches !== 'undefined' && stopMatches[i]) || null, idField: 'stop_id', addLabel: 'Add this stop' }) %>
                         <div class="row g-2">
                             <div class="col-md-6">
                                 <label class="form-label small">Place</label>

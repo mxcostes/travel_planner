@@ -10,10 +10,10 @@ const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const uploadReceiptMemory = require('../config/multerReceiptMemory');
 const { extractBookingFromPdf, extractItineraryFromPlanText, extractPackingListFromText, extractExpenseFromReceipt } = require('../controllers/bookingExtraction');
 const { insertBookingFromFields, insertSelectedExtras, insertSelectedPackingItems, insertSelectedStops } = require('../controllers/bookingSave');
-const { findBookingDuplicates, findItineraryDuplicate, findExpenseDuplicate, findPackingDuplicate, matchItinerary, matchExpenses, markPackedAlready } = require('../controllers/importDuplicates');
+const { findBookingDuplicates, findItineraryDuplicate, findExpenseDuplicate, findPackingDuplicate, findStopDuplicate, matchStops, combineStops, matchItinerary, matchExpenses, markPackedAlready } = require('../controllers/importDuplicates');
 const { duplicateDecision, renderDuplicatePrompt, takeUpload } = require('../controllers/duplicateCheck');
 const { computeSettleUp } = require('../controllers/settleUp');
-const { loadTripGaps, gapTouchesDate, samePlace, toDay, dayToYmd } = require('../controllers/tripGaps');
+const { loadTripGaps, gapTouchesDate, toDay, dayToYmd } = require('../controllers/tripGaps');
 const destinations = require('../controllers/destinations');
 const axios = require('axios');
 const { checkTripAccess, checkExpensesAccess } = require('../middleware/tripAccess'); // Import middleware
@@ -177,8 +177,6 @@ router.post('/:trip_id/edit', checkTripAccess("editor"), async (req, res) => {
     }
 });
 
-// The places a trip visits (trip_stops), for the edit page. A database that
-// predates the table shows none rather than failing the page.
 async function loadTripRow(tripId) {
     const [rows] = await db.query("SELECT * FROM trips WHERE trip_id = ?", [tripId]);
     return rows[0] || { trip_id: tripId };
@@ -232,6 +230,8 @@ async function matchExtrasToTrip(tripId, itinerarySegments = [], expenseItems = 
     };
 }
 
+// The places a trip visits (trip_stops), for the edit page. A database that
+// predates the table shows none rather than failing the page.
 async function loadStops(tripId) {
     try {
         const [stops] = await db.query(
@@ -255,6 +255,24 @@ function nextDay(ymd) {
     const d = new Date(`${ymd}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() + 1);
     return d.toISOString().slice(0, 10);
+}
+
+// "Mar 3 → Mar 8" / "Mar 3 onward" for a stop's dates.
+function stopSpan(stop) {
+    const fmt = (ymd) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+    if (!stop.arrive_date) return 'no dates';
+    return stop.leave_date ? `${fmt(stop.arrive_date)} → ${fmt(stop.leave_date)}` : `${fmt(stop.arrive_date)} onward`;
+}
+
+// Stretch a saved stop to also cover `incoming` (see combineStops).
+async function combineIntoStop(tripId, stopId, incoming) {
+    const [rows] = await db.query("SELECT * FROM trip_stops WHERE stop_id = ? AND trip_id = ?", [stopId, tripId]);
+    if (rows.length === 0) throw new Error(`Stop ${stopId} is not in trip ${tripId}`);
+    const combined = combineStops(rows[0], incoming);
+    await db.query(
+        "UPDATE trip_stops SET arrive_date = ?, leave_date = ? WHERE stop_id = ? AND trip_id = ?",
+        [combined.arrive_date, combined.leave_date, stopId, tripId]
+    );
 }
 
 // Where a stop form goes back to: the itinerary day it was changed from
@@ -286,10 +304,29 @@ router.post('/:trip_id/stops/add', checkTripAccess("editor"), async (req, res) =
     }
 
     try {
-        await db.query(
-            "INSERT INTO trip_stops (trip_id, place, arrive_date, leave_date) VALUES (?, ?, ?, ?)",
-            [trip_id, place, arrive, leave]
-        );
+        // The same town on overlapping or back-to-back dates: offer to
+        // combine them into one stop rather than save a second.
+        const incoming = { place, arrive_date: arrive, leave_date: leave };
+        const decision = duplicateDecision(req.body);
+        if (!decision) {
+            const match = findStopDuplicate(incoming, await loadStops(trip_id));
+            if (match) {
+                return renderDuplicatePrompt(req, res, {
+                    trip: await loadTripRow(trip_id), noun: 'stop',
+                    match: { ...match, id: match.row.stop_id },
+                    updateLabel: `Combine into one stop (${stopSpan(match.combined)})`,
+                    cancelHref: stopsReturnUrl(trip_id, req.body)
+                });
+            }
+        }
+        if (decision && decision.type === 'update') {
+            await combineIntoStop(trip_id, decision.id, incoming);
+        } else {
+            await db.query(
+                "INSERT INTO trip_stops (trip_id, place, arrive_date, leave_date) VALUES (?, ?, ?, ?)",
+                [trip_id, place, arrive, leave]
+            );
+        }
         res.redirect(stopsReturnUrl(trip_id, req.body));
     } catch (err) {
         console.error("❌ Failed to add stop:", err);
@@ -1322,10 +1359,10 @@ router.post('/:trip_id/itinerary/import', aiLimiter, async (req, res) => {
         extracted.itinerary_segments.forEach(seg => { seg.outsideTrip = outsideTrip(seg.activity_date); });
 
         // A stop the trip already has (same town, same arrival) starts unticked.
-        const existingStops = await loadStops(trip_id);
-        extracted.stops.forEach(stop => {
-            stop.alreadyAdded = existingStops.some(e => e.arrive_date === stop.arrive_date && samePlace(e.place, stop.place));
-        });
+        // A stop the trip already covers (same town, overlapping dates) is
+        // offered as "combine with the saved one" instead of a second stop.
+        const stopMatches = matchStops(extracted.stops, await loadStops(trip_id));
+        stopMatches.forEach(match => { if (match) match.updateLabel = `Combine into one stop (${stopSpan(match.combined)})`; });
 
         const { itineraryMatches, expenseMatches } = await matchExtrasToTrip(trip_id, extracted.itinerary_segments, extracted.expense_items);
 
@@ -1334,6 +1371,7 @@ router.post('/:trip_id/itinerary/import', aiLimiter, async (req, res) => {
             tripStartDate: startDate,
             tripEndDate: endDate,
             stops: extracted.stops,
+            stopMatches,
             itinerarySegments: extracted.itinerary_segments,
             expenseItems: extracted.expense_items,
             itineraryMatches,

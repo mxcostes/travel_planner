@@ -22,7 +22,7 @@
         <p class="text-muted">
             <%= match.reason %>. Nothing has been saved yet.
             <% if (canUpdate && !match.identical) { %>
-                Differences are highlighted: update the saved one to keep a single copy with the new details,
+                Differences are highlighted: keep a single copy (<%= updateLabel.charAt(0).toLowerCase() + updateLabel.slice(1) %>)
                 or add this as a separate <%= noun %>.
             <% } %>
         </p>
@@ -56,7 +56,7 @@
 
             <div class="d-flex flex-wrap gap-2 mb-5">
                 <% if (canUpdate && !match.identical) { %>
-                    <button type="submit" name="duplicate_action" value="update:<%= match.id %>" class="btn btn-primary">Update the saved one</button>
+                    <button type="submit" name="duplicate_action" value="update:<%= match.id %>" class="btn btn-primary"><%= updateLabel %></button>
                 <% } %>
                 <button type="submit" name="duplicate_action" value="add" class="btn <%= canUpdate && !match.identical ? 'btn-outline-secondary' : 'btn-outline-primary' %>">Add as a separate <%= noun %></button>
                 <a href="<%= cancelHref %>" class="btn <%= match.identical ? 'btn-primary' : 'btn-secondary' %>">Cancel, keep the saved one</a>

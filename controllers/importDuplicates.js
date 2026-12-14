@@ -7,7 +7,7 @@
 // Everything here is pure (rows in, matches out) so it can be unit tested;
 // the routes load the rows.
 
-const { toDay, dayToYmd } = require('./tripGaps');
+const { toDay, dayToYmd, cityOf } = require('./tripGaps');
 
 // ---------- small normalizers ----------
 
@@ -223,13 +223,20 @@ const EXPENSE_FIELDS = [
 ];
 
 function expenseMatch(item, expense) {
-    if (!same(item.category, expense.category)) return null;
     const gap = rangeGap(item.expense_date, null, expense.expense_date, null);
     if (gap !== null && gap > 1) return null;
 
     const sameAmount = Math.abs((parseFloat(item.amount) || 0) - (parseFloat(expense.amount) || 0)) < 0.005
         && same(clean(item.currency) || 'USD', clean(expense.currency) || 'USD');
     const similarName = nameSimilarity(item.description, expense.description) >= 0.6;
+
+    // The same charge filed under another category: same amount, same day,
+    // same description.
+    if (!same(item.category, expense.category)) {
+        return sameAmount && gap === 0 && similarName
+            ? { strength: 'likely', reason: `Same amount and description, filed under ${clean(expense.category)}` }
+            : null;
+    }
 
     if (sameAmount && (similarName || !clean(item.description) || !clean(expense.description))) {
         return { strength: 'strong', reason: 'Same amount and category' };
@@ -284,6 +291,77 @@ function markPackedAlready(items = [], existing = []) {
     return items.map(item => ({ ...item, alreadyAdded: have.has(packingKey(item.item_name)) }));
 }
 
+// ---------- stops ----------
+// A stop is a town and the nights spent there: arrive_date, and leave_date
+// (the morning they go; null = open-ended, until the next stop). The same
+// town on overlapping or back-to-back dates is one stay entered twice, and
+// "keeping one" means combining them into a single stop covering both. A
+// different town on the same dates isn't a duplicate: that's how a day gets
+// moved somewhere else.
+
+function townKey(place) {
+    return words(cityOf(place) || place).join(' ');
+}
+
+function sameTown(a, b) {
+    const keyA = townKey(a);
+    const keyB = townKey(b);
+    return !!keyA && keyA === keyB;
+}
+
+/** The one stop covering both (earliest arrival; open-ended if either is). */
+function combineStops(saved, incoming) {
+    const arrivals = [ymd(saved.arrive_date), ymd(incoming.arrive_date)].filter(Boolean).sort();
+    const leaves = [ymd(saved.leave_date), ymd(incoming.leave_date)];
+    const openEnded = (!leaves[0] && arrivals.length) || (!leaves[1] && arrivals.length);
+    return {
+        place: clean(saved.place),
+        arrive_date: arrivals[0] || null,
+        leave_date: openEnded ? null : (leaves.filter(Boolean).sort().pop() || null)
+    };
+}
+
+const STOP_FIELDS = [
+    { field: 'place', label: 'Place' },
+    { field: 'arrive_date', label: 'Arrive', format: ymd },
+    { field: 'leave_date', label: 'Leave', format: v => ymd(v) || '' }
+];
+
+function stopMatch(incoming, saved) {
+    if (!sameTown(incoming.place, saved.place)) return null;
+    const arriveA = ymd(incoming.arrive_date);
+    const arriveB = ymd(saved.arrive_date);
+    if (!arriveA || !arriveB) {
+        // Undated stops only match each other.
+        return !arriveA && !arriveB ? { strength: 'strong', reason: `${clean(saved.place)} is already a stop` } : null;
+    }
+    // Leave dates are the morning of departure, so a stay ends the night
+    // before; an open-ended stay counts as its first night here.
+    const endA = ymd(incoming.leave_date) || arriveA;
+    const endB = ymd(saved.leave_date) || arriveB;
+    const gap = rangeGap(arriveA, endA, arriveB, endB);
+    if (gap === null || gap > 0) return null;
+    return { strength: 'strong', reason: `Already staying in ${clean(saved.place)} around these dates` };
+}
+
+function withCombined(match, incoming) {
+    const combined = combineStops(match.row, incoming);
+    // "Rome" and "Rome, Italy" are the same town, not a change.
+    const diff = match.diff.map(d => (d.field === 'place' ? { ...d, changed: false } : d));
+    const unchanged = ymd(combined.arrive_date) === ymd(match.row.arrive_date)
+        && ymd(combined.leave_date) === ymd(match.row.leave_date);
+    return { ...match, diff, combined, identical: unchanged };
+}
+
+/** One entry per incoming stop: null, or { row, reason, diff, combined, identical }. */
+function matchStops(stops = [], existing = []) {
+    return pairUp(stops, existing, stopMatch, STOP_FIELDS).map((match, i) => (match ? withCombined(match, stops[i]) : null));
+}
+
+function findStopDuplicate(stop, existing = []) {
+    return matchStops([stop], existing)[0];
+}
+
 // ---------- one item typed in by hand ----------
 
 /** Best saved itinerary entry that looks like `item`, or null. */
@@ -310,6 +388,9 @@ module.exports = {
     findItineraryDuplicate,
     findExpenseDuplicate,
     findPackingDuplicate,
+    findStopDuplicate,
+    matchStops,
+    combineStops,
     matchItinerary,
     matchExpenses,
     markPackedAlready,

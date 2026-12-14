@@ -1,4 +1,5 @@
 const db = require('../config/db');
+const { combineStops } = require('./importDuplicates');
 
 // Shared by the normal "scan a booking's PDF" flow and the email-import flow:
 // save a reviewed/confirmed booking, and report whether its extracted_data
@@ -115,10 +116,26 @@ async function insertSelectedExtras(tripId, body, paidByUserId) {
 
 // Save whichever stops from a pasted plan the user ticked. A stop needs a
 // place; a leave date that isn't after the arrival is dropped (open-ended).
+// One the user chose to combine with a saved stop stretches that stop to
+// cover both instead (see combineStops).
 async function insertSelectedStops(tripId, body) {
     const isYmd = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value || '');
     for (const stop of Object.values(body.stops || {})) {
-        if (!stop.include) continue;
+        const action = itemAction(stop);
+        if (action.type === 'skip') continue;
+        if (action.type === 'update') {
+            const [rows] = await db.query("SELECT * FROM trip_stops WHERE stop_id = ? AND trip_id = ?", [action.id, tripId]);
+            if (rows.length === 0) continue;
+            const combined = combineStops(rows[0], {
+                arrive_date: isYmd(stop.arrive_date) ? stop.arrive_date : null,
+                leave_date: isYmd(stop.leave_date) ? stop.leave_date : null
+            });
+            await db.query(
+                "UPDATE trip_stops SET arrive_date = ?, leave_date = ? WHERE stop_id = ? AND trip_id = ?",
+                [combined.arrive_date, combined.leave_date, action.id, tripId]
+            );
+            continue;
+        }
         const place = String(stop.place || '').trim().slice(0, 255);
         if (!place || /^(undefined|null)$/i.test(place)) continue;
         const arrive = isYmd(stop.arrive_date) ? stop.arrive_date : null;

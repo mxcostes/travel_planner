@@ -112,3 +112,48 @@ test('packing items already on the list are marked', () => {
     const items = markPackedAlready([{ item_name: 'Phone chargers' }, { item_name: 'Sunscreen' }], [{ item_name: 'phone charger' }]);
     assert.deepEqual(items.map(i => i.alreadyAdded), [true, false]);
 });
+
+const { matchStops, findStopDuplicate, combineStops } = require('../controllers/importDuplicates');
+const rome = { stop_id: 4, place: 'Rome, Italy', arrive_date: '2027-03-03', leave_date: '2027-03-06' };
+
+test('the same town on overlapping or back-to-back dates is a duplicate stop', () => {
+    const overlap = findStopDuplicate({ place: 'Rome', arrive_date: '2027-03-05', leave_date: '2027-03-08' }, [rome]);
+    assert.equal(overlap.row.stop_id, 4);
+    assert.deepEqual(overlap.combined, { place: 'Rome, Italy', arrive_date: '2027-03-03', leave_date: '2027-03-08' });
+    assert.equal(overlap.identical, false);
+
+    const nextNight = findStopDuplicate({ place: 'Rome', arrive_date: '2027-03-06', leave_date: null }, [rome]);
+    assert.deepEqual(nextNight.combined, { place: 'Rome, Italy', arrive_date: '2027-03-03', leave_date: null });
+});
+
+test('a stop inside a saved one adds nothing', () => {
+    const inside = findStopDuplicate({ place: 'rome', arrive_date: '2027-03-04', leave_date: '2027-03-05' }, [rome]);
+    assert.equal(inside.identical, true);
+});
+
+test('a different town, or the same town on another visit, is not a duplicate', () => {
+    assert.equal(findStopDuplicate({ place: 'Florence', arrive_date: '2027-03-04' }, [rome]), null);
+    assert.equal(findStopDuplicate({ place: 'Rome', arrive_date: '2027-03-12', leave_date: '2027-03-14' }, [rome]), null);
+    assert.equal(findStopDuplicate({ place: 'Rome' }, [rome]), null);
+    assert.ok(findStopDuplicate({ place: 'Rome' }, [{ stop_id: 9, place: 'Rome' }]));
+});
+
+test('combining keeps the saved place and spans both stays', () => {
+    assert.deepEqual(
+        combineStops({ place: 'Kyoto', arrive_date: new Date(2027, 3, 27), leave_date: new Date(2027, 3, 29) }, { arrive_date: '2027-04-25', leave_date: '2027-04-28' }),
+        { place: 'Kyoto', arrive_date: '2027-04-25', leave_date: '2027-04-29' }
+    );
+    assert.equal(matchStops([{ place: 'Kyoto', arrive_date: '2027-04-25' }], []).length, 1);
+});
+
+test('the same charge filed under another category still matches', () => {
+    const saved = [{ expense_id: 3, category: 'Miscellaneous', amount: '25.00', currency: 'EUR', description: 'Taxi to hotel', expense_date: '2027-03-03' }];
+    const [match] = matchExpenses([{ category: 'Transportation', amount: 25, currency: 'EUR', description: 'Taxi to the hotel', expense_date: '2027-03-03' }], saved);
+    assert.equal(match.row.expense_id, 3);
+    assert.ok(match.diff.find(d => d.field === 'category').changed);
+
+    const [otherDay] = matchExpenses([{ category: 'Transportation', amount: 25, currency: 'EUR', description: 'Taxi to hotel', expense_date: '2027-03-04' }], saved);
+    assert.equal(otherDay, null);
+    const [otherThing] = matchExpenses([{ category: 'Food', amount: 25, currency: 'EUR', description: 'Lunch', expense_date: '2027-03-03' }], saved);
+    assert.equal(otherThing, null);
+});

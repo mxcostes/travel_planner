@@ -4,7 +4,8 @@
   one (controllers/importDuplicates.js) it shows what changed and offers
   update / add as new / skip (posts [action]).
 
-  locals: prefix ('itinerary' | 'expenses'), i, match (or null), idField, addLabel
+  locals: prefix ('itinerary' | 'expenses' | 'stops'), i, match (or null), idField, addLabel;
+  match.updateLabel overrides "Update the saved one"
 %>
 <% if (!match) { %>
     <div class="form-check mb-2">
@@ -12,7 +13,8 @@
         <label class="form-check-label" for="<%= prefix %>-include-<%= i %>"><%= addLabel %></label>
     </div>
 <% } else { %>
-    <% const changes = match.diff.filter(function(d) { return d.changed && d.incoming; }); %>
+    <%# An identical match (or a stop already covered) has nothing worth listing. %>
+    <% const changes = match.identical ? [] : match.diff.filter(function(d) { return d.changed && d.incoming; }); %>
     <% const savedSummary = match.diff.filter(function(d) { return d.saved && d.field !== 'details'; }).slice(0, 4).map(function(d) { return d.saved; }).join(' · '); %>
     <div class="alert <%= match.identical ? 'alert-secondary' : 'alert-warning' %> py-2 px-3 small mb-2">
         <div>
@@ -32,7 +34,7 @@
         <div class="form-check">
             <input class="form-check-input" type="radio" name="<%= prefix %>[<%= i %>][action]" id="<%= prefix %>-update-<%= i %>"
                 value="update:<%= match.row[idField] %>" <%= match.identical ? '' : 'checked' %>>
-            <label class="form-check-label" for="<%= prefix %>-update-<%= i %>">Update the saved one</label>
+            <label class="form-check-label" for="<%= prefix %>-update-<%= i %>"><%= match.updateLabel || 'Update the saved one' %></label>
         </div>
         <div class="form-check">
             <input class="form-check-input" type="radio" name="<%= prefix %>[<%= i %>][action]" id="<%= prefix %>-add-<%= i %>" value="add">
