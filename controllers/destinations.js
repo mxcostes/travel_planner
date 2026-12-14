@@ -7,8 +7,9 @@
 //   2. Lodging bookings (where they sleep, by night)
 //   3. Transportation bookings (where they arrive)
 //   4. Itinerary activity locations (where they spend the day)
-// The trip's end_location is only a last resort, and never when it is the
-// same place as start_location (home).
+// 1 and 2 always count. 3 and 4 skip the start location's town (likely
+// home). The trip's end_location is only a last resort, and never when it is
+// the same place as start_location.
 
 const { cityOf, searchLabel, samePlace, toDay, dayToYmd } = require('./tripGaps');
 
@@ -91,9 +92,13 @@ function buildTripPlan(trip, { stops = [], bookings = [], itinerary = [] } = {})
     return {
         home,
         isHome,
-        orderedStops: orderedStops.filter(s => !isHome(s.place)),
-        stopSegments: stopSegments.filter(s => !isHome(s.place)),
-        lodgingSegments: lodgingSegments.filter(s => !isHome(s.place)),
+        // Stops and lodging are where the traveller says they are, so they
+        // count even in the start location's town: many trips use "Start
+        // Location" for the first place visited, not home. Only the guesses
+        // (arrivals, activity towns, the end-location fallback) skip home.
+        orderedStops,
+        stopSegments,
+        lodgingSegments,
         arrivals,
         activityDays,
         fallback: trip && trip.end_location && !isHome(trip.end_location) ? trip.end_location : null
@@ -228,18 +233,24 @@ async function loadTripPlan(db, trip) {
     let stops = [];
     try {
         [stops] = await db.query(
-            'SELECT stop_id, place, arrive_date, leave_date FROM trip_stops WHERE trip_id = ? ORDER BY arrive_date IS NULL, arrive_date, stop_id',
+            // Dates as 'YYYY-MM-DD' text, so no time zone can shift them.
+            `SELECT stop_id, place, DATE_FORMAT(arrive_date, '%Y-%m-%d') AS arrive_date,
+                    DATE_FORMAT(leave_date, '%Y-%m-%d') AS leave_date
+             FROM trip_stops WHERE trip_id = ? ORDER BY arrive_date IS NULL, arrive_date, stop_id`,
             [trip.trip_id]
         );
     } catch (err) {
         if (err.code !== 'ER_NO_SUCH_TABLE') throw err;
     }
     const [bookings] = await db.query(
-        'SELECT accommodation_type, start_date, end_date, location, end_location FROM bookings WHERE trip_id = ?',
+        `SELECT accommodation_type, DATE_FORMAT(start_date, '%Y-%m-%d') AS start_date,
+                DATE_FORMAT(end_date, '%Y-%m-%d') AS end_date, location, end_location
+         FROM bookings WHERE trip_id = ?`,
         [trip.trip_id]
     );
     const [itinerary] = await db.query(
-        "SELECT activity_date, location FROM itinerary WHERE trip_id = ? AND location IS NOT NULL AND location != ''",
+        `SELECT DATE_FORMAT(activity_date, '%Y-%m-%d') AS activity_date, location
+         FROM itinerary WHERE trip_id = ? AND location IS NOT NULL AND location != ''`,
         [trip.trip_id]
     );
     return buildTripPlan(trip, { stops, bookings, itinerary });

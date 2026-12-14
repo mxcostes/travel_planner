@@ -144,3 +144,21 @@ test('a stop saved as "undefined" by a broken autocomplete is ignored', () => {
     assert.deepEqual(destinationDetailForDay(plan, '2027-03-03').place, 'Palermo, Italy');
     assert.deepEqual(tripDestinations(plan), ['Palermo, Italy']);
 });
+
+test('stops and lodging in the start location town still count', () => {
+    // "Start Location" used as the first place visited, not home.
+    const trip = { ...roundTrip, start_location: 'Rome, Metropolitan City of Rome Capital, Italy', end_location: 'Florence, Italy' };
+    const plan = buildTripPlan(trip, {
+        stops: [stop('Rome, Metropolitan City of Rome Capital, Italy', '2027-03-01', '2027-03-04', 1)],
+        bookings: [lodging('2027-03-04', '2027-03-06', 'Via Roma 1, 00184 Roma RM, Italy')]
+    });
+    assert.equal(destinationDetailForDay(plan, '2027-03-02').source, 'stop');
+    assert.equal(destinationDetailForDay(plan, '2027-03-04').source, 'lodging');
+    assert.equal(destinationDetailForDay(plan, '2027-03-07').place, destinationDetailForDay(plan, '2027-03-05').place);
+});
+
+test('a stop is not dropped because its name contains the start town', () => {
+    const trip = { ...roundTrip, start_location: 'New York, NY, USA' };
+    const plan = buildTripPlan(trip, { stops: [stop('York, UK', '2027-03-01', '2027-03-08')] });
+    assert.equal(destinationForDay(plan, '2027-03-03'), 'York, UK');
+});

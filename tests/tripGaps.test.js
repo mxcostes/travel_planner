@@ -18,6 +18,10 @@ test('cityOf pulls the town out of common address shapes', () => {
     assert.equal(cityOf('123 Main St, Austin, TX 78701, USA'), 'Austin');
     assert.equal(cityOf('Rome, Italy'), 'Rome');
     assert.equal(cityOf('NYC'), 'NYC');
+    // Google city suggestions put a named region between town and country.
+    assert.equal(cityOf('Rome, Metropolitan City of Rome Capital, Italy'), 'Rome');
+    assert.equal(searchLabel('Siena, Province of Siena, Italy'), 'Siena, Italy');
+    assert.equal(cityOf('Austin, Travis County, TX, USA'), 'Austin');
     assert.equal(searchLabel('Via Roma 1, 98039 Taormina ME, Italy'), 'Taormina, Italy');
 });
 

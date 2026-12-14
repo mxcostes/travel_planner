@@ -35,8 +35,12 @@ function formatDay(day) {
 
 // Reduces a free-typed or Google Places address to its town, e.g.
 // "Via Roma 1, 98039 Taormina ME, Italy" -> "Taormina" and
-// "123 Main St, Austin, TX 78701, USA" -> "Austin". Postcodes and short
-// region codes are dropped; a bare "NYC" is kept as is.
+// "123 Main St, Austin, TX 78701, USA" -> "Austin", and Google's city
+// suggestions like "Rome, Metropolitan City of Rome Capital, Italy" ->
+// "Rome". Postcodes, short region codes and named regions are dropped; a
+// bare "NYC" is kept as is.
+const REGION_WORDS = /\b(province|provincia|metropolitan|county|region|regione|state|prefecture|department|d[ée]partement|district|oblast|voivodeship|canton|governorate|municipality|parish|territory|autonomous|community)\b/i;
+
 function cityOf(location) {
     if (!location) return null;
     const segments = String(location).split(',').map(s => s.trim()).filter(Boolean);
@@ -50,11 +54,12 @@ function cityOf(location) {
     };
 
     // With 3+ parts the last is the country and the town sits just before it
-    // (or before a "STATE ZIP" part, which cleans to nothing).
+    // (or before a "STATE ZIP" part, which cleans to nothing, or a named
+    // region like "Province of Siena", which is skipped).
     const startAt = segments.length >= 3 ? segments.length - 2 : 0;
     for (let i = startAt; i >= 0; i--) {
         const city = clean(segments[i]);
-        if (city) return city;
+        if (city && !(i > 0 && REGION_WORDS.test(city))) return city;
     }
     return clean(segments[0]) || null;
 }
