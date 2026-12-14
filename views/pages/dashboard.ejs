@@ -59,10 +59,11 @@
 
         <div class="dashboard-grid">
             <!-- Row 1: Welcome, Past, Upcoming -->
-            <div class="card welcome-card dashboard-card">
+            <div class="card welcome-card home-card dashboard-card">
                 <div class="card-body">
                     <h5 class="card-title">Welcome, <%= user.username %></h5>
-                    <p class="card-text">Plan your next adventure with Kosmos.</p>
+                    <img src="/images/kosmos-mark.png" alt="" class="home-card-mark">
+                    <p class="card-text small">Plan your next adventure with Kosmos.</p>
                     <a href="/trip_add" class="btn btn-primary dashboard-action">Add Trip</a>
                 </div>
             </div>
@@ -70,18 +71,18 @@
             <% tripCard("Upcoming Trips", "/trips/upcoming", trips.upcomingTrips, "Trips with dates ahead.") %>
 
             <!-- Row 2: Current/Next trip, Shared, Unscheduled -->
-            <div class="card next-trip-card dashboard-card">
+            <div class="card next-trip-card home-card dashboard-card">
                 <div class="card-body">
                     <% if (featuredTrip) { %>
                         <h5 class="card-title"><%= isCurrent ? 'Current Trip' : 'Next Trip' %></h5>
-                        <h5 class="card-title"><%= featuredTrip.trip_name %></h5>
+                        <p class="home-card-highlight mb-1"><%= featuredTrip.trip_name %></p>
                         <% if (featuredTrip.role && featuredTrip.role !== 'owner') { %>
-                            <span class="badge bg-info text-dark mb-2">Shared trip</span>
+                            <span class="badge bg-info text-dark mb-2 align-self-center">Shared trip</span>
                         <% } %>
-                        <p class="card-text">
-                            <%= featuredTrip.start_location %> - <%= featuredTrip.end_location %><br>
+                        <p class="card-text small">
+                            <%= isCurrent ? 'Happening now' : featuredTrip.days_until + ' days away' %> &middot;
                             <%= featuredTrip.formatted_start_date %> - <%= featuredTrip.formatted_end_date %><br>
-                            <%= isCurrent ? 'Happening now' : featuredTrip.days_until + ' Days Away' %>
+                            <%= featuredTrip.start_location %> - <%= featuredTrip.end_location %>
                         </p>
                         <a href="/trips/<%= featuredTrip.trip_id %>" class="btn btn-primary dashboard-action">Go To Trip</a>
                     <% } else { %>

@@ -33,8 +33,35 @@ body {
     text-align: center;
 }
 
-.next-trip-card {
-    background-color: #f8f9fa;
+/* Home page Welcome and Next Trip cards: light blue so they stand apart
+   from the dark trip-count cards, laid out the same way (centred, button
+   at the bottom). */
+.home-card {
+    background-color: #dce8f5;
+    border-color: #c3d5ea;
+    color: #0d3b66;
+    text-align: center;
+}
+
+.home-card.dashboard-card .dashboard-action {
+    align-self: center;
+}
+
+/* Fills the Welcome card's middle row, where the trip cards show a count. */
+.home-card-mark {
+    width: 32px;
+    height: 32px;
+    margin: 0 auto 0.25rem;
+}
+
+.home-card .card-text {
+    color: #3d5a78;
+}
+
+.home-card-highlight {
+    font-size: 1.35rem;
+    font-weight: 600;
+    line-height: 1.2;
 }
 
 .trip-card a, .feature-card a {
