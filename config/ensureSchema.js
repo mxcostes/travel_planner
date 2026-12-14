@@ -18,9 +18,32 @@ const STATEMENTS = [
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`
 ];
 
+// Columns added to tables that schema.sql already creates. MySQL has no
+// ADD COLUMN IF NOT EXISTS, so each one is checked in information_schema first.
+const COLUMNS = [
+    // Who a packing-list item belongs to. NULL is a shared ("group gear") item
+    // every trip member sees; a user id is that person's own item, which only
+    // they see. Existing rows stay NULL, so nothing already listed disappears.
+    {
+        table: 'packing_list',
+        column: 'user_id',
+        alter: `ALTER TABLE packing_list
+            ADD COLUMN user_id int DEFAULT NULL,
+            ADD KEY packing_list_user_id (user_id),
+            ADD CONSTRAINT packing_list_user_fk FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE`
+    }
+];
+
 async function ensureSchema(db) {
     for (const sql of STATEMENTS) {
         await db.query(sql);
+    }
+    for (const { table, column, alter } of COLUMNS) {
+        const [[found]] = await db.query(
+            "SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
+            [table, column]
+        );
+        if (!found.n) await db.query(alter);
     }
 }
 

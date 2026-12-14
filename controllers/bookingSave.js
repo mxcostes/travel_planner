@@ -148,16 +148,17 @@ async function insertSelectedStops(tripId, body) {
     }
 }
 
-// Save whichever extracted packing-list items the user checked off.
-async function insertSelectedPackingItems(tripId, body) {
+// Save whichever extracted packing-list items the user checked off, under
+// ownerId (null for shared group gear, a user id for that member's own list).
+async function insertSelectedPackingItems(tripId, body, ownerId = null) {
     const items = Object.values(body.items || {});
 
     for (const item of items) {
         if (!item.include) continue;
         if (!item.item_name || !item.item_name.trim()) continue;
         await db.query(
-            "INSERT INTO packing_list (trip_id, item_name) VALUES (?, ?)",
-            [tripId, item.item_name.trim()]
+            "INSERT INTO packing_list (trip_id, item_name, user_id) VALUES (?, ?, ?)",
+            [tripId, item.item_name.trim(), ownerId]
         );
     }
 }

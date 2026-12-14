@@ -34,6 +34,18 @@
                 </div>
             <% }); %>
 
+            <% if (sharedTrip && canShare) { %>
+                <div class="mt-3">
+                    <label class="form-label" for="import-shared">Add these to</label>
+                    <select class="form-select" name="shared" id="import-shared">
+                        <option value="0" selected>My list (only you see them)</option>
+                        <option value="1">Group gear (everyone on the trip sees them)</option>
+                    </select>
+                </div>
+            <% } else if (sharedTrip) { %>
+                <p class="small text-muted mt-3">These go on your own list. Only you will see them.</p>
+            <% } %>
+
             <div class="d-flex gap-2 mt-3 mb-5">
                 <button type="submit" class="btn btn-primary flex-grow-1">Save Selected</button>
                 <a href="/trips/<%= trip.trip_id %>/packing_list" class="btn btn-secondary">Cancel</a>

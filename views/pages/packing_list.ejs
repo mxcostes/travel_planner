@@ -39,6 +39,15 @@
                                 <label class="form-label">Description</label>
                                 <input type="text" class="form-control" name="item_name" required>
                             </div>
+                            <% if (sharedTrip && canEditShared) { %>
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="checkbox" name="shared" value="1" id="packing-shared">
+                                    <label class="form-check-label" for="packing-shared">Share with the group</label>
+                                    <div class="small opacity-75">Leave unchecked to keep it on your own list.</div>
+                                </div>
+                            <% } else if (sharedTrip) { %>
+                                <p class="small opacity-75">Goes on your own list. Only you will see it.</p>
+                            <% } %>
                             <button type="submit" class="btn btn-light">Add Item</button>
                         </form>
                     </div>
@@ -57,31 +66,26 @@
             <div class="col-md-4">
                 <div class="card bg-primary text-white">
                     <div class="card-body">
-                        <h5 class="card-title">Packing List</h5>
-                        <ul class="list-group packing-list-items">
-                            <% packingList.forEach(item => { %>
-                                <li class="list-group-item d-flex justify-content-between align-items-center">
-                                    <div class="d-flex align-items-center">
-                                        <input type="checkbox" class="form-check-input me-2 item-checkbox" data-item-id="<%= item.item_id %>" <%= item.packed ? 'checked' : '' %> >
-                                        <span class="me-2 item-name" id="display-name-<%= item.item_id %>"><%= item.item_name %></span>
-                                        <form action="/trips/<%= trip.trip_id %>/packing_list/edit/<%= item.item_id %>" method="POST" class="d-none flex-grow-1 align-items-center" id="edit-form-<%= item.item_id %>" style="display: flex;">
-                                            <input type="text" name="item_name" class="form-control form-control-sm me-2 flex-grow-1" value="<%= item.item_name %>" required>
-                                            <button type="submit" class="btn btn-sm btn-success">Save</button>
-                                        </form>
-                                    </div>
-                                    <div>
-                                        <% const shopLink = item.packed ? null : affiliates.amazonSearch(item.item_name); %>
-                                        <% if (shopLink) { %>
-                                            <a href="<%= shopLink %>" target="_blank" rel="sponsored nofollow noopener noreferrer" class="btn btn-sm btn-light" title="Shop for this on Amazon (affiliate link)" aria-label="Shop for <%= item.item_name %> on Amazon (affiliate link)">🛒</a>
-                                        <% } %>
-                                        <button class="btn btn-sm btn-light" onclick="toggleEditForm(<%= item.item_id %>)">✏️</button>
-                                        <form action="/trips/<%= trip.trip_id %>/packing_list/delete/<%= item.item_id %>" method="POST" class="d-inline">
-                                            <button type="submit" class="btn btn-sm btn-danger">🗑️</button>
-                                        </form>
-                                    </div>
-                                </li>
-                            <% }); %>
-                        </ul>
+                        <% if (sharedTrip) { %>
+                            <h5 class="card-title">My List</h5>
+                            <p class="small mb-2 opacity-75">Only you can see these.</p>
+                            <% if (myItems.length) { %>
+                                <%- include('../partials/packing_items', { items: myItems }) %>
+                            <% } else { %>
+                                <p class="small mb-0">Nothing here yet. Items you add go here.</p>
+                            <% } %>
+
+                            <h5 class="card-title mt-4">Group Gear</h5>
+                            <p class="small mb-2 opacity-75">Shared with everyone on this trip<%= canEditShared ? '' : ' (only editors can change it)' %>.</p>
+                            <% if (sharedItems.length) { %>
+                                <%- include('../partials/packing_items', { items: sharedItems }) %>
+                            <% } else { %>
+                                <p class="small mb-0">No group items yet.</p>
+                            <% } %>
+                        <% } else { %>
+                            <h5 class="card-title">Packing List</h5>
+                            <%- include('../partials/packing_items', { items: packingList }) %>
+                        <% } %>
                         <% if (affiliates.amazonEnabled()) { %>
                             <p class="small mt-2 mb-0 opacity-75">🛒 links go to Amazon. As an Amazon Associate I earn from qualifying purchases. <a href="/affiliate-disclosure" class="link-light">Affiliate disclosure</a></p>
                         <% } %>
@@ -115,6 +119,12 @@
                 <div class="modal-body">
                     <h6>Add Item</h6>
                     <p>Type a single item and click "Add Item" to drop it straight onto the list.</p>
+                    <% if (sharedTrip) { %>
+                        <h6>My list and group gear</h6>
+                        <p>This trip is shared. Items on "My List" are only visible to you. "Group Gear" is
+                            shared with everyone on the trip: use it for things the group only needs one of, like a
+                            first-aid kit or travel adapter. Editors can move items between the two lists.</p>
+                    <% } %>
                     <h6>Import Items</h6>
                     <p class="mb-0">Have a packing list from somewhere else - an AI assistant's suggestions, notes,
                         whatever? Click "Import from Chat" and paste the whole thing in. Claude will split it into

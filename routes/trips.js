@@ -17,6 +17,7 @@ const { loadTripGaps, gapTouchesDate, toDay, dayToYmd } = require('../controller
 const destinations = require('../controllers/destinations');
 const axios = require('axios');
 const { checkTripAccess, checkExpensesAccess } = require('../middleware/tripAccess'); // Import middleware
+const { visibleItemsWhere, canChangeItem, ownerForNewItem, splitItems } = require('../controllers/packingAccess');
 const { aiLimiter, mapsLimiter, activityCardsLimiter } = require('../middleware/rateLimits');
 const viator = require('../controllers/viator');
 require('dotenv').config();
@@ -31,7 +32,8 @@ function normalizeCurrency(code) {
 // POST routes a viewer may still use: the drive-time estimate only reads, and
 // the budget routes are gated by checkExpensesAccess (any member who can see
 // expenses may add them, so costs can be split with everyone on the trip).
-const VIEWER_WRITABLE = [/^\/\d+\/estimate-drive-time$/, /^\/\d+\/budget(\/|$)/];
+// Packing-list routes check each item themselves (viewers keep their own list).
+const VIEWER_WRITABLE = [/^\/\d+\/estimate-drive-time$/, /^\/\d+\/budget(\/|$)/, /^\/\d+\/packing_list(\/|$)/];
 
 // Access guard for every route with a :trip_id in its path. router.param runs
 // before the route's own middleware (including the upload handlers), so no
@@ -394,6 +396,8 @@ router.post('/:trip_id/share/remove', checkTripAccess("owner"), async (req, res)
 
     try {
         await db.query(deleteUserSql, [trip_id, user_id]);
+        // Their own packing items were only ever visible to them.
+        await db.query("DELETE FROM packing_list WHERE trip_id = ? AND user_id = ?", [trip_id, user_id]);
         res.redirect(`/trips/${trip_id}`);
     } catch (err) {
         console.error("❌ Failed to remove user:", err);
@@ -656,16 +660,59 @@ router.post('/:trip_id/budget/scan-receipt/confirm', checkExpensesAccess(), asyn
 });
 
 
+// ---------- Packing list ----------
+// Items are shared ("group gear", user_id NULL) or one member's own. See
+// controllers/packingAccess.js for who sees and changes what. Viewers may get
+// past the router.param guard on these routes (VIEWER_WRITABLE) so they can
+// keep their own list; each route below checks the item itself.
+
+async function tripMemberCount(tripId) {
+    const [[row]] = await db.query("SELECT COUNT(*) AS n FROM trip_users WHERE trip_id = ?", [tripId]);
+    return row.n;
+}
+
+async function loadVisiblePackingItems(tripId, userId) {
+    const { sql, params } = visibleItemsWhere(tripId, userId);
+    const [items] = await db.query(`SELECT * FROM packing_list WHERE ${sql} ORDER BY item_id`, params);
+    return items;
+}
+
+async function loadVisiblePackingItem(tripId, itemId, userId) {
+    const { sql, params } = visibleItemsWhere(tripId, userId);
+    const [[item]] = await db.query(`SELECT * FROM packing_list WHERE item_id = ? AND ${sql}`, [itemId, ...params]);
+    return item || null;
+}
+
+// Loads the item and checks this member may change it; sends the error
+// response and returns null when not.
+async function packingItemToChange(req, res) {
+    const { trip_id, item_id } = req.params;
+    const userId = req.session.user.id;
+    const item = await loadVisiblePackingItem(trip_id, item_id, userId);
+    if (!item) {
+        res.status(404).send("Item not found.");
+        return null;
+    }
+    if (!canChangeItem(item, res.locals.tripRole, userId)) {
+        res.status(403).send("Access denied: Only editors can change the group packing list.");
+        return null;
+    }
+    return item;
+}
+
 // Route: Add Item to Packing List
 router.post('/:trip_id/packing_list/add', async (req, res) => {
     const { trip_id } = req.params;
     const { item_name } = req.body;
-    const sql = "INSERT INTO packing_list (trip_id, item_name) VALUES (?, ?)";
+    const userId = req.session.user.id;
+
+    if (!item_name || !item_name.trim()) {
+        return res.status(400).send("Item name cannot be empty.");
+    }
 
     try {
         if (!duplicateDecision(req.body)) {
-            const [packed] = await db.query("SELECT * FROM packing_list WHERE trip_id = ?", [trip_id]);
-            const match = findPackingDuplicate(item_name, packed);
+            const match = findPackingDuplicate(item_name, await loadVisiblePackingItems(trip_id, userId));
             if (match) {
                 return renderDuplicatePrompt(req, res, {
                     trip: await loadTripRow(trip_id), noun: 'item', canUpdate: false,
@@ -673,7 +720,11 @@ router.post('/:trip_id/packing_list/add', async (req, res) => {
                 });
             }
         }
-        await db.query(sql, [trip_id, item_name]);
+        const owner = ownerForNewItem({
+            wantShared: !!req.body.shared, role: res.locals.tripRole, userId,
+            memberCount: await tripMemberCount(trip_id)
+        });
+        await db.query("INSERT INTO packing_list (trip_id, item_name, user_id) VALUES (?, ?, ?)", [trip_id, item_name.trim(), owner]);
         res.redirect(`/trips/${trip_id}/packing_list`);
     } catch (err) {
         console.error("❌ DB Insert Error:", err);
@@ -683,11 +734,12 @@ router.post('/:trip_id/packing_list/add', async (req, res) => {
 
 // Route: Delete Item from Packing List
 router.post('/:trip_id/packing_list/delete/:item_id', async (req, res) => {
-    const { trip_id, item_id } = req.params;
-    const sql = "DELETE FROM packing_list WHERE item_id = ? AND trip_id = ?";
+    const { trip_id } = req.params;
 
     try {
-        await db.query(sql, [item_id, trip_id]);
+        const item = await packingItemToChange(req, res);
+        if (!item) return;
+        await db.query("DELETE FROM packing_list WHERE item_id = ? AND trip_id = ?", [item.item_id, trip_id]);
         res.redirect(`/trips/${trip_id}/packing_list`);
     } catch (err) {
         console.error("❌ Error deleting packing list item:", err);
@@ -697,17 +749,17 @@ router.post('/:trip_id/packing_list/delete/:item_id', async (req, res) => {
 
 // Route: Update Packing List Item Name
 router.post('/:trip_id/packing_list/edit/:item_id', async (req, res) => {
-    const { trip_id, item_id } = req.params;
+    const { trip_id } = req.params;
     const { item_name } = req.body;
 
-    if (!item_name) {
+    if (!item_name || !item_name.trim()) {
         return res.status(400).send("Item name cannot be empty.");
     }
 
-    const sql = "UPDATE packing_list SET item_name = ? WHERE item_id = ? AND trip_id = ?";
-
     try {
-        await db.query(sql, [item_name, item_id, trip_id]);
+        const item = await packingItemToChange(req, res);
+        if (!item) return;
+        await db.query("UPDATE packing_list SET item_name = ? WHERE item_id = ? AND trip_id = ?", [item_name.trim(), item.item_id, trip_id]);
         res.redirect(`/trips/${trip_id}/packing_list`);
     } catch (err) {
         console.error("❌ Failed to update item:", err);
@@ -715,14 +767,40 @@ router.post('/:trip_id/packing_list/edit/:item_id', async (req, res) => {
     }
 });
 
-// Route: Update Packed Status
-router.patch('/:trip_id/packing_list/update/:item_id', async (req, res) => {
-    const { trip_id, item_id } = req.params;
-    const { packed } = req.body;
-    const sql = "UPDATE packing_list SET packed = ? WHERE item_id = ? AND trip_id = ?";
+// Move an item between the group list and the member's own list. Both
+// directions change the shared list, so both need editor or owner.
+router.post('/:trip_id/packing_list/move/:item_id', async (req, res) => {
+    const { trip_id } = req.params;
+    const userId = req.session.user.id;
+    const role = res.locals.tripRole;
+
+    if (role !== 'owner' && role !== 'editor') {
+        return res.status(403).send("Access denied: Only editors can change the group packing list.");
+    }
 
     try {
-        await db.query(sql, [packed, item_id, trip_id]);
+        const item = await packingItemToChange(req, res);
+        if (!item) return;
+        const newOwner = item.user_id == null ? userId : null;
+        await db.query("UPDATE packing_list SET user_id = ? WHERE item_id = ? AND trip_id = ?", [newOwner, item.item_id, trip_id]);
+        res.redirect(`/trips/${trip_id}/packing_list`);
+    } catch (err) {
+        console.error("❌ Failed to move item:", err);
+        res.status(500).send("Failed to move item.");
+    }
+});
+
+// Route: Update Packed Status
+router.patch('/:trip_id/packing_list/update/:item_id', async (req, res) => {
+    const { trip_id } = req.params;
+    const packed = req.body.packed === true || req.body.packed === 'true' || req.body.packed === 1 || req.body.packed === '1';
+
+    try {
+        const userId = req.session.user.id;
+        const item = await loadVisiblePackingItem(trip_id, req.params.item_id, userId);
+        if (!item) return res.status(404).json({ error: "Item not found" });
+        if (!canChangeItem(item, res.locals.tripRole, userId)) return res.status(403).json({ error: "Only editors can change the group packing list" });
+        await db.query("UPDATE packing_list SET packed = ? WHERE item_id = ? AND trip_id = ?", [packed, item.item_id, trip_id]);
         res.json({ success: true });
     } catch (err) {
         console.error("❌ DB Update Error:", err);
@@ -767,11 +845,12 @@ router.post('/:trip_id/packing_list/import', aiLimiter, async (req, res) => {
             return res.status(422).send("❌ Couldn't find any items in that text. Try pasting the full list.");
         }
 
-        const [packed] = await db.query("SELECT item_name FROM packing_list WHERE trip_id = ?", [trip_id]);
-
+        const role = res.locals.tripRole;
         res.render('pages/packing_list_import_review', {
             trip: tripResult[0],
-            items: markPackedAlready(items, packed)
+            items: markPackedAlready(items, await loadVisiblePackingItems(trip_id, req.session.user.id)),
+            sharedTrip: (await tripMemberCount(trip_id)) > 1,
+            canShare: role === 'owner' || role === 'editor'
         });
     } catch (err) {
         console.error("❌ Failed to extract packing list:", err);
@@ -783,7 +862,11 @@ router.post('/:trip_id/packing_list/import/confirm', async (req, res) => {
     const { trip_id } = req.params;
 
     try {
-        await insertSelectedPackingItems(trip_id, req.body);
+        const owner = ownerForNewItem({
+            wantShared: req.body.shared === '1', role: res.locals.tripRole,
+            userId: req.session.user.id, memberCount: await tripMemberCount(trip_id)
+        });
+        await insertSelectedPackingItems(trip_id, req.body, owner);
         res.redirect(`/trips/${trip_id}/packing_list`);
     } catch (err) {
         console.error("❌ Failed to import packing list:", err);
@@ -794,25 +877,31 @@ router.post('/:trip_id/packing_list/import/confirm', async (req, res) => {
 // Route: Display Packing List Page
 router.get('/:trip_id/packing_list', async (req, res) => {
     const { trip_id } = req.params;
-    const tripQuery = "SELECT * FROM trips WHERE trip_id = ?";
-    const itemsQuery = "SELECT * FROM packing_list WHERE trip_id = ?";
+    const userId = req.session.user.id;
+    const role = res.locals.tripRole;
 
     try {
-        const [tripResults] = await db.query(tripQuery, [trip_id]);
+        const [tripResults] = await db.query("SELECT * FROM trips WHERE trip_id = ?", [trip_id]);
         if (tripResults.length === 0) return res.status(404).send("Trip not found.");
         const trip = tripResults[0];
 
-        const [items] = await db.query(itemsQuery, [trip_id]);
+        const items = await loadVisiblePackingItems(trip_id, userId);
+        const { sharedItems, myItems } = splitItems(items);
 
-        const totalItems = items.length;
+        // Progress counts what this member sees: the group gear plus their own.
         const packedItems = items.filter(item => item.packed).length;
-        const progress = totalItems ? (packedItems / totalItems) * 100 : 0;
+        const progress = items.length ? (packedItems / items.length) * 100 : 0;
         // 🎯 Format trip start & end dates
         const options = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' };
         trip.formattedStartDate = new Date(trip.start_date).toLocaleDateString('en-US', options);
         trip.formattedEndDate = new Date(trip.end_date).toLocaleDateString('en-US', options);
 
-        res.render('pages/packing_list', { trip, packingList: items, progress: Math.round(progress), apiKey: process.env.GOOGLE_API_KEY });
+        res.render('pages/packing_list', {
+            trip, packingList: items, sharedItems, myItems,
+            sharedTrip: (await tripMemberCount(trip_id)) > 1,
+            canEditShared: role === 'owner' || role === 'editor',
+            progress: Math.round(progress), apiKey: process.env.GOOGLE_API_KEY
+        });
     } catch (err) {
         console.error("❌ DB Fetch Error:", err);
         res.status(500).send("❌ DB Fetch Error");
