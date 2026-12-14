@@ -1,0 +1,101 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { buildTripPlan, mainDestination, destinationForDay, tripDestinations } = require('../controllers/destinations');
+
+// A round trip: start and end are both home, so neither says where it goes.
+const roundTrip = {
+    trip_id: 1,
+    start_date: '2027-03-01',
+    end_date: '2027-03-08',
+    start_location: 'New York, NY, USA',
+    end_location: 'New York, NY, USA'
+};
+
+const stop = (place, arrive, leave, stop_id = 0) => ({ place, arrive_date: arrive, leave_date: leave, stop_id });
+const lodging = (start, end, location) => ({ accommodation_type: 'Lodging', start_date: start, end_date: end, location });
+const transport = (start, end, end_location) => ({ accommodation_type: 'Transportation', start_date: start, end_date: end, end_location });
+const activity = (date, location) => ({ activity_date: date, location });
+
+test('a round trip with nothing booked has no destination, not home', () => {
+    const plan = buildTripPlan(roundTrip);
+    assert.equal(mainDestination(plan), null);
+    assert.equal(destinationForDay(plan, '2027-03-03'), null);
+    assert.deepEqual(tripDestinations(plan), []);
+});
+
+test('a one-way trip falls back to its end location', () => {
+    const plan = buildTripPlan({ ...roundTrip, end_location: 'Via Roma 1, 90133 Palermo PA, Italy' });
+    assert.equal(mainDestination(plan), 'Palermo, Italy');
+    assert.equal(destinationForDay(plan, '2027-03-03'), 'Palermo, Italy');
+});
+
+test('stops decide each night and the main destination', () => {
+    const plan = buildTripPlan(roundTrip, {
+        stops: [
+            stop('Palermo, Italy', '2027-03-01', '2027-03-03', 1),
+            stop('Taormina, Italy', '2027-03-03', '2027-03-08', 2)
+        ]
+    });
+    assert.equal(destinationForDay(plan, '2027-03-01'), 'Palermo, Italy');
+    assert.equal(destinationForDay(plan, '2027-03-02'), 'Palermo, Italy');
+    assert.equal(destinationForDay(plan, '2027-03-03'), 'Taormina, Italy');
+    assert.equal(mainDestination(plan), 'Taormina, Italy');
+    assert.deepEqual(tripDestinations(plan), ['Palermo, Italy', 'Taormina, Italy']);
+});
+
+test('a stop without a leave date lasts until the next stop', () => {
+    const plan = buildTripPlan(roundTrip, {
+        stops: [stop('Palermo, Italy', '2027-03-01', null, 1), stop('Taormina, Italy', '2027-03-05', null, 2)]
+    });
+    assert.equal(destinationForDay(plan, '2027-03-04'), 'Palermo, Italy');
+    assert.equal(destinationForDay(plan, '2027-03-07'), 'Taormina, Italy');
+});
+
+test('stops outrank lodging bookings for the same night', () => {
+    const plan = buildTripPlan(roundTrip, {
+        stops: [stop('Taormina, Italy', '2027-03-01', '2027-03-08')],
+        bookings: [lodging('2027-03-01', '2027-03-08', 'Via Roma 1, 90133 Palermo PA, Italy')]
+    });
+    assert.equal(destinationForDay(plan, '2027-03-02'), 'Taormina, Italy');
+});
+
+test('without stops, lodging bookings say where each night is', () => {
+    const plan = buildTripPlan(roundTrip, {
+        bookings: [
+            lodging('2027-03-01', '2027-03-03', 'Via Roma 1, 90133 Palermo PA, Italy'),
+            lodging('2027-03-03', '2027-03-08', 'Corso Umberto 5, 98039 Taormina ME, Italy')
+        ]
+    });
+    assert.equal(destinationForDay(plan, '2027-03-02'), 'Palermo, Italy');
+    assert.equal(destinationForDay(plan, '2027-03-05'), 'Taormina, Italy');
+    assert.equal(mainDestination(plan), 'Taormina, Italy');
+});
+
+test('the last day, after checkout, stays with the place just left', () => {
+    const plan = buildTripPlan(roundTrip, {
+        bookings: [lodging('2027-03-01', '2027-03-08', 'Corso Umberto 5, 98039 Taormina ME, Italy')]
+    });
+    assert.equal(destinationForDay(plan, '2027-03-08'), 'Taormina, Italy');
+});
+
+test('a round-trip flight points at where it lands, never home', () => {
+    const plan = buildTripPlan(roundTrip, {
+        bookings: [transport('2027-03-01', '2027-03-08', 'Lisbon, Portugal')]
+    });
+    assert.equal(mainDestination(plan), 'Lisbon, Portugal');
+    assert.equal(destinationForDay(plan, '2027-03-04'), 'Lisbon, Portugal');
+});
+
+test('itinerary activities fill in days nothing else covers, by town', () => {
+    const plan = buildTripPlan(roundTrip, {
+        itinerary: [
+            activity('2027-03-02', 'Rua Augusta 1, 1100-048 Lisboa, Portugal'),
+            activity('2027-03-02', 'Lisboa, Portugal'),
+            activity('2027-03-04', 'Sintra, Portugal'),
+            activity('2027-03-05', '5th Ave, New York, NY 10001, USA')
+        ]
+    });
+    assert.equal(destinationForDay(plan, '2027-03-04'), 'Sintra, Portugal');
+    assert.equal(mainDestination(plan), 'Lisboa, Portugal');
+    assert.deepEqual(tripDestinations(plan), ['Lisboa, Portugal', 'Sintra, Portugal']);
+});

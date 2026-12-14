@@ -131,3 +131,22 @@ test('gapTouchesDate matches the days a gap spans', () => {
     assert.ok(gapTouchesDate(gap, '2027-03-04'));
     assert.ok(!gapTouchesDate(gap, '2027-03-05'));
 });
+
+test('with only stops, lodging gaps split by town and moves between stops are flagged', () => {
+    const roundTrip = { ...trip, end_location: 'New York, NY, USA' };
+    const stops = [
+        { place: 'Palermo, Italy', arrive_date: '2027-03-01', leave_date: '2027-03-04' },
+        { place: 'Taormina, Italy', arrive_date: '2027-03-04', leave_date: null }
+    ];
+    const placeForDay = (ymd) => (ymd < '2027-03-04' ? 'Palermo, Italy' : 'Taormina, Italy');
+    const gaps = findTripGaps(roundTrip, [], [], { stops, placeForDay });
+    assert.deepEqual(gaps.lodging.map(g => [g.checkIn, g.checkOut, g.place]), [
+        ['2027-03-01', '2027-03-04', 'Palermo, Italy'],
+        ['2027-03-04', '2027-03-07', 'Taormina, Italy']
+    ]);
+    assert.deepEqual(gaps.transport.map(g => [g.leg, g.fromPlace, g.toPlace]), [
+        ['outbound', 'New York, USA', 'Palermo, Italy'],
+        ['between', 'Palermo, Italy', 'Taormina, Italy'],
+        ['return', 'Taormina, Italy', 'New York, USA']
+    ]);
+});

@@ -12,6 +12,7 @@ const { extractBookingFromPdf, extractItineraryFromPlanText, extractPackingListF
 const { insertBookingFromFields, insertSelectedExtras, insertSelectedPackingItems } = require('../controllers/bookingSave');
 const { computeSettleUp } = require('../controllers/settleUp');
 const { loadTripGaps, gapTouchesDate } = require('../controllers/tripGaps');
+const destinations = require('../controllers/destinations');
 const axios = require('axios');
 const { checkTripAccess, checkExpensesAccess } = require('../middleware/tripAccess'); // Import middleware
 const { aiLimiter, mapsLimiter, activityCardsLimiter } = require('../middleware/rateLimits');
@@ -137,10 +138,12 @@ router.get('/:trip_id/edit', checkTripAccess("editor"), async (req, res) => {
         }
 
         const trip = tripResult[0];
+        const stops = await loadStops(trip_id);
 
         res.render('pages/edit_trip', {
             user: req.session.user || { username: "Guest" },
             trip,
+            stops,
             apiKey: process.env.GOOGLE_API_KEY
         });
     } catch (err) {
@@ -169,6 +172,62 @@ router.post('/:trip_id/edit', checkTripAccess("editor"), async (req, res) => {
     } catch (err) {
         console.error("❌ Failed to update trip:", err);
         res.status(500).send("❌ Failed to update trip.");
+    }
+});
+
+// The places a trip visits (trip_stops), for the edit page. A database that
+// predates the table shows none rather than failing the page.
+async function loadStops(tripId) {
+    try {
+        const [stops] = await db.query(
+            `SELECT stop_id, place, DATE_FORMAT(arrive_date, '%Y-%m-%d') AS arrive_date,
+                    DATE_FORMAT(leave_date, '%Y-%m-%d') AS leave_date
+             FROM trip_stops WHERE trip_id = ?
+             ORDER BY arrive_date IS NULL, arrive_date, stop_id`,
+            [tripId]
+        );
+        return stops;
+    } catch (err) {
+        if (err.code === 'ER_NO_SUCH_TABLE') return [];
+        throw err;
+    }
+}
+
+const isYmd = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value || '');
+
+// Add a stop. Dates are optional; a leave date before the arrival is dropped.
+router.post('/:trip_id/stops/add', checkTripAccess("editor"), async (req, res) => {
+    const { trip_id } = req.params;
+    const place = String(req.body.place || '').trim().slice(0, 255);
+    const arrive = isYmd(req.body.arrive_date) ? req.body.arrive_date : null;
+    let leave = isYmd(req.body.leave_date) ? req.body.leave_date : null;
+    if (arrive && leave && leave < arrive) leave = null;
+
+    if (!place) {
+        return res.status(400).send("A stop needs a place.");
+    }
+
+    try {
+        await db.query(
+            "INSERT INTO trip_stops (trip_id, place, arrive_date, leave_date) VALUES (?, ?, ?, ?)",
+            [trip_id, place, arrive, leave]
+        );
+        res.redirect(`/trips/${trip_id}/edit#stops`);
+    } catch (err) {
+        console.error("❌ Failed to add stop:", err);
+        res.status(500).send("Failed to add stop.");
+    }
+});
+
+// Remove a stop, scoped to the trip in the URL.
+router.post('/:trip_id/stops/delete/:stop_id', checkTripAccess("editor"), async (req, res) => {
+    const { trip_id, stop_id } = req.params;
+    try {
+        await db.query("DELETE FROM trip_stops WHERE stop_id = ? AND trip_id = ?", [stop_id, trip_id]);
+        res.redirect(`/trips/${trip_id}/edit#stops`);
+    } catch (err) {
+        console.error("❌ Failed to remove stop:", err);
+        res.status(500).send("Failed to remove stop.");
     }
 });
 
@@ -720,7 +779,8 @@ router.get('/:trip_id/itinerary', async (req, res) => {
             booking.formattedEndDate = new Date(booking.end_date).toLocaleDateString('en-US', options);
         });
 
-        const allGaps = await loadTripGaps(db, trip);
+        const plan = await destinations.loadTripPlan(db, trip);
+        const allGaps = await loadTripGaps(db, trip, plan);
         const dayGaps = [...allGaps.transport, ...allGaps.lodging].filter(gap => gapTouchesDate(gap, selectedDate));
 
         res.render('pages/itinerary', {
@@ -733,6 +793,8 @@ router.get('/:trip_id/itinerary', async (req, res) => {
             accommodations: accommodationsResult,
             bookings: bookingsResult,
             tripGaps: dayGaps,
+            // Where the traveller is that day, for the activity and car links.
+            dayDestination: destinations.destinationForDay(plan, selectedDate),
             selectedDate,
             selectedDateFormatted,
             apiKey: process.env.GOOGLE_API_KEY
@@ -743,18 +805,13 @@ router.get('/:trip_id/itinerary', async (req, res) => {
     }
 });
 
-// Browse affiliate activity links for every destination in this trip - its
-// start/end locations plus any itinerary stop with its own location, so a
-// multi-city trip gets a link per stop instead of just the one endpoint.
+// Browse affiliate activity links for every place this trip visits - its
+// stops, booked stays, arrivals and itinerary towns (see
+// controllers/destinations.js), in visiting order and never home.
 router.get('/:trip_id/activities', async (req, res) => {
     const { trip_id } = req.params;
 
     const tripSql = "SELECT * FROM trips WHERE trip_id = ?";
-    const locationsSql = `
-        SELECT DISTINCT location FROM itinerary
-        WHERE trip_id = ? AND location IS NOT NULL AND location != ''
-        ORDER BY location ASC
-    `;
 
     try {
         const [tripResult] = await db.query(tripSql, [trip_id]);
@@ -763,22 +820,12 @@ router.get('/:trip_id/activities', async (req, res) => {
         }
         const trip = tripResult[0];
 
-        const [locationRows] = await db.query(locationsSql, [trip_id]);
-
-        const seen = new Set();
-        const destinations = [];
-        [trip.start_location, trip.end_location, ...locationRows.map(r => r.location)].forEach(loc => {
-            if (!loc) return;
-            const key = loc.trim().toLowerCase();
-            if (seen.has(key)) return;
-            seen.add(key);
-            destinations.push(loc);
-        });
+        const plan = await destinations.loadTripPlan(db, trip);
 
         res.render('pages/activities', {
             user: req.session.user || { username: "Guest" },
             trip,
-            destinations,
+            destinations: destinations.tripDestinations(plan),
             apiKey: process.env.GOOGLE_API_KEY // city autocomplete on the search box
         });
     } catch (err) {
@@ -1484,10 +1531,13 @@ router.get('/:trip_id', async (req, res) => {
         trip.formattedEndDate = new Date(trip.end_date).toLocaleDateString('en-US', options);
 
         const [sharedUsers] = await db.query(sharedUsersSql, [tripId]);
-        const gaps = await loadTripGaps(db, trip);
+        const plan = await destinations.loadTripPlan(db, trip);
+        const gaps = await loadTripGaps(db, trip, plan);
 
         res.render('pages/trip_dashboard', {
             trip,
+            // Where the trip goes (never home), for the insurance link.
+            tripDestination: destinations.mainDestination(plan),
             tripGaps: [...gaps.transport, ...gaps.lodging].sort((a, b) => a.startDay - b.startDay),
             sharedUsers,  // ✅ Pass shared users to the EJS file
             apiKey: process.env.GOOGLE_API_KEY

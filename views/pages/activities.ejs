@@ -22,13 +22,21 @@
             destinations.
         </p>
 
-        <% const sampleLink = affiliates.activities(destinations[0] || trip.end_location); %>
+        <%# Any name will do here: this only asks whether activity links are set up. %>
+        <% const sampleLink = affiliates.activities(destinations[0] || 'destination'); %>
         <% const cardsEnabled = affiliates.activityCardsEnabled(); %>
         <% if (!sampleLink && !cardsEnabled) { %>
             <div class="card p-3">
                 <p class="mb-0 text-muted">Activity links aren't set up yet - check back soon.</p>
             </div>
         <% } else { %>
+            <% if (destinations.length === 0) { %>
+                <div class="card p-3 mb-3">
+                    <p class="mb-0 text-muted">We don't know where this trip goes yet.
+                        <a href="/trips/<%= trip.trip_id %>/edit#stops">Add the places you're visiting</a>
+                        or book a stay, and they'll show up here.</p>
+                </div>
+            <% } %>
             <% destinations.forEach(function(destination) { %>
                 <% const link = affiliates.activities(destination); %>
                 <% if (link || cardsEnabled) { %>

@@ -265,9 +265,14 @@ app.use((err, req, res, next) => {
     res.status(500).send('Something went wrong.');
 });
 
-// Start the Server
-app.listen(PORT, '0.0.0.0', () => {
-    console.log(`🚀 Server running at http://localhost:${PORT}`);
-});
+// Start the Server once any newer tables exist. A failure is logged rather
+// than fatal: the pages that use those tables treat them as empty.
+require('./config/ensureSchema').ensureSchema(db)
+    .catch(err => console.error('⚠️ Schema update failed:', err.message))
+    .finally(() => {
+        app.listen(PORT, '0.0.0.0', () => {
+            console.log(`🚀 Server running at http://localhost:${PORT}`);
+        });
+    });
 
 

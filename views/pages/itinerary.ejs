@@ -118,14 +118,14 @@
 
                     <!-- Activities List -->
                     <div class="list-group overflow-auto" style="height: 400px;">
-                        <% const activitiesLink = affiliates.activities(trip.end_location); %>
-                        <% const activityCards = affiliates.activityCardsEnabled() && trip.end_location; %>
+                        <% const activitiesLink = dayDestination && affiliates.activities(dayDestination); %>
+                        <% const activityCards = affiliates.activityCardsEnabled() && dayDestination; %>
                         <% if (activities.length === 0 && (activitiesLink || activityCards)) { %>
                             <div class="list-group-item">
                                 <strong>Nothing planned for <%= selectedDateFormatted %></strong>
-                                <p class="mb-2">Find things to do in <%= trip.end_location %>.</p>
+                                <p class="mb-2">Find things to do in <%= dayDestination %>.</p>
                                 <%# Compact Viator cards replace the link below when they load. %>
-                                <div <% if (activityCards) { %>data-activity-cards data-trip-id="<%= trip.trip_id %>" data-destination="<%= trip.end_location %>" data-count="3" data-layout="compact"<% } %>>
+                                <div <% if (activityCards) { %>data-activity-cards data-trip-id="<%= trip.trip_id %>" data-destination="<%= dayDestination %>" data-count="3" data-layout="compact"<% } %>>
                                     <% if (activitiesLink) { %>
                                         <a href="<%= activitiesLink %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-sm btn-primary">Browse activities</a>
                                         <p class="small text-muted mt-2 mb-0">Affiliate link - we may earn a commission at no cost to you.</p>
@@ -268,7 +268,7 @@
                 <span id="driveTimeResult" class="form-control text-center mb-2" readonly></span>
             </div>
             <button id="useEstimateBtn" class="btn btn-success w-100">Use Estimate</button>
-            <% const carLink = affiliates.carRental(trip.end_location); %>
+            <% const carLink = dayDestination && affiliates.carRental(dayDestination); %>
             <% if (carLink) { %>
                 <a href="<%= carLink %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-outline-secondary btn-sm w-100 mt-2">Need a rental car?</a>
                 <p class="small text-muted mt-1 mb-0">Affiliate link - we may earn a commission.</p>

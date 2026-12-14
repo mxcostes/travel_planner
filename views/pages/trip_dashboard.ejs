@@ -70,11 +70,11 @@
                             </div>
                         <% } %>
 
-                        <% const insuranceLink = affiliates.insurance(trip.end_location); %>
+                        <% const insuranceLink = tripDestination && affiliates.insurance(tripDestination); %>
                         <% if (insuranceLink) { %>
                             <div class="card p-3">
                                 <h5>Protect This Trip</h5>
-                                <p class="mb-2">Compare travel insurance for <%= trip.end_location %>.</p>
+                                <p class="mb-2">Compare travel insurance for <%= tripDestination %>.</p>
                                 <a href="<%= insuranceLink %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-outline-primary w-100">Compare insurance</a>
                                 <p class="small text-muted mt-2 mb-0">Affiliate link - we may earn a commission at no cost to you.</p>
                             </div>
