@@ -44,13 +44,17 @@
     <!-- Main Content Container -->
 
     <div class="container mt-4">
+        <%# Every card: title at the top, the main content centred in the space
+            between, and the button at the bottom (so buttons line up). %>
         <% const tripCard = (title, route, list, blurb) => { %>
             <div class="card trip-card dashboard-card">
                 <div class="card-body">
-                    <h5 class="card-title"><%= title %></h5>
-                    <p class="trip-count mb-1"><span class="trip-count-number"><%= list.length %></span> <%= list.length === 1 ? 'trip' : 'trips' %></p>
-                    <p class="card-text small opacity-75"><%= blurb %></p>
-                    <a href="<%= route %>" class="btn btn-sm btn-outline-light dashboard-action">View Trips</a>
+                    <h5 class="card-title dashboard-title"><%= title %></h5>
+                    <div class="dashboard-main">
+                        <p class="trip-count"><span class="trip-count-number"><%= list.length %></span> <%= list.length === 1 ? 'trip' : 'trips' %></p>
+                        <p class="dashboard-text opacity-75"><%= blurb %></p>
+                    </div>
+                    <a href="<%= route %>" class="btn btn-outline-light dashboard-action">View Trips</a>
                 </div>
             </div>
         <% } %>
@@ -61,9 +65,11 @@
             <!-- Row 1: Welcome, Past, Upcoming -->
             <div class="card welcome-card home-card dashboard-card">
                 <div class="card-body">
-                    <h5 class="card-title">Welcome, <%= user.username %></h5>
-                    <img src="/images/kosmos-mark.png" alt="" class="home-card-mark">
-                    <p class="card-text small">Plan your next adventure with Kosmos.</p>
+                    <h5 class="card-title dashboard-title">Welcome, <%= user.username %></h5>
+                    <div class="dashboard-main">
+                        <img src="/images/kosmos-mark.png" alt="" class="home-card-mark">
+                        <p class="dashboard-text">Plan your next adventure with Kosmos.</p>
+                    </div>
                     <a href="/trip_add" class="btn btn-primary dashboard-action">Add Trip</a>
                 </div>
             </div>
@@ -74,20 +80,24 @@
             <div class="card next-trip-card home-card dashboard-card">
                 <div class="card-body">
                     <% if (featuredTrip) { %>
-                        <h5 class="card-title"><%= isCurrent ? 'Current Trip' : 'Next Trip' %></h5>
-                        <p class="home-card-highlight mb-1"><%= featuredTrip.trip_name %></p>
-                        <% if (featuredTrip.role && featuredTrip.role !== 'owner') { %>
-                            <span class="badge bg-info text-dark mb-2 align-self-center">Shared trip</span>
-                        <% } %>
-                        <p class="card-text small">
-                            <%= isCurrent ? 'Happening now' : featuredTrip.days_until + ' days away' %> &middot;
-                            <%= featuredTrip.formatted_start_date %> - <%= featuredTrip.formatted_end_date %><br>
-                            <%= featuredTrip.start_location %> - <%= featuredTrip.end_location %>
-                        </p>
+                        <h5 class="card-title dashboard-title"><%= isCurrent ? 'Current Trip' : 'Next Trip' %></h5>
+                        <div class="dashboard-main">
+                            <p class="home-card-highlight"><%= featuredTrip.trip_name %></p>
+                            <% if (featuredTrip.role && featuredTrip.role !== 'owner') { %>
+                                <span class="badge bg-info text-dark mb-2 align-self-center">Shared trip</span>
+                            <% } %>
+                            <p class="dashboard-text">
+                                <%= isCurrent ? 'Happening now' : featuredTrip.days_until + ' days away' %> &middot;
+                                <span class="text-nowrap"><%= featuredTrip.formatted_start_date %> - <%= featuredTrip.formatted_end_date %></span><br>
+                                <%= featuredTrip.start_location %> - <%= featuredTrip.end_location %>
+                            </p>
+                        </div>
                         <a href="/trips/<%= featuredTrip.trip_id %>" class="btn btn-primary dashboard-action">Go To Trip</a>
                     <% } else { %>
-                        <h5 class="card-title">Next Trip</h5>
-                        <p class="card-text">No upcoming trips yet.</p>
+                        <h5 class="card-title dashboard-title">Next Trip</h5>
+                        <div class="dashboard-main">
+                            <p class="dashboard-text">No upcoming trips yet.</p>
+                        </div>
                         <a href="/trip_add" class="btn btn-outline-primary dashboard-action">Plan a Trip</a>
                     <% } %>
                 </div>

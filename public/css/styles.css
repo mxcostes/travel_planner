@@ -33,37 +33,6 @@ body {
     text-align: center;
 }
 
-/* Home page Welcome and Next Trip cards: light blue so they stand apart
-   from the dark trip-count cards, laid out the same way (centred, button
-   at the bottom). */
-.home-card {
-    background-color: #dce8f5;
-    border-color: #c3d5ea;
-    color: #0d3b66;
-    text-align: center;
-}
-
-.home-card.dashboard-card .dashboard-action {
-    align-self: center;
-}
-
-/* Fills the Welcome card's middle row, where the trip cards show a count. */
-.home-card-mark {
-    width: 32px;
-    height: 32px;
-    margin: 0 auto 0.25rem;
-}
-
-.home-card .card-text {
-    color: #3d5a78;
-}
-
-.home-card-highlight {
-    font-size: 1.35rem;
-    font-weight: 600;
-    line-height: 1.2;
-}
-
 .trip-card a, .feature-card a {
     color: #ffcc00;
     text-decoration: none;
@@ -209,37 +178,83 @@ body {
     object-fit: contain;
 }
 
-/* Dashboard: 3x2 grid of cards. Each row is as tall as its tallest card
-   (not the tallest card on the page), and every card's button sits at the
-   bottom so the buttons in a row line up. */
+/* ---------- Home page dashboard ----------
+   3x2 grid of cards. On desktop the grid fills the window below the navbar
+   (two equal rows), and the card content scales with the window so it
+   fills each card. Every card has its title at the top, its main content
+   centred in the middle and its button at the bottom, so buttons line up.
+   Tablets and phones stack the cards at their natural height. */
 .dashboard-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1.25rem;
+    margin-bottom: 1.5rem;
+}
+
+@media (min-width: 992px) {
+    .dashboard-grid {
+        /* navbar (~66px) + the container's top margin + this bottom margin */
+        height: calc(100dvh - 7.5rem);
+        min-height: 460px;
+        max-height: 860px;
+        grid-template-rows: repeat(2, minmax(min-content, 1fr));
+    }
 }
 
 .dashboard-grid .dashboard-card {
     margin-bottom: 0;
     height: 100%;
+    text-align: center;
 }
 
 .dashboard-card .card-body {
     display: flex;
     flex-direction: column;
+    padding: clamp(1rem, 0.5rem + 1.5vmin, 1.75rem);
+}
+
+.dashboard-title {
+    font-size: clamp(1.15rem, 0.85rem + 1.5vmin, 2rem);
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.dashboard-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.4rem;
+}
+
+.dashboard-main p {
+    margin: 0;
+}
+
+.dashboard-text {
+    font-size: clamp(0.9rem, 0.7rem + 1vmin, 1.35rem);
 }
 
 .dashboard-card .dashboard-action {
-    margin-top: auto;
-    align-self: flex-start;
-}
-
-.trip-card .dashboard-action {
     align-self: center;
+    margin-top: 0.75rem;
+    padding: 0.45em 1.6em;
+    font-size: clamp(0.95rem, 0.75rem + 0.8vmin, 1.3rem);
 }
 
-/* .trip-card's own padding would double up with .card-body's here. */
+/* Dark trip-count cards */
 .dashboard-grid .trip-card {
-    padding: 0;
+    padding: 0; /* .card-body already pads it */
+}
+
+.trip-count {
+    font-size: clamp(1rem, 0.7rem + 1.6vmin, 1.9rem);
+}
+
+.trip-count-number {
+    font-size: clamp(2.25rem, 1rem + 6.5vmin, 6rem);
+    font-weight: 600;
+    line-height: 1;
 }
 
 /* The trip-card link colour is for plain text links, not this button. */
@@ -251,14 +266,29 @@ body {
     text-decoration: none;
 }
 
-.trip-count {
-    font-size: 1rem;
+/* Welcome and Next Trip cards: light blue so they stand apart from the
+   dark trip-count cards. */
+.home-card {
+    background-color: #dce8f5;
+    border-color: #c3d5ea;
+    color: #0d3b66;
 }
 
-.trip-count-number {
-    font-size: 2rem;
+.home-card .dashboard-text {
+    color: #3d5a78;
+}
+
+/* The Welcome card's middle row, where the trip cards show a count. */
+.home-card-mark {
+    width: clamp(40px, 1.5rem + 7vmin, 110px);
+    height: auto;
+    margin: 0 auto;
+}
+
+.home-card-highlight {
+    font-size: clamp(1.4rem, 0.8rem + 3.6vmin, 3rem);
     font-weight: 600;
-    line-height: 1;
+    line-height: 1.15;
 }
 
 @media (max-width: 991.98px) {
