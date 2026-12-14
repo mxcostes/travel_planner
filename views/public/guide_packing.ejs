@@ -19,7 +19,7 @@
 
         <p>Good packing is mostly deciding in advance. Write the list while you plan the trip, pack from the list, and tick things off as they go in the bag. Adjust the quantities for how many days you are away and what the weather will be.</p>
 
-        <% const shopLinks = !!affiliates.amazonSearch('x'); %>
+        <% const shopLinks = affiliates.amazonEnabled(); %>
         <% if (shopLinks) { %>
             <div class="alert alert-light border small">
                 Some items below link to Amazon. <strong>As an Amazon Associate I earn from qualifying purchases.</strong>
@@ -44,7 +44,7 @@
                         <%= item %>
                         <% const link = affiliates.amazonSearch(item); %>
                         <% if (link) { %>
-                            <a href="<%= link %>" target="_blank" rel="sponsored noopener noreferrer" class="small ms-1">shop on Amazon</a>
+                            <a href="<%= link %>" target="_blank" rel="sponsored nofollow noopener noreferrer" class="small ms-1" aria-label="Shop for <%= item %> on Amazon (affiliate link)">shop on Amazon</a>
                         <% } %>
                     </li>
                 <% }) %>

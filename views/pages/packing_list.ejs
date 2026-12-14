@@ -70,9 +70,9 @@
                                         </form>
                                     </div>
                                     <div>
-                                        <% const shopLink = affiliates.amazonSearch(item.item_name); %>
+                                        <% const shopLink = item.packed ? null : affiliates.amazonSearch(item.item_name); %>
                                         <% if (shopLink) { %>
-                                            <a href="<%= shopLink %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-sm btn-light" title="Shop for this on Amazon">🛒</a>
+                                            <a href="<%= shopLink %>" target="_blank" rel="sponsored nofollow noopener noreferrer" class="btn btn-sm btn-light" title="Shop for this on Amazon (affiliate link)" aria-label="Shop for <%= item.item_name %> on Amazon (affiliate link)">🛒</a>
                                         <% } %>
                                         <button class="btn btn-sm btn-light" onclick="toggleEditForm(<%= item.item_id %>)">✏️</button>
                                         <form action="/trips/<%= trip.trip_id %>/packing_list/delete/<%= item.item_id %>" method="POST" class="d-inline">
@@ -82,8 +82,8 @@
                                 </li>
                             <% }); %>
                         </ul>
-                        <% if (affiliates.amazonSearch('x')) { %>
-                            <p class="small mt-2 mb-0 opacity-75">As an Amazon Associate I earn from qualifying purchases.</p>
+                        <% if (affiliates.amazonEnabled()) { %>
+                            <p class="small mt-2 mb-0 opacity-75">🛒 links go to Amazon. As an Amazon Associate I earn from qualifying purchases. <a href="/affiliate-disclosure" class="link-light">Affiliate disclosure</a></p>
                         <% } %>
 
                         <div class="progress mt-3">

@@ -23,12 +23,54 @@ function todayString() {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+// Packing items you can't (or shouldn't) buy on Amazon: documents, money,
+// bookings, prescriptions. These get no shop link.
+const NOT_SHOPPABLE = [
+    /\bpassports?\b/i,
+    /\bvisas?\b/i,
+    /\bID\b/,
+    /\bdriver'?s?\s+licen[cs]e\b/i,
+    /\bcash\b/i,
+    /\b(credit|debit|bank)(\s+(and|or|&)\s+(credit|debit|bank))?\s+cards?\b/i,
+    /\btickets?\b/i,
+    /\bboarding\s+pass(es)?\b/i,
+    /\bconfirmations?\b/i,
+    /\bitinerar(y|ies)\b/i,
+    /\binsurance\b/i,
+    /\bprescriptions?\b/i,
+    /\bentry\s+documents?\b/i
+];
+
+// "3x socks", "Socks (5 pairs)", "2 pairs of shorts" -> what to search for.
+function shoppingQuery(itemName) {
+    return String(itemName || '')
+        .replace(/\([^)]*\)/g, ' ')                  // parenthetical notes
+        .replace(/^\s*\d+\s*[x×]?\s+/i, '')          // leading "3x " / "3 "
+        .replace(/\s+[x×]\s*\d+\s*$/i, '')           // trailing " x3"
+        .replace(/^(pairs?|sets?|packs?)\s+of\s+/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
 module.exports = {
+    // Whether Amazon shop links are on at all (for the disclosure line).
+    amazonEnabled() {
+        return Boolean(process.env.AMAZON_ASSOCIATES_TAG);
+    },
+
+    // Tagged Amazon search for a packing item, or null when the tag is unset
+    // or the item isn't something you'd buy. Only for web pages: Amazon
+    // Associates links must not go in emails.
     amazonSearch(itemName) {
         const tag = process.env.AMAZON_ASSOCIATES_TAG;
-        if (!tag || !itemName) return null;
-        return `https://www.amazon.com/s?k=${encodeURIComponent(itemName)}&tag=${encodeURIComponent(tag)}`;
+        if (!tag) return null;
+        if (NOT_SHOPPABLE.some((re) => re.test(String(itemName || '')))) return null;
+        const query = shoppingQuery(itemName);
+        if (!query) return null;
+        return `https://www.amazon.com/s?k=${encodeURIComponent(query)}&tag=${encodeURIComponent(tag)}`;
     },
+
+    shoppingQuery,
 
     activities(destination) {
         return fromTemplate(process.env.ACTIVITIES_AFFILIATE_URL, destination);
