@@ -136,3 +136,11 @@ test('the day detail says where the answer came from', () => {
     assert.deepEqual(destinationDetailForDay(plan, '2027-03-07'), { place: 'Taormina, Italy', source: 'nearby' });
     assert.deepEqual(destinationDetailForDay(buildTripPlan(roundTrip), '2027-03-02'), { place: null, source: null });
 });
+
+test('a stop saved as "undefined" by a broken autocomplete is ignored', () => {
+    const plan = buildTripPlan(roundTrip, {
+        stops: [stop('Palermo, Italy', '2027-03-01', null, 1), stop('undefined', '2027-03-03', '2027-03-04', 2)]
+    });
+    assert.deepEqual(destinationDetailForDay(plan, '2027-03-03').place, 'Palermo, Italy');
+    assert.deepEqual(tripDestinations(plan), ['Palermo, Italy']);
+});

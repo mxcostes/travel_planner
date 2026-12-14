@@ -12,6 +12,10 @@
 
 const { cityOf, searchLabel, samePlace, toDay, dayToYmd } = require('./tripGaps');
 
+// A place worth using: not blank, and not the "undefined"/"null" a broken
+// autocomplete widget can leave behind.
+const isRealPlace = (place) => Boolean(place) && !/^\s*(undefined|null)?\s*$/i.test(String(place));
+
 const keyOf = (place) => (cityOf(place) || String(place)).trim().toLowerCase();
 
 function isType(row, type) {
@@ -39,7 +43,7 @@ function buildTripPlan(trip, { stops = [], bookings = [], itinerary = [] } = {})
     // one-day change made from the itinerary - and wins for its own nights
     // (see stopOnNight).
     const orderedStops = stops
-        .filter(s => s && s.place && String(s.place).trim())
+        .filter(s => s && isRealPlace(s.place))
         .map(s => ({ place: String(s.place).trim(), start: toDay(s.arrive_date), end: toDay(s.leave_date), id: s.stop_id || 0 }))
         .sort((a, b) => (a.start === null) - (b.start === null) || (a.start ?? 0) - (b.start ?? 0) || a.id - b.id);
     const stopSegments = orderedStops
@@ -54,7 +58,7 @@ function buildTripPlan(trip, { stops = [], bookings = [], itinerary = [] } = {})
         });
 
     const lodgingSegments = bookings
-        .filter(b => isType(b, 'lodging') && b.location)
+        .filter(b => isType(b, 'lodging') && isRealPlace(b.location))
         .map(b => {
             const start = toDay(b.start_date);
             let end = toDay(b.end_date);
@@ -75,12 +79,12 @@ function buildTripPlan(trip, { stops = [], bookings = [], itinerary = [] } = {})
             const day = end !== null && end === start + 1 ? end : start;
             return { place: b.end_location || b.location || null, day };
         })
-        .filter(a => a.day !== null && a.place && !isHome(a.place))
+        .filter(a => a.day !== null && isRealPlace(a.place) && !isHome(a.place))
         .sort((a, b) => a.day - b.day);
 
     // Itinerary locations are often street addresses, so compare by town.
     const activityDays = itinerary
-        .filter(a => a.location && String(a.location).trim())
+        .filter(a => isRealPlace(a.location))
         .map(a => ({ place: String(a.location).trim(), day: toDay(a.activity_date) }))
         .filter(a => a.day !== null && !isHome(a.place));
 
@@ -154,7 +158,7 @@ function destinationDetailForDay(plan, ymd) {
     if (day === null) return found(mainDestination(plan), 'trip') || { place: null, source: null };
 
     const stop = stopOnNight(plan, day);
-    if (stop) {
+    if (stop && label(stop.place)) {
         return {
             ...found(stop.place, 'stop'),
             // The stop itself, so the itinerary can offer to remove it.

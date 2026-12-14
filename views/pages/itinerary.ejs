@@ -126,11 +126,11 @@
                     </div>
                     <% if (canEditStops) { %>
                         <div class="collapse mb-3" id="day-destination-form">
-                            <form method="POST" action="/trips/<%= trip.trip_id %>/stops/add" class="card card-body" onsubmit="document.getElementById('day_destination_place').disabled = false">
+                            <form method="POST" action="/trips/<%= trip.trip_id %>/stops/add" class="card card-body">
                                 <input type="hidden" name="arrive_date" value="<%= selectedDate %>">
                                 <input type="hidden" name="return_date" value="<%= selectedDate %>">
                                 <label for="day_destination_place" class="form-label small mb-1">Where are you on <%= selectedDateFormatted %>?</label>
-                                <input type="text" class="form-control form-control-sm mb-2" id="day_destination_place" name="place"
+                                <input type="text" class="form-control form-control-sm mb-2" id="day_destination_place" name="place" data-stop-place
                                     placeholder="City or town" maxlength="255" required>
                                 <div class="small mb-2">
                                     <div class="form-check form-check-inline">
@@ -337,6 +337,7 @@
 
         <!-- Scripts -->
         <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+        <script src="/js/stopPlaceField.js"></script>
         <% if (affiliates.activityCardsEnabled()) { %>
             <script src="/js/activityCards.js?v=2"></script>
         <% } %>
@@ -359,23 +360,6 @@
             });
         </script>
         <script>
-            // If Google Maps rejects the key, it disables every autocomplete
-            // field, and a disabled field isn't submitted. Keep this one usable
-            // as a plain text box.
-            window.gm_authFailure = (function (previous) {
-                return function () {
-                    if (previous) previous();
-                    const field = document.getElementById('day_destination_place');
-                    if (!field) return;
-                    setTimeout(function () {
-                        field.disabled = false;
-                        field.placeholder = 'City or town';
-                        field.classList.remove('gm-err-autocomplete');
-                        field.style.backgroundImage = 'none';
-                    }, 0);
-                };
-            })(window.gm_authFailure);
-
             function initAutocomplete() {
                 let startInput = document.getElementById('startEstimate');
                 let endInput = document.getElementById('endEstimate');
@@ -384,16 +368,6 @@
                 new google.maps.places.Autocomplete(startInput);
                 new google.maps.places.Autocomplete(endInput);
                 new google.maps.places.Autocomplete(locationInput);
-
-                // The day's destination: keep the full address Google picks.
-                const dayPlace = document.getElementById('day_destination_place');
-                if (dayPlace) {
-                    const dayAutocomplete = new google.maps.places.Autocomplete(dayPlace, { types: ['(cities)'] });
-                    dayAutocomplete.addListener('place_changed', function () {
-                        const place = dayAutocomplete.getPlace();
-                        if (place.formatted_address) dayPlace.value = place.formatted_address;
-                    });
-                }
             }
 
             function adjustAutocompletePosition() {

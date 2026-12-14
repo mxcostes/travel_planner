@@ -213,7 +213,9 @@ function stopsReturnUrl(tripId, body) {
 // Add a stop. Dates are optional; a leave date before the arrival is dropped.
 router.post('/:trip_id/stops/add', checkTripAccess("editor"), async (req, res) => {
     const { trip_id } = req.params;
-    const place = String(req.body.place || '').trim().slice(0, 255);
+    // "undefined"/"null" are what a broken autocomplete widget leaves behind.
+    let place = String(req.body.place || '').trim().slice(0, 255);
+    if (/^(undefined|null)$/i.test(place)) place = '';
     const arrive = isYmd(req.body.arrive_date) ? req.body.arrive_date : null;
     let leave = isYmd(req.body.leave_date) ? req.body.leave_date : null;
     // The itinerary's "where are you this day?" form says how long for:
