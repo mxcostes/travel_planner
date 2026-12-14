@@ -115,8 +115,12 @@
                         nearby: 'guessed from nearby days',
                         trip: "the trip's main destination"
                     }[dd.source]; %>
-                    <%# Stops are dated, so an unscheduled trip sets them on Edit Trip later. %>
-                    <% const canEditStops = tripRole !== 'viewer' && !unscheduled; %>
+                    <% const canEditStops = tripRole !== 'viewer'; %>
+                    <%# An unscheduled trip's stops are by day: the forms send *_day fields instead of *_date. %>
+                    <% const stopStartsToday = dd.stop && (unscheduled ? dd.stop.arriveDay === selectedDay : dd.stop.arrive === selectedDate); %>
+                    <% const stopRange = dd.stop && (unscheduled
+                        ? `Day ${dd.stop.arriveDay} to ${dd.stop.leaveDay ? 'Day ' + dd.stop.leaveDay : 'next stop'}`
+                        : `${dd.stop.arrive} to ${dd.stop.leave || 'next stop'}`); %>
                     <div id="day-destination" class="text-center mb-2">
                         <span class="fw-semibold">📍 <%= dd.place || 'Destination not set' %></span>
                         <% if (sourceText) { %><span class="small text-muted"> · <%= sourceText %></span><% } %>
@@ -126,19 +130,28 @@
                                 <%= dd.place ? 'Change' : 'Set' %>
                             </button>
                         <% } %>
-                        <% if (canEditStops && dd.stop && dd.stop.arrive === selectedDate) { %>
+                        <% if (canEditStops && stopStartsToday) { %>
                             <form method="POST" action="/trips/<%= trip.trip_id %>/stops/delete/<%= dd.stop.id %>" class="d-inline">
-                                <input type="hidden" name="return_date" value="<%= selectedDate %>">
+                                <% if (unscheduled) { %>
+                                    <input type="hidden" name="return_day" value="<%= selectedDay %>">
+                                <% } else { %>
+                                    <input type="hidden" name="return_date" value="<%= selectedDate %>">
+                                <% } %>
                                 <button type="submit" class="btn btn-link btn-sm p-0 ms-1 align-baseline text-danger"
-                                    title="Removes the stop starting this day (<%= dd.stop.arrive %> to <%= dd.stop.leave || 'next stop' %>)">Remove stop</button>
+                                    title="Removes the stop starting this day (<%= stopRange %>)">Remove stop</button>
                             </form>
                         <% } %>
                     </div>
                     <% if (canEditStops) { %>
                         <div class="collapse mb-3" id="day-destination-form">
                             <form method="POST" action="/trips/<%= trip.trip_id %>/stops/add" class="card card-body">
-                                <input type="hidden" name="arrive_date" value="<%= selectedDate %>">
-                                <input type="hidden" name="return_date" value="<%= selectedDate %>">
+                                <% if (unscheduled) { %>
+                                    <input type="hidden" name="arrive_day" value="<%= selectedDay %>">
+                                    <input type="hidden" name="return_day" value="<%= selectedDay %>">
+                                <% } else { %>
+                                    <input type="hidden" name="arrive_date" value="<%= selectedDate %>">
+                                    <input type="hidden" name="return_date" value="<%= selectedDate %>">
+                                <% } %>
                                 <label for="day_destination_place" class="form-label small mb-1">Where are you on <%= selectedDateFormatted %>?</label>
                                 <input type="text" class="form-control form-control-sm mb-2" id="day_destination_place" name="place" data-stop-place
                                     placeholder="City or town" maxlength="255" required>
@@ -155,8 +168,18 @@
                                         <input class="form-check-input" type="radio" name="scope" id="scope_until" value="until">
                                         <label class="form-check-label" for="scope_until">Until</label>
                                     </div>
-                                    <input type="date" class="form-control form-control-sm d-inline-block w-auto" name="leave_date"
-                                        aria-label="Leave date" min="<%= selectedDate %>">
+                                    <% if (unscheduled) { %>
+                                        <%# The day they leave, in the morning - like the leave date. %>
+                                        <select class="form-select form-select-sm d-inline-block w-auto" name="leave_day" aria-label="Leave day">
+                                            <option value="">Day…</option>
+                                            <% for (let d = selectedDay + 1; d <= totalDays + 1; d++) { %>
+                                                <option value="<%= d %>">Day <%= d %></option>
+                                            <% } %>
+                                        </select>
+                                    <% } else { %>
+                                        <input type="date" class="form-control form-control-sm d-inline-block w-auto" name="leave_date"
+                                            aria-label="Leave date" min="<%= selectedDate %>">
+                                    <% } %>
                                 </div>
                                 <button type="submit" class="btn btn-sm btn-primary">Save</button>
                                 <p class="small text-muted mt-2 mb-0">Saved as a stop - see them all on <a href="/trips/<%= trip.trip_id %>/edit#stops">Edit Trip</a>.</p>
@@ -222,11 +245,13 @@
                                 <form method="POST"
                                     action="/trips/<%= trip.trip_id %>/itinerary/update/<%= activity.activity_id %>?<%= dayQuery %>">
                                     <div class="list-group-item">
+                                        <%# Preselect the saved type; one from an import that isn't in the list is kept as an extra option. %>
+                                        <% const activityTypes = ['Travel', 'Activity', 'Food']; %>
+                                        <% if (activity.activity_type && !activityTypes.includes(activity.activity_type)) activityTypes.push(activity.activity_type); %>
                                         <select class="form-select mb-2" name="activity_type" required>
-                                            <%= activity.activity_name %>
-                                                <option value="Travel">Travel</option>
-                                                <option value="Activity">Activity</option>
-                                                <option value="Food">Food</option>
+                                            <% activityTypes.forEach(type => { %>
+                                                <option value="<%= type %>" <%= type === activity.activity_type ? 'selected' : '' %>><%= type %></option>
+                                            <% }) %>
                                         </select>
                                         <input type="text" name="activity_name" value="<%= activity.activity_name %>"
                                             class="form-control mb-2" required />

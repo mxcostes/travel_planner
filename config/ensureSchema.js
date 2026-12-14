@@ -46,6 +46,14 @@ const COLUMNS = [
         table: 'itinerary',
         column: 'day_number',
         alter: `ALTER TABLE itinerary ADD COLUMN day_number smallint DEFAULT NULL`
+    },
+    // Stops of an unscheduled trip, by day: arrive on day N, leave the
+    // morning of day M (NULL = until the next stop). Mapped onto dates the same
+    // way as itinerary.day_number when the trip gets dates.
+    {
+        table: 'trip_stops',
+        column: 'arrive_day',
+        alter: `ALTER TABLE trip_stops ADD COLUMN arrive_day smallint DEFAULT NULL, ADD COLUMN leave_day smallint DEFAULT NULL`
     }
 ];
 

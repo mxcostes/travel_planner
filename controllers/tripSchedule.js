@@ -8,9 +8,53 @@
 // edit route in routes/trips.js); unscheduling a trip turns dates back into
 // day numbers the same way.
 //
+// Stops work the same way: trip_stops.arrive_day / leave_day instead of
+// arrive_date / leave_date. To reuse all the date-based stop logic (which
+// stop covers a night, one-day changes, combining duplicates), day N is
+// handled in memory as a stand-in date, virtualDate(N), whose day number is
+// N, and turned back into a day number before it is saved or shown.
+//
 // Everything here is pure so it can be unit tested.
 
+const { toDay, dayToYmd } = require('./tripGaps');
+
 const MAX_TRIP_DAYS = 365;
+
+// Day N <-> its stand-in 'YYYY-MM-DD' (day 1 is 1970-01-02).
+function virtualDate(day) {
+    return Number.isInteger(day) && day >= 1 ? dayToYmd(day) : null;
+}
+function dayOfVirtualDate(ymd) {
+    const day = toDay(ymd);
+    return day !== null && day >= 1 ? day : null;
+}
+
+// "Day 3" for a day number or a stand-in date; '' for neither.
+function dayLabel(value) {
+    const day = typeof value === 'number' ? value : dayOfVirtualDate(value);
+    return day ? `Day ${day}` : '';
+}
+
+// A trip_stops row of an unscheduled trip, with its day numbers as stand-in
+// dates in arrive_date / leave_date.
+function virtualStop(stop) {
+    return {
+        ...stop,
+        arrive_date: virtualDate(stop.arrive_day),
+        leave_date: virtualDate(stop.leave_day)
+    };
+}
+
+// What the trip-plan code needs for an unscheduled trip: Day 1 as its start
+// and the last day as its end (a year when there is no length), so an
+// open-ended stop lasts to the end of the trip.
+function virtualTrip(trip) {
+    return {
+        ...trip,
+        start_date: virtualDate(1),
+        end_date: virtualDate((trip && trip.trip_length) || MAX_TRIP_DAYS)
+    };
+}
 
 const isYmd = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value || '');
 
@@ -111,6 +155,11 @@ function pickDay(value, dayCount, open) {
 
 module.exports = {
     MAX_TRIP_DAYS,
+    virtualDate,
+    dayOfVirtualDate,
+    dayLabel,
+    virtualStop,
+    virtualTrip,
     isUnscheduled,
     parseDayCount,
     parseTripDates,

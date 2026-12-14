@@ -12,6 +12,7 @@
 // the same place as start_location.
 
 const { cityOf, searchLabel, samePlace, toDay, dayToYmd } = require('./tripGaps');
+const schedule = require('./tripSchedule');
 
 // A place worth using: not blank, and not the "undefined"/"null" a broken
 // autocomplete widget can leave behind.
@@ -229,30 +230,41 @@ function tripDestinations(plan) {
 
 // Loads what buildTripPlan needs for one trip. A database that predates
 // trip_stops (see config/ensureSchema.js) is treated as having no stops.
+// An unscheduled trip is planned on stand-in dates (Day N is
+// schedule.virtualDate(N)), so ask it about a day with virtualDate(N) too.
+// Its bookings are left out: they have real dates, which no day matches.
 async function loadTripPlan(db, trip) {
+    const unscheduled = schedule.isUnscheduled(trip);
     let stops = [];
     try {
         [stops] = await db.query(
             // Dates as 'YYYY-MM-DD' text, so no time zone can shift them.
             `SELECT stop_id, place, DATE_FORMAT(arrive_date, '%Y-%m-%d') AS arrive_date,
-                    DATE_FORMAT(leave_date, '%Y-%m-%d') AS leave_date
+                    DATE_FORMAT(leave_date, '%Y-%m-%d') AS leave_date, arrive_day, leave_day
              FROM trip_stops WHERE trip_id = ? ORDER BY arrive_date IS NULL, arrive_date, stop_id`,
             [trip.trip_id]
         );
     } catch (err) {
         if (err.code !== 'ER_NO_SUCH_TABLE') throw err;
     }
-    const [bookings] = await db.query(
+    const [bookings] = unscheduled ? [[]] : await db.query(
         `SELECT accommodation_type, DATE_FORMAT(start_date, '%Y-%m-%d') AS start_date,
                 DATE_FORMAT(end_date, '%Y-%m-%d') AS end_date, location, end_location
          FROM bookings WHERE trip_id = ?`,
         [trip.trip_id]
     );
     const [itinerary] = await db.query(
-        `SELECT DATE_FORMAT(activity_date, '%Y-%m-%d') AS activity_date, location
+        `SELECT DATE_FORMAT(activity_date, '%Y-%m-%d') AS activity_date, day_number, location
          FROM itinerary WHERE trip_id = ? AND location IS NOT NULL AND location != ''`,
         [trip.trip_id]
     );
+    if (unscheduled) {
+        return buildTripPlan(schedule.virtualTrip(trip), {
+            stops: stops.map(schedule.virtualStop),
+            bookings: [],
+            itinerary: itinerary.map(a => ({ ...a, activity_date: schedule.virtualDate(a.day_number) }))
+        });
+    }
     return buildTripPlan(trip, { stops, bookings, itinerary });
 }
 

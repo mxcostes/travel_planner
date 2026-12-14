@@ -54,7 +54,7 @@
                     <label for="end_date" class="form-label">End Date</label>
                     <input type="date" class="form-control" id="end_date" name="end_date" value="<%= endYmd %>" <%= unscheduled ? '' : 'required' %>>
                     <% if (unscheduled && tripLength) { %>
-                        <div class="form-text">Day 1 to Day <%= tripLength %> will move onto these dates.</div>
+                        <div class="form-text">Day 1 to Day <%= tripLength %> (activities and stops) will move onto these dates.</div>
                     <% } %>
                 </div>
             </div>
@@ -82,9 +82,11 @@
                     <li class="list-group-item d-flex justify-content-between align-items-center">
                         <div>
                             <strong><%= stop.place %></strong>
-                            <% if (stop.arrive_date || stop.leave_date) { %>
+                            <% const arrive = stop.arrive_day ? 'Day ' + stop.arrive_day : stop.arrive_date; %>
+                            <% const leave = stop.leave_day ? 'Day ' + stop.leave_day : stop.leave_date; %>
+                            <% if (arrive || leave) { %>
                                 <div class="small text-muted">
-                                    <%= stop.arrive_date || '?' %> &rarr; <%= stop.leave_date || (i === stops.length - 1 ? 'end of trip' : 'next stop') %>
+                                    <%= arrive || '?' %> &rarr; <%= leave || (i === stops.length - 1 ? 'end of trip' : 'next stop') %>
                                 </div>
                             <% } %>
                         </div>
@@ -104,16 +106,30 @@
                 <input type="text" class="form-control" id="stop_place" name="place" data-stop-place placeholder="City or town" maxlength="255" required>
             </div>
             <div class="row g-2 mb-2">
-                <div class="col">
-                    <label for="stop_arrive" class="form-label">Arrive</label>
-                    <input type="date" class="form-control" id="stop_arrive" name="arrive_date"
-                        <% if (!unscheduled) { %>min="<%= startYmd %>" max="<%= endYmd %>"<% } %>>
-                </div>
-                <div class="col">
-                    <label for="stop_leave" class="form-label">Leave</label>
-                    <input type="date" class="form-control" id="stop_leave" name="leave_date"
-                        <% if (!unscheduled) { %>min="<%= startYmd %>" max="<%= endYmd %>"<% } %>>
-                </div>
+                <% if (unscheduled) { %>
+                    <%# No dates yet: stops are by day (leave = the morning they move on). %>
+                    <div class="col">
+                        <label for="stop_arrive" class="form-label">Arrive (day)</label>
+                        <input type="number" class="form-control" id="stop_arrive" name="arrive_day" min="1"
+                            max="<%= tripLength || 365 %>" step="1" inputmode="numeric" placeholder="e.g. 1">
+                    </div>
+                    <div class="col">
+                        <label for="stop_leave" class="form-label">Leave (day)</label>
+                        <input type="number" class="form-control" id="stop_leave" name="leave_day" min="2"
+                            max="<%= (tripLength || 364) + 1 %>" step="1" inputmode="numeric" placeholder="optional">
+                    </div>
+                <% } else { %>
+                    <div class="col">
+                        <label for="stop_arrive" class="form-label">Arrive</label>
+                        <input type="date" class="form-control" id="stop_arrive" name="arrive_date"
+                            min="<%= startYmd %>" max="<%= endYmd %>">
+                    </div>
+                    <div class="col">
+                        <label for="stop_leave" class="form-label">Leave</label>
+                        <input type="date" class="form-control" id="stop_leave" name="leave_date"
+                            min="<%= startYmd %>" max="<%= endYmd %>">
+                    </div>
+                <% } %>
             </div>
             <button type="submit" class="btn btn-outline-primary w-100">Add stop</button>
         </form>

@@ -25,11 +25,13 @@
         });
     }, true);
 
-    // Picking a leave date means the stop lasts "until" that date.
-    var leaveDate = document.querySelector('input[name="leave_date"]');
+    // Picking a leave date (or leave day, on an unscheduled trip) means the
+    // stop lasts "until" then.
+    var leaveDate = document.querySelector('input[name="leave_date"], select[name="leave_day"]');
     var scopeUntil = document.getElementById('scope_until');
     if (leaveDate && scopeUntil) {
         leaveDate.addEventListener('focus', function () { scopeUntil.checked = true; });
+        leaveDate.addEventListener('change', function () { scopeUntil.checked = true; });
     }
 
     var estimateBtn = document.getElementById('estimateTimeBtn');

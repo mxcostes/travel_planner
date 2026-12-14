@@ -77,3 +77,42 @@ test('pickDay: defaults to Day 1 and stays in range', () => {
     assert.equal(s.pickDay('9', 5, true), 6);
     assert.equal(s.pickDay('x', 5, true), 1);
 });
+
+test('virtualDate / dayOfVirtualDate / dayLabel round-trip day numbers', () => {
+    assert.equal(s.virtualDate(1), '1970-01-02');
+    for (const n of [1, 2, 31, 365]) assert.equal(s.dayOfVirtualDate(s.virtualDate(n)), n);
+    assert.equal(s.virtualDate(null), null);
+    assert.equal(s.virtualDate(0), null);
+    assert.equal(s.dayOfVirtualDate(null), null);
+    assert.equal(s.dayLabel(s.virtualDate(4)), 'Day 4');
+    assert.equal(s.dayLabel(4), 'Day 4');
+    assert.equal(s.dayLabel(null), '');
+});
+
+test('virtualStop / virtualTrip put day-numbered stops on stand-in dates', () => {
+    assert.deepEqual(s.virtualStop({ stop_id: 9, place: 'Rome', arrive_day: 2, leave_day: null }),
+        { stop_id: 9, place: 'Rome', arrive_day: 2, leave_day: null, arrive_date: s.virtualDate(2), leave_date: null });
+    const t = s.virtualTrip({ trip_id: 1, start_date: null, end_date: null, trip_length: 4 });
+    assert.equal(t.start_date, s.virtualDate(1));
+    assert.equal(t.end_date, s.virtualDate(4));
+    assert.equal(s.virtualTrip({ trip_length: null }).end_date, s.virtualDate(s.MAX_TRIP_DAYS));
+});
+
+test('an unscheduled trip plan answers "where are you on Day N" from its stops', () => {
+    const { buildTripPlan, destinationDetailForDay } = require('../controllers/destinations');
+    const trip = { trip_id: 1, start_date: null, end_date: null, trip_length: 5, start_location: 'London, UK', end_location: 'London, UK' };
+    const stops = [
+        { stop_id: 1, place: 'Paris, France', arrive_day: 1, leave_day: null },
+        { stop_id: 2, place: 'Lyon, France', arrive_day: 3, leave_day: null },
+        { stop_id: 3, place: 'Dijon, France', arrive_day: 4, leave_day: 5 } // one night
+    ].map(s.virtualStop);
+    const plan = buildTripPlan(s.virtualTrip(trip), { stops });
+    const placeOn = (day) => destinationDetailForDay(plan, s.virtualDate(day)).place;
+    assert.match(placeOn(1), /Paris/);
+    assert.match(placeOn(2), /Paris/);
+    assert.match(placeOn(3), /Lyon/);
+    assert.match(placeOn(4), /Dijon/);
+    assert.match(placeOn(5), /Lyon/);
+    const detail = destinationDetailForDay(plan, s.virtualDate(3));
+    assert.equal(s.dayOfVirtualDate(detail.stop.arrive), 3);
+});

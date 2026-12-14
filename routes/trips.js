@@ -213,17 +213,35 @@ async function moveItineraryForSchedule(tripId, before, after) {
              WHERE trip_id = ? AND day_number IS NOT NULL`,
             [after.start_date, tripId]
         );
+        await db.query(
+            `UPDATE trip_stops
+             SET arrive_date = IF(arrive_day IS NULL, arrive_date, DATE_ADD(?, INTERVAL arrive_day - 1 DAY)),
+                 leave_date = IF(leave_day IS NULL, leave_date, DATE_ADD(?, INTERVAL leave_day - 1 DAY)),
+                 arrive_day = NULL, leave_day = NULL
+             WHERE trip_id = ? AND (arrive_day IS NOT NULL OR leave_day IS NOT NULL)`,
+            [after.start_date, after.start_date, tripId]
+        );
     } else if (!wasUnscheduled && nowUnscheduled) {
         await datesToDayNumbers(tripId, before.start_date);
     }
 }
 
-// File an unscheduled trip's dated itinerary entries by day: `anchor` is Day 1.
+// File an unscheduled trip's dated itinerary entries and stops by day:
+// `anchor` is Day 1. Anything dated before it keeps its date.
 async function datesToDayNumbers(tripId, anchor) {
+    const lastOffset = schedule.MAX_TRIP_DAYS - 1;
     await db.query(
         `UPDATE itinerary SET day_number = DATEDIFF(activity_date, ?) + 1, activity_date = NULL
          WHERE trip_id = ? AND activity_date IS NOT NULL AND DATEDIFF(activity_date, ?) BETWEEN 0 AND ?`,
-        [anchor, tripId, anchor, schedule.MAX_TRIP_DAYS - 1]
+        [anchor, tripId, anchor, lastOffset]
+    );
+    await db.query(
+        `UPDATE trip_stops
+         SET arrive_day = DATEDIFF(arrive_date, ?) + 1,
+             leave_day = IF(leave_date IS NULL, NULL, DATEDIFF(leave_date, ?) + 1),
+             arrive_date = NULL, leave_date = NULL
+         WHERE trip_id = ? AND arrive_date IS NOT NULL AND DATEDIFF(arrive_date, ?) BETWEEN 0 AND ?`,
+        [anchor, anchor, tripId, anchor, lastOffset]
     );
 }
 
@@ -281,9 +299,9 @@ async function loadStops(tripId) {
     try {
         const [stops] = await db.query(
             `SELECT stop_id, place, DATE_FORMAT(arrive_date, '%Y-%m-%d') AS arrive_date,
-                    DATE_FORMAT(leave_date, '%Y-%m-%d') AS leave_date
+                    DATE_FORMAT(leave_date, '%Y-%m-%d') AS leave_date, arrive_day, leave_day
              FROM trip_stops WHERE trip_id = ?
-             ORDER BY arrive_date IS NULL, arrive_date, stop_id`,
+             ORDER BY arrive_date IS NULL AND arrive_day IS NULL, arrive_date, arrive_day, stop_id`,
             [tripId]
         );
         return stops;
@@ -302,17 +320,29 @@ function nextDay(ymd) {
     return d.toISOString().slice(0, 10);
 }
 
-// "Mar 3 → Mar 8" / "Mar 3 onward" for a stop's dates.
-function stopSpan(stop) {
-    const fmt = (ymd) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+// "Mar 3 → Mar 8" / "Mar 3 onward" for a stop's dates; "Day 2 → Day 4" for
+// an unscheduled trip's stand-in dates (see controllers/tripSchedule.js).
+function stopSpan(stop, unscheduled = false) {
+    const fmt = unscheduled
+        ? schedule.dayLabel
+        : (ymd) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
     if (!stop.arrive_date) return 'no dates';
     return stop.leave_date ? `${fmt(stop.arrive_date)} → ${fmt(stop.leave_date)}` : `${fmt(stop.arrive_date)} onward`;
 }
 
-// Stretch a saved stop to also cover `incoming` (see combineStops).
-async function combineIntoStop(tripId, stopId, incoming) {
+// Stretch a saved stop to also cover `incoming` (see combineStops). For an
+// unscheduled trip both are in stand-in dates and the result is saved as days.
+async function combineIntoStop(tripId, stopId, incoming, unscheduled = false) {
     const [rows] = await db.query("SELECT * FROM trip_stops WHERE stop_id = ? AND trip_id = ?", [stopId, tripId]);
     if (rows.length === 0) throw new Error(`Stop ${stopId} is not in trip ${tripId}`);
+    if (unscheduled) {
+        const combined = combineStops(schedule.virtualStop(rows[0]), incoming);
+        await db.query(
+            "UPDATE trip_stops SET arrive_day = ?, leave_day = ?, arrive_date = NULL, leave_date = NULL WHERE stop_id = ? AND trip_id = ?",
+            [schedule.dayOfVirtualDate(combined.arrive_date), schedule.dayOfVirtualDate(combined.leave_date), stopId, tripId]
+        );
+        return;
+    }
     const combined = combineStops(rows[0], incoming);
     await db.query(
         "UPDATE trip_stops SET arrive_date = ?, leave_date = ? WHERE stop_id = ? AND trip_id = ?",
@@ -321,11 +351,26 @@ async function combineIntoStop(tripId, stopId, incoming) {
 }
 
 // Where a stop form goes back to: the itinerary day it was changed from
-// (forms there send return_date), else the stops list on the edit page.
+// (forms there send return_date, or return_day for an unscheduled trip),
+// else the stops list on the edit page.
 function stopsReturnUrl(tripId, body) {
+    const day = schedule.parseDayCount(body && body.return_day);
+    if (day) return `/trips/${tripId}/itinerary?day=${day}`;
     return isYmd(body && body.return_date)
         ? `/trips/${tripId}/itinerary?date=${body.return_date}`
         : `/trips/${tripId}/edit#stops`;
+}
+
+// A stop duplicate found on stand-in dates, worded in days for the compare page.
+function dayStopMatch(match) {
+    const asDay = (value) => schedule.dayLabel(value) || value;
+    return {
+        ...match,
+        id: match.row.stop_id,
+        reason: match.reason.replace('around these dates', 'on these days'),
+        diff: match.diff.map(d => (d.field === 'arrive_date' || d.field === 'leave_date'
+            ? { ...d, saved: asDay(d.saved), incoming: asDay(d.incoming) } : d))
+    };
 }
 
 // Add a stop. Dates are optional; a leave date before the arrival is dropped.
@@ -334,8 +379,14 @@ router.post('/:trip_id/stops/add', checkTripAccess("editor"), async (req, res) =
     // "undefined"/"null" are what a broken autocomplete widget leaves behind.
     let place = String(req.body.place || '').trim().slice(0, 255);
     if (/^(undefined|null)$/i.test(place)) place = '';
-    const arrive = isYmd(req.body.arrive_date) ? req.body.arrive_date : null;
-    let leave = isYmd(req.body.leave_date) ? req.body.leave_date : null;
+    // An unscheduled trip's stops come as day numbers (arrive_day, leave_day)
+    // and are worked on below as stand-in dates, so the same rules apply.
+    const unscheduled = schedule.isUnscheduled(await loadTripRow(trip_id));
+    const dateField = (name) => unscheduled
+        ? schedule.virtualDate(schedule.parseDayCount(req.body[name.replace('_date', '_day')]))
+        : (isYmd(req.body[name]) ? req.body[name] : null);
+    const arrive = dateField('arrive_date');
+    let leave = dateField('leave_date');
     // The itinerary's "where are you this day?" form says how long for:
     // just that day (leave the next morning), from that day on (open-ended,
     // until the next stop), or until a date it gives.
@@ -354,18 +405,24 @@ router.post('/:trip_id/stops/add', checkTripAccess("editor"), async (req, res) =
         const incoming = { place, arrive_date: arrive, leave_date: leave };
         const decision = duplicateDecision(req.body);
         if (!decision) {
-            const match = findStopDuplicate(incoming, await loadStops(trip_id));
+            const saved = await loadStops(trip_id);
+            const match = findStopDuplicate(incoming, unscheduled ? saved.map(schedule.virtualStop) : saved);
             if (match) {
                 return renderDuplicatePrompt(req, res, {
                     trip: await loadTripRow(trip_id), noun: 'stop',
-                    match: { ...match, id: match.row.stop_id },
-                    updateLabel: `Combine into one stop (${stopSpan(match.combined)})`,
+                    match: unscheduled ? dayStopMatch(match) : { ...match, id: match.row.stop_id },
+                    updateLabel: `Combine into one stop (${stopSpan(match.combined, unscheduled)})`,
                     cancelHref: stopsReturnUrl(trip_id, req.body)
                 });
             }
         }
         if (decision && decision.type === 'update') {
-            await combineIntoStop(trip_id, decision.id, incoming);
+            await combineIntoStop(trip_id, decision.id, incoming, unscheduled);
+        } else if (unscheduled) {
+            await db.query(
+                "INSERT INTO trip_stops (trip_id, place, arrive_day, leave_day) VALUES (?, ?, ?, ?)",
+                [trip_id, place, schedule.dayOfVirtualDate(arrive), schedule.dayOfVirtualDate(leave)]
+            );
         } else {
             await db.query(
                 "INSERT INTO trip_stops (trip_id, place, arrive_date, leave_date) VALUES (?, ?, ?, ?)",
@@ -970,8 +1027,13 @@ async function renderDayItinerary(req, res, trip) {
     activities.forEach(activity => { activity.formattedActivityDate = `Day ${activity.day_number}`; });
     const [accommodations] = await db.query("SELECT * FROM accommodations WHERE trip_id = ?", [tripId]);
 
+    // The plan is on stand-in dates (see loadTripPlan), so ask about Day N's.
     const plan = await destinations.loadTripPlan(db, trip);
-    const dayDetail = destinations.destinationDetailForDay(plan, null);
+    const dayDetail = destinations.destinationDetailForDay(plan, schedule.virtualDate(selectedDay));
+    if (dayDetail.stop) {
+        dayDetail.stop.arriveDay = schedule.dayOfVirtualDate(dayDetail.stop.arrive);
+        dayDetail.stop.leaveDay = schedule.dayOfVirtualDate(dayDetail.stop.leave);
+    }
 
     res.render('pages/itinerary', {
         user: req.session.user || { username: "Guest" },
@@ -1595,10 +1657,13 @@ router.post('/:trip_id/itinerary/import/confirm', async (req, res) => {
         // date becomes Day 1 and the rest follow from it.
         if (schedule.isUnscheduled(await loadTripRow(trip_id))) {
             const [[{ firstDate }]] = await db.query(
-                "SELECT MIN(activity_date) AS firstDate FROM itinerary WHERE trip_id = ? AND activity_date IS NOT NULL",
-                [trip_id]
+                `SELECT LEAST(
+                    COALESCE((SELECT MIN(activity_date) FROM itinerary WHERE trip_id = ?), '9999-12-31'),
+                    COALESCE((SELECT MIN(arrive_date) FROM trip_stops WHERE trip_id = ?), '9999-12-31')
+                 ) AS firstDate`,
+                [trip_id, trip_id]
             );
-            if (firstDate) await datesToDayNumbers(trip_id, firstDate);
+            if (firstDate && String(firstDate) !== '9999-12-31') await datesToDayNumbers(trip_id, firstDate);
         }
         res.redirect(`/trips/${trip_id}/itinerary`);
     } catch (err) {
