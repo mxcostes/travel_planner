@@ -10,7 +10,8 @@ const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const uploadReceiptMemory = require('../config/multerReceiptMemory');
 const { extractBookingFromPdf, extractItineraryFromPlanText, extractPackingListFromText, extractExpenseFromReceipt } = require('../controllers/bookingExtraction');
 const { insertBookingFromFields, insertSelectedExtras, insertSelectedPackingItems, insertSelectedStops } = require('../controllers/bookingSave');
-const { findBookingDuplicates, matchItinerary, matchExpenses, markPackedAlready } = require('../controllers/importDuplicates');
+const { findBookingDuplicates, findItineraryDuplicate, findExpenseDuplicate, findPackingDuplicate, matchItinerary, matchExpenses, markPackedAlready } = require('../controllers/importDuplicates');
+const { duplicateDecision, renderDuplicatePrompt, takeUpload } = require('../controllers/duplicateCheck');
 const { computeSettleUp } = require('../controllers/settleUp');
 const { loadTripGaps, gapTouchesDate, samePlace, toDay, dayToYmd } = require('../controllers/tripGaps');
 const destinations = require('../controllers/destinations');
@@ -178,6 +179,46 @@ router.post('/:trip_id/edit', checkTripAccess("editor"), async (req, res) => {
 
 // The places a trip visits (trip_stops), for the edit page. A database that
 // predates the table shows none rather than failing the page.
+async function loadTripRow(tripId) {
+    const [rows] = await db.query("SELECT * FROM trips WHERE trip_id = ?", [tripId]);
+    return rows[0] || { trip_id: tripId };
+}
+
+// Manual expense forms: if this looks like a saved expense and the user
+// hasn't chosen yet, show the compare page. True when it did.
+async function promptIfDuplicateExpense(req, res, tripId) {
+    if (duplicateDecision(req.body)) return false;
+    const [saved] = await db.query("SELECT * FROM expenses WHERE trip_id = ?", [tripId]);
+    const match = findExpenseDuplicate({ ...req.body, currency: normalizeCurrency(req.body.currency) }, saved);
+    if (!match) return false;
+    renderDuplicatePrompt(req, res, {
+        trip: await loadTripRow(tripId), noun: 'expense',
+        match: { ...match, id: match.row.expense_id }, cancelHref: `/trips/${tripId}/budget`
+    });
+    return true;
+}
+
+// Insert an expense, or overwrite the one the user chose to update (keeping
+// its receipt when this submit has none).
+async function saveExpense(tripId, body, paidBy, receipt, decision) {
+    const { category, amount, currency, description, expense_date } = body;
+    const values = [category, parseFloat(amount), normalizeCurrency(currency), paidBy, description, expense_date];
+    if (decision && decision.type === 'update') {
+        await db.query(
+            `UPDATE expenses SET category = ?, amount = ?, currency = ?, paid_by_user_id = ?, description = ?, expense_date = ?,
+                receipt_file = COALESCE(?, receipt_file), receipt_original_name = COALESCE(?, receipt_original_name)
+             WHERE expense_id = ? AND trip_id = ?`,
+            [...values, receipt ? receipt.key : null, receipt ? receipt.name : null, decision.id, tripId]
+        );
+        return;
+    }
+    await db.query(
+        `INSERT INTO expenses (trip_id, category, amount, currency, paid_by_user_id, description, expense_date, receipt_file, receipt_original_name)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [tripId, ...values, receipt ? receipt.key : null, receipt ? receipt.name : null]
+    );
+}
+
 // For an import's review page: which extracted itinerary entries and
 // expenses look like ones the trip already has (see importDuplicates.js).
 async function matchExtrasToTrip(tripId, itinerarySegments = [], expenseItems = []) {
@@ -416,24 +457,17 @@ router.get('/:trip_id/budget', checkExpensesAccess(), async (req, res) => {
 // ✍️ Route to Add a New Expense
 router.post('/:trip_id/budget/add', checkExpensesAccess(), uploadReceipt.single('receiptFile'), async (req, res) => {
     const { trip_id } = req.params;
-    const { category, amount, currency, description, expense_date, paid_by_user_id } = req.body;
+    const { category, amount, expense_date, paid_by_user_id } = req.body;
 
     if (!category || !amount || !expense_date) {
         return res.status(400).send("❌ Missing required fields.");
     }
 
-    const receiptFile = req.file ? req.file.key : null;
-    const receiptOriginalName = req.file ? req.file.originalname : null;
-    const paidBy = paid_by_user_id ? parseInt(paid_by_user_id, 10) : (req.session.user?.id || null);
-
-    const sqlInsert = `
-        INSERT INTO expenses (trip_id, category, amount, currency, paid_by_user_id, description, expense_date, receipt_file, receipt_original_name)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `;
-
     try {
-        await db.query(sqlInsert, [trip_id, category, parseFloat(amount), normalizeCurrency(currency), paidBy, description, expense_date, receiptFile, receiptOriginalName]);
-        console.log("Expense added successfully");
+        if (await promptIfDuplicateExpense(req, res, trip_id)) return;
+        const receipt = takeUpload(req);
+        const paidBy = paid_by_user_id ? parseInt(paid_by_user_id, 10) : (req.session.user?.id || null);
+        await saveExpense(trip_id, req.body, paidBy, receipt, duplicateDecision(req.body));
         res.redirect(`/trips/${trip_id}/budget`);
     } catch (err) {
         console.error("❌ Error inserting expense:", err);
@@ -567,19 +601,16 @@ router.post('/:trip_id/budget/scan-receipt', checkExpensesAccess(), aiLimiter, u
 
 router.post('/:trip_id/budget/scan-receipt/confirm', checkExpensesAccess(), async (req, res) => {
     const { trip_id } = req.params;
-    const { category, amount, currency, description, expense_date, file_name, original_name } = req.body;
+    const { category, amount, expense_date, file_name, original_name } = req.body;
 
     if (!category || !amount || !expense_date) {
         return res.status(400).send("❌ Missing required fields.");
     }
 
-    const sql = `
-        INSERT INTO expenses (trip_id, category, amount, currency, paid_by_user_id, description, expense_date, receipt_file, receipt_original_name)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `;
-
     try {
-        await db.query(sql, [trip_id, category, parseFloat(amount), normalizeCurrency(currency), req.session.user?.id || null, description, expense_date, file_name || null, original_name || null]);
+        if (await promptIfDuplicateExpense(req, res, trip_id)) return;
+        const receipt = file_name ? { key: file_name, name: original_name || null } : null;
+        await saveExpense(trip_id, req.body, req.session.user?.id || null, receipt, duplicateDecision(req.body));
         res.redirect(`/trips/${trip_id}/budget`);
     } catch (err) {
         console.error("❌ Failed to save scanned expense:", err);
@@ -595,6 +626,16 @@ router.post('/:trip_id/packing_list/add', async (req, res) => {
     const sql = "INSERT INTO packing_list (trip_id, item_name) VALUES (?, ?)";
 
     try {
+        if (!duplicateDecision(req.body)) {
+            const [packed] = await db.query("SELECT * FROM packing_list WHERE trip_id = ?", [trip_id]);
+            const match = findPackingDuplicate(item_name, packed);
+            if (match) {
+                return renderDuplicatePrompt(req, res, {
+                    trip: await loadTripRow(trip_id), noun: 'item', canUpdate: false,
+                    match: { ...match, id: match.row.item_id }, cancelHref: `/trips/${trip_id}/packing_list`
+                });
+            }
+        }
         await db.query(sql, [trip_id, item_name]);
         res.redirect(`/trips/${trip_id}/packing_list`);
     } catch (err) {
@@ -905,8 +946,6 @@ router.post('/:trip_id/itinerary/add', async (req, res) => {
     const { trip_id } = req.params;
     const { activity_type, activity_name, activity_date, start_time, duration, location, details } = req.body;
 
-    console.log(`✅ Duration received: ${duration}`);
-
     const sql = `
         INSERT INTO itinerary
         (trip_id, activity_type, activity_name, activity_date, start_time, duration, location, details)
@@ -914,6 +953,25 @@ router.post('/:trip_id/itinerary/add', async (req, res) => {
     `;
 
     try {
+        const decision = duplicateDecision(req.body);
+        if (!decision) {
+            const [saved] = await db.query("SELECT * FROM itinerary WHERE trip_id = ?", [trip_id]);
+            const match = findItineraryDuplicate(req.body, saved);
+            if (match) {
+                return renderDuplicatePrompt(req, res, {
+                    trip: await loadTripRow(trip_id), noun: 'activity',
+                    match: { ...match, id: match.row.activity_id }, cancelHref: `/trips/${trip_id}/itinerary?date=${encodeURIComponent(activity_date || '')}`
+                });
+            }
+        }
+        if (decision && decision.type === 'update') {
+            await db.query(
+                `UPDATE itinerary SET activity_type = ?, activity_name = ?, activity_date = ?, start_time = ?, duration = ?, location = ?, details = ?
+                 WHERE activity_id = ? AND trip_id = ?`,
+                [activity_type, activity_name, activity_date || null, start_time || null, duration || null, location || null, details || null, decision.id, trip_id]
+            );
+            return res.redirect(`/trips/${trip_id}/itinerary?date=${activity_date}`);
+        }
         await db.query(sql, [trip_id, activity_type, activity_name, activity_date, start_time, duration, location, details]);
         console.log("✅ Activity added successfully");
         res.redirect(`/trips/${trip_id}/itinerary?date=${activity_date}`);
@@ -1064,29 +1122,29 @@ router.post('/:trip_id/bookings/upload', upload.single('bookingFile'), async (re
 // ✍️ Route to Add a Booking (With File Upload Support)
 router.post('/:trip_id/bookings/add', upload.single('bookingFile'), async (req, res) => {
     const { trip_id } = req.params;
-    let { accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link } = req.body;
-
-    // Convert blank dates to null
-    if (!end_date || end_date.trim() === '') {
-        end_date = null;
-    }
-
-    let file_name = null;
-    let original_name = null;
-
-    if (req.file) {
-        file_name = req.file.key;
-        original_name = req.file.originalname;
-    }
-
-    const sql = `
-        INSERT INTO bookings
-        (trip_id, accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, file_name, original_name)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `;
 
     try {
-        await db.query(sql, [trip_id, accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, file_name, original_name]);
+        const decision = duplicateDecision(req.body);
+        if (!decision) {
+            const [saved] = await db.query("SELECT * FROM bookings WHERE trip_id = ?", [trip_id]);
+            const [match] = findBookingDuplicates(req.body, saved);
+            if (match) {
+                return renderDuplicatePrompt(req, res, {
+                    trip: await loadTripRow(trip_id), noun: 'booking',
+                    match: { ...match, id: match.booking.booking_id }, cancelHref: `/trips/${trip_id}/bookings`
+                });
+            }
+        }
+        // Updating keeps the saved value for anything left blank (see bookingSave.js).
+        const file = takeUpload(req);
+        await insertBookingFromFields(trip_id, {
+            ...req.body,
+            end_date: req.body.end_date || '',
+            file_name: file ? file.key : null,
+            original_name: file ? file.name : null,
+            extracted_data: null,
+            replace_booking_id: decision && decision.type === 'update' ? decision.id : null
+        });
         res.redirect(`/trips/${trip_id}/bookings`);
     } catch (err) {
         console.error("❌ Error adding booking:", err);

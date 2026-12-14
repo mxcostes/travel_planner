@@ -284,8 +284,32 @@ function markPackedAlready(items = [], existing = []) {
     return items.map(item => ({ ...item, alreadyAdded: have.has(packingKey(item.item_name)) }));
 }
 
+// ---------- one item typed in by hand ----------
+
+/** Best saved itinerary entry that looks like `item`, or null. */
+function findItineraryDuplicate(item, existing = []) {
+    return matchItinerary([item], existing)[0];
+}
+
+function findExpenseDuplicate(item, existing = []) {
+    return matchExpenses([item], existing)[0];
+}
+
+/** The saved packing-list row with the same item, or null. */
+function findPackingDuplicate(itemName, existing = []) {
+    const key = packingKey(itemName);
+    if (!key) return null;
+    const row = existing.find(r => packingKey(r.item_name) === key);
+    if (!row) return null;
+    const diff = [{ field: 'item_name', label: 'Item', saved: clean(row.item_name), incoming: clean(itemName), changed: !same(row.item_name, itemName) }];
+    return { row, strength: 'strong', reason: 'Already on the packing list', diff, identical: true };
+}
+
 module.exports = {
     findBookingDuplicates,
+    findItineraryDuplicate,
+    findExpenseDuplicate,
+    findPackingDuplicate,
     matchItinerary,
     matchExpenses,
     markPackedAlready,
