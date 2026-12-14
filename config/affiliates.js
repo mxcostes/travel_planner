@@ -15,6 +15,14 @@ function fromTemplate(template, vars) {
     );
 }
 
+// Server-local date as YYYY-MM-DD (UTC on Railway); a day either side
+// doesn't matter for "is this stay already over".
+function todayString() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 module.exports = {
     amazonSearch(itemName) {
         const tag = process.env.AMAZON_ASSOCIATES_TAG;
@@ -41,8 +49,13 @@ module.exports = {
         return fromTemplate(process.env.CAR_RENTAL_AFFILIATE_URL, destination);
     },
 
-    // Hotels/stays for a lodging gap.
-    lodging(destination, checkin, checkout) {
+    // Hotels/stays for a lodging gap. Booking sites (Stay22 included) reject
+    // past dates, so a gap that has already ended gets no link, and one
+    // that's under way starts its search today. `today` is YYYY-MM-DD,
+    // overridable for tests.
+    lodging(destination, checkin, checkout, today = todayString()) {
+        if (checkout && checkout <= today) return null;
+        if (checkin && checkin < today) checkin = today;
         return fromTemplate(process.env.LODGING_AFFILIATE_URL, { destination, checkin, checkout });
     },
 
