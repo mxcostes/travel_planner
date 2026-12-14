@@ -44,13 +44,13 @@
     <!-- Main Content Container -->
 
     <div class="container mt-4">
-        <% const tripCard = (title, route, list) => { %>
+        <% const tripCard = (title, route, list, blurb) => { %>
             <div class="card trip-card dashboard-card">
                 <div class="card-body">
                     <h5 class="card-title"><%= title %></h5>
-                    <p class="card-text">Manage and review your trips.</p>
-                    <a href="<%= route %>" class="text-light">View Trips</a>
-                    <h2><%= list.length %> trips</h2>
+                    <p class="trip-count mb-1"><span class="trip-count-number"><%= list.length %></span> <%= list.length === 1 ? 'trip' : 'trips' %></p>
+                    <p class="card-text small opacity-75"><%= blurb %></p>
+                    <a href="<%= route %>" class="btn btn-sm btn-outline-light dashboard-action">View Trips</a>
                 </div>
             </div>
         <% } %>
@@ -63,11 +63,11 @@
                 <div class="card-body">
                     <h5 class="card-title">Welcome, <%= user.username %></h5>
                     <p class="card-text">Plan your next adventure with Kosmos.</p>
-                    <a href="/trip_add" class="btn btn-primary">Add Trip</a>
+                    <a href="/trip_add" class="btn btn-primary dashboard-action">Add Trip</a>
                 </div>
             </div>
-            <% tripCard("Past Trips", "/trips/past", trips.pastTrips) %>
-            <% tripCard("Upcoming Trips", "/trips/upcoming", trips.upcomingTrips) %>
+            <% tripCard("Past Trips", "/trips/past", trips.pastTrips, "Look back at where you've been.") %>
+            <% tripCard("Upcoming Trips", "/trips/upcoming", trips.upcomingTrips, "Trips with dates ahead.") %>
 
             <!-- Row 2: Current/Next trip, Shared, Unscheduled -->
             <div class="card next-trip-card dashboard-card">
@@ -83,16 +83,16 @@
                             <%= featuredTrip.formatted_start_date %> - <%= featuredTrip.formatted_end_date %><br>
                             <%= isCurrent ? 'Happening now' : featuredTrip.days_until + ' Days Away' %>
                         </p>
-                        <a href="/trips/<%= featuredTrip.trip_id %>" class="btn btn-primary">Go To Trip</a>
+                        <a href="/trips/<%= featuredTrip.trip_id %>" class="btn btn-primary dashboard-action">Go To Trip</a>
                     <% } else { %>
                         <h5 class="card-title">Next Trip</h5>
                         <p class="card-text">No upcoming trips yet.</p>
-                        <a href="/trip_add" class="btn btn-outline-primary">Plan a Trip</a>
+                        <a href="/trip_add" class="btn btn-outline-primary dashboard-action">Plan a Trip</a>
                     <% } %>
                 </div>
             </div>
-            <% tripCard("Shared With Me", "/trips/shared", trips.sharedTrips) %>
-            <% tripCard("Unscheduled Trips", "/trips/unscheduled", trips.unscheduledTrips) %>
+            <% tripCard("Shared With Me", "/trips/shared", trips.sharedTrips, "Trips others have shared with you.") %>
+            <% tripCard("Unscheduled Trips", "/trips/unscheduled", trips.unscheduledTrips, "Trips without dates yet.") %>
         </div>
 
         <!-- Additional Features Row -->

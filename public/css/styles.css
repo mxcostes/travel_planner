@@ -182,24 +182,67 @@ body {
     object-fit: contain;
 }
 
-/* Dashboard: uniform 3x2 grid of cards */
+/* Dashboard: 3x2 grid of cards. Each row is as tall as its tallest card
+   (not the tallest card on the page), and every card's button sits at the
+   bottom so the buttons in a row line up. */
 .dashboard-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-auto-rows: 1fr;
-    gap: 1.5rem;
+    gap: 1.25rem;
 }
 
 .dashboard-grid .dashboard-card {
     margin-bottom: 0;
     height: 100%;
-    min-height: 260px;
 }
 
-@media (max-width: 767.98px) {
+.dashboard-card .card-body {
+    display: flex;
+    flex-direction: column;
+}
+
+.dashboard-card .dashboard-action {
+    margin-top: auto;
+    align-self: flex-start;
+}
+
+.trip-card .dashboard-action {
+    align-self: center;
+}
+
+/* .trip-card's own padding would double up with .card-body's here. */
+.dashboard-grid .trip-card {
+    padding: 0;
+}
+
+/* The trip-card link colour is for plain text links, not this button. */
+.trip-card a.btn-outline-light {
+    color: #fff;
+}
+.trip-card a.btn-outline-light:hover {
+    color: #0d3b66;
+    text-decoration: none;
+}
+
+.trip-count {
+    font-size: 1rem;
+}
+
+.trip-count-number {
+    font-size: 2rem;
+    font-weight: 600;
+    line-height: 1;
+}
+
+@media (max-width: 991.98px) {
+    .dashboard-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 575.98px) {
     .dashboard-grid {
         grid-template-columns: 1fr;
-        grid-auto-rows: auto;
     }
 }
 
