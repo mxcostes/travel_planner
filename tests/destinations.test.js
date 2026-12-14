@@ -99,3 +99,40 @@ test('itinerary activities fill in days nothing else covers, by town', () => {
     assert.equal(mainDestination(plan), 'Lisboa, Portugal');
     assert.deepEqual(tripDestinations(plan), ['Lisboa, Portugal', 'Sintra, Portugal']);
 });
+
+const { destinationDetailForDay } = require('../controllers/destinations');
+
+test('a one-night stop overrides the open-ended stop around it, which then resumes', () => {
+    const plan = buildTripPlan(roundTrip, {
+        stops: [
+            stop('Taormina, Italy', '2027-03-01', null, 1),
+            stop('Siracusa, Italy', '2027-03-04', '2027-03-05', 2)
+        ]
+    });
+    assert.equal(destinationForDay(plan, '2027-03-03'), 'Taormina, Italy');
+    assert.equal(destinationForDay(plan, '2027-03-04'), 'Siracusa, Italy');
+    assert.equal(destinationForDay(plan, '2027-03-05'), 'Taormina, Italy');
+});
+
+test('an open-ended stop added later in the trip replaces the route from that day', () => {
+    const plan = buildTripPlan(roundTrip, {
+        stops: [stop('Palermo, Italy', '2027-03-01', null, 1), stop('Taormina, Italy', '2027-03-05', null, 2)]
+    });
+    assert.equal(destinationForDay(plan, '2027-03-04'), 'Palermo, Italy');
+    assert.equal(destinationForDay(plan, '2027-03-05'), 'Taormina, Italy');
+});
+
+test('the day detail says where the answer came from', () => {
+    const plan = buildTripPlan(roundTrip, {
+        stops: [stop('Palermo, Italy', '2027-03-01', '2027-03-03')],
+        bookings: [lodging('2027-03-03', '2027-03-05', 'Corso Umberto 5, 98039 Taormina ME, Italy')],
+        itinerary: [activity('2027-03-06', 'Sintra, Portugal')]
+    });
+    assert.deepEqual(destinationDetailForDay(plan, '2027-03-01'), {
+        place: 'Palermo, Italy', source: 'stop', stop: { id: 0, arrive: '2027-03-01', leave: '2027-03-03' }
+    });
+    assert.deepEqual(destinationDetailForDay(plan, '2027-03-03'), { place: 'Taormina, Italy', source: 'lodging' });
+    assert.deepEqual(destinationDetailForDay(plan, '2027-03-06'), { place: 'Sintra, Portugal', source: 'activities' });
+    assert.deepEqual(destinationDetailForDay(plan, '2027-03-07'), { place: 'Taormina, Italy', source: 'nearby' });
+    assert.deepEqual(destinationDetailForDay(buildTripPlan(roundTrip), '2027-03-02'), { place: null, source: null });
+});

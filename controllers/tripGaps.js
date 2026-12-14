@@ -91,12 +91,14 @@ function isType(booking, type) {
  * @param bookings   rows from `bookings` for this trip
  * @param itinerary  optional rows from `itinerary` (activity_type, activity_date, location)
  * @param options.stops        optional rows from `trip_stops`, in visiting order
+ * @param options.stopOnDay    optional (YYYY-MM-DD) => the stop's place that
+ *                             night or null, from controllers/destinations.js
  * @param options.placeForDay  optional (YYYY-MM-DD) => place, from
  *                             controllers/destinations.js, to say where a
  *                             lodging gap is
  * @returns {{ lodging: object[], transport: object[], count: number }}
  */
-function findTripGaps(trip, bookings = [], itinerary = [], { stops = [], placeForDay = null } = {}) {
+function findTripGaps(trip, bookings = [], itinerary = [], { stops = [], stopOnDay = null, placeForDay = null } = {}) {
     const empty = { lodging: [], transport: [], count: 0 };
     const tripStart = toDay(trip && trip.start_date);
     const tripEnd = toDay(trip && trip.end_date);
@@ -178,20 +180,26 @@ function findTripGaps(trip, bookings = [], itinerary = [], { stops = [], placeFo
     // Where the trip goes first and last: booked stays, else the stops the
     // user listed, else the trip's end location.
     const stopPlaces = stops.map(s => s && s.place).filter(Boolean);
-    // Dated stops, as stays, for when nothing is booked yet. A stop with no
-    // leave date runs until the next one arrives.
-    const datedStops = stops
-        .map(s => ({ start: s.start ?? toDay(s.arrive_date), end: s.end ?? toDay(s.leave_date), location: s.place }))
-        .filter(s => s.location && s.start !== null && s.start !== undefined)
-        .sort((a, b) => a.start - b.start)
-        .map((s, i, all) => ({ ...s, end: s.end !== null && s.end !== undefined && s.end > s.start ? s.end : (all[i + 1] ? all[i + 1].start : s.start) }));
+    // The stops night by night, as runs in one town, for when nothing is
+    // booked yet. Night-by-night means a one-night change inside a longer
+    // stop reads as there-and-back, which is what it is.
+    const stopRuns = [];
+    if (stopOnDay) {
+        for (let night = tripStart; night < tripEnd; night++) {
+            const place = stopOnDay(dayToYmd(night));
+            const town = place ? (cityOf(place) || place).toLowerCase() : '';
+            const last = stopRuns[stopRuns.length - 1];
+            if (town && last && last.town === town && last.end === night) last.end = night + 1;
+            else if (town) stopRuns.push({ start: night, end: night + 1, location: place, town });
+        }
+    }
     // Moves between places: booked stays when there are any, else stops.
-    const legs = stays.length ? stays : datedStops;
-    const firstPlace = stays.length ? stays[0].location : (stopPlaces[0] || trip.end_location);
-    const lastPlace = stays.length ? stays[stays.length - 1].location : (stopPlaces[stopPlaces.length - 1] || trip.end_location);
+    const legs = stays.length ? stays : stopRuns;
+    const firstPlace = legs.length ? legs[0].location : (stopPlaces[0] || trip.end_location);
+    const lastPlace = legs.length ? legs[legs.length - 1].location : (stopPlaces[stopPlaces.length - 1] || trip.end_location);
 
     if (home && firstPlace && !samePlace(home, firstPlace)) {
-        const arriveBy = stays.length ? Math.max(tripStart, stays[0].start) : tripStart;
+        const arriveBy = legs.length ? Math.max(tripStart, legs[0].start) : tripStart;
         if (!travelBetween(tripStart - 1, arriveBy)) {
             transport.push(buildTransportGap('outbound', home, firstPlace, tripStart - 1, arriveBy, tripStart));
         }
@@ -209,7 +217,7 @@ function findTripGaps(trip, bookings = [], itinerary = [], { stops = [], placeFo
     }
 
     if (home && lastPlace && !samePlace(lastPlace, home)) {
-        const leaveFrom = stays.length ? Math.min(tripEnd, stays[stays.length - 1].end) : tripEnd;
+        const leaveFrom = legs.length ? Math.min(tripEnd, legs[legs.length - 1].end) : tripEnd;
         if (!travelBetween(leaveFrom, tripEnd + 1)) {
             transport.push(buildTransportGap('return', lastPlace, home, leaveFrom, tripEnd + 1, tripEnd));
         }
@@ -285,6 +293,7 @@ async function loadTripGaps(db, trip, plan = null) {
     );
     return findTripGaps(trip, bookings, itinerary, {
         stops: plan.orderedStops,
+        stopOnDay: (ymd) => destinations.stopPlaceOnDay(plan, ymd),
         placeForDay: (ymd) => destinations.destinationForDay(plan, ymd)
     });
 }

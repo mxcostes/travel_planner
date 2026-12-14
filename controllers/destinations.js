@@ -10,7 +10,7 @@
 // The trip's end_location is only a last resort, and never when it is the
 // same place as start_location (home).
 
-const { cityOf, searchLabel, samePlace, toDay } = require('./tripGaps');
+const { cityOf, searchLabel, samePlace, toDay, dayToYmd } = require('./tripGaps');
 
 const keyOf = (place) => (cityOf(place) || String(place)).trim().toLowerCase();
 
@@ -31,8 +31,13 @@ function buildTripPlan(trip, { stops = [], bookings = [], itinerary = [] } = {})
     const tripEnd = toDay(trip && trip.end_date);
 
     // Stops in visiting order: dated ones by arrival, undated ones after, in
-    // the order they were added. A stop with no leave date lasts until the
-    // next stop (or the end of the trip).
+    // the order they were added.
+    //
+    // A stop with no leave date is part of the trip's base route: it lasts
+    // until the next open-ended stop arrives (or the trip ends). A stop with
+    // both dates is a fixed stay laid over that route - a side trip, or a
+    // one-day change made from the itinerary - and wins for its own nights
+    // (see stopOnNight).
     const orderedStops = stops
         .filter(s => s && s.place && String(s.place).trim())
         .map(s => ({ place: String(s.place).trim(), start: toDay(s.arrive_date), end: toDay(s.leave_date), id: s.stop_id || 0 }))
@@ -40,12 +45,12 @@ function buildTripPlan(trip, { stops = [], bookings = [], itinerary = [] } = {})
     const stopSegments = orderedStops
         .filter(s => s.start !== null)
         .map((s, i, dated) => {
-            let end = s.end;
-            if (end === null || end <= s.start) {
-                const next = dated[i + 1];
-                end = next && next.start > s.start ? next.start : (tripEnd !== null && tripEnd > s.start ? tripEnd : s.start + 1);
+            if (s.end !== null && s.end > s.start) {
+                return { place: s.place, start: s.start, end: s.end, id: s.id, openEnded: false };
             }
-            return { place: s.place, start: s.start, end };
+            const next = dated.slice(i + 1).find(n => n.start > s.start && (n.end === null || n.end <= n.start));
+            const end = next ? next.start : (tripEnd !== null && tripEnd > s.start ? tripEnd : s.start + 1);
+            return { place: s.place, start: s.start, end, id: s.id, openEnded: true };
         });
 
     const lodgingSegments = bookings
@@ -110,6 +115,21 @@ function mostCommon(items, weight = () => 1) {
 const nights = (s) => s.end - s.start;
 const label = (place) => (place ? searchLabel(place) || null : null);
 
+// The stop for one night (a day number): of the stops covering it, the one
+// that arrived most recently, then the shorter one, then the newer one - so
+// a stay laid over the route, or a one-night change, beats the stop around it.
+function stopOnNight(plan, day) {
+    let best = null;
+    for (const s of plan.stopSegments) {
+        if (!(s.start <= day && day < s.end)) continue;
+        if (!best || s.start > best.start ||
+            (s.start === best.start && (nights(s) < nights(best) || (nights(s) === nights(best) && s.id > best.id)))) {
+            best = s;
+        }
+    }
+    return best;
+}
+
 // The trip's main destination: where it spends the most nights.
 function mainDestination(plan) {
     if (plan.stopSegments.length) return label(mostCommon(plan.stopSegments, nights));
@@ -120,31 +140,56 @@ function mainDestination(plan) {
     return label(plan.fallback);
 }
 
-// Where the traveller is on one day ('YYYY-MM-DD'): where they sleep that
-// night, else where they arrive that day, else where that day's activities
-// are, else the stay they just left (or the next one), else the main
-// destination.
-function destinationForDay(plan, ymd) {
+// Where the traveller is on one day ('YYYY-MM-DD'), and how we know:
+//   stop        a stop covers that night
+//   lodging     a lodging booking covers that night
+//   arrival     a transport booking arrives there that day
+//   activities  that day's itinerary activities are there
+//   nearby      the stay they just left (or the next one)
+//   trip        the trip's main destination
+// { place: null, source: null } when nothing is known.
+function destinationDetailForDay(plan, ymd) {
+    const found = (place, source) => (place ? { place: label(place), source } : null);
     const day = toDay(ymd);
-    if (day === null) return mainDestination(plan);
+    if (day === null) return found(mainDestination(plan), 'trip') || { place: null, source: null };
 
-    const covering = (segments) => segments.find(s => s.start <= day && day < s.end);
-    const tonight = covering(plan.stopSegments) || covering(plan.lodgingSegments);
-    if (tonight) return label(tonight.place);
+    const stop = stopOnNight(plan, day);
+    if (stop) {
+        return {
+            ...found(stop.place, 'stop'),
+            // The stop itself, so the itinerary can offer to remove it.
+            stop: { id: stop.id, arrive: dayToYmd(stop.start), leave: stop.openEnded ? null : dayToYmd(stop.end) }
+        };
+    }
+
+    const lodging = plan.lodgingSegments.find(s => s.start <= day && day < s.end);
+    if (lodging) return found(lodging.place, 'lodging');
 
     const arriving = plan.arrivals.find(a => a.day === day);
-    if (arriving) return label(arriving.place);
+    if (arriving) return found(arriving.place, 'arrival');
 
     const today = plan.activityDays.filter(a => a.day === day);
-    if (today.length) return label(mostCommon(today));
+    if (today.length) return found(mostCommon(today), 'activities');
 
-    const segments = plan.stopSegments.length ? plan.stopSegments : plan.lodgingSegments;
+    // Stops listed first, so they win a tie with a booking ending the same day.
+    const segments = [...plan.stopSegments, ...plan.lodgingSegments];
     const before = segments.filter(s => s.end <= day).sort((a, b) => b.end - a.end)[0];
-    if (before) return label(before.place);
+    if (before) return found(before.place, 'nearby');
     const after = segments.filter(s => s.start > day).sort((a, b) => a.start - b.start)[0];
-    if (after) return label(after.place);
+    if (after) return found(after.place, 'nearby');
 
-    return mainDestination(plan);
+    return found(mainDestination(plan), 'trip') || { place: null, source: null };
+}
+
+function destinationForDay(plan, ymd) {
+    return destinationDetailForDay(plan, ymd).place;
+}
+
+// The stop's place for one night ('YYYY-MM-DD'), or null.
+function stopPlaceOnDay(plan, ymd) {
+    const day = toDay(ymd);
+    const stop = day === null ? null : stopOnNight(plan, day);
+    return stop ? stop.place : null;
 }
 
 // Every distinct place the trip visits, in the order it gets there, by town.
@@ -196,4 +241,4 @@ async function loadTripPlan(db, trip) {
     return buildTripPlan(trip, { stops, bookings, itinerary });
 }
 
-module.exports = { buildTripPlan, loadTripPlan, mainDestination, destinationForDay, tripDestinations };
+module.exports = { buildTripPlan, loadTripPlan, mainDestination, destinationForDay, destinationDetailForDay, stopPlaceOnDay, tripDestinations };

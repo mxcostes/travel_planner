@@ -95,6 +95,66 @@
                                 class="btn btn-light w-100 mt-2">Calendar View</a>
                     </h4>
 
+                    <!-- Where the traveller is this day (controllers/destinations.js),
+                         with a form to change it by adding a stop. -->
+                    <% const dd = dayDestinationDetail || {}; %>
+                    <% const sourceText = {
+                        stop: 'from your stops',
+                        lodging: 'from your lodging booking',
+                        arrival: 'from your transport booking',
+                        activities: "from this day's activities",
+                        nearby: 'guessed from nearby days',
+                        trip: "the trip's main destination"
+                    }[dd.source]; %>
+                    <% const canEditStops = tripRole !== 'viewer'; %>
+                    <div id="day-destination" class="text-center mb-2">
+                        <span class="fw-semibold">📍 <%= dd.place || 'Destination not set' %></span>
+                        <% if (sourceText) { %><span class="small text-muted"> · <%= sourceText %></span><% } %>
+                        <% if (canEditStops) { %>
+                            <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" data-bs-toggle="collapse"
+                                data-bs-target="#day-destination-form" aria-expanded="false" aria-controls="day-destination-form">
+                                <%= dd.place ? 'Change' : 'Set' %>
+                            </button>
+                        <% } %>
+                        <% if (canEditStops && dd.stop && dd.stop.arrive === selectedDate) { %>
+                            <form method="POST" action="/trips/<%= trip.trip_id %>/stops/delete/<%= dd.stop.id %>" class="d-inline">
+                                <input type="hidden" name="return_date" value="<%= selectedDate %>">
+                                <button type="submit" class="btn btn-link btn-sm p-0 ms-1 align-baseline text-danger"
+                                    title="Removes the stop starting this day (<%= dd.stop.arrive %> to <%= dd.stop.leave || 'next stop' %>)">Remove stop</button>
+                            </form>
+                        <% } %>
+                    </div>
+                    <% if (canEditStops) { %>
+                        <div class="collapse mb-3" id="day-destination-form">
+                            <form method="POST" action="/trips/<%= trip.trip_id %>/stops/add" class="card card-body" onsubmit="document.getElementById('day_destination_place').disabled = false">
+                                <input type="hidden" name="arrive_date" value="<%= selectedDate %>">
+                                <input type="hidden" name="return_date" value="<%= selectedDate %>">
+                                <label for="day_destination_place" class="form-label small mb-1">Where are you on <%= selectedDateFormatted %>?</label>
+                                <input type="text" class="form-control form-control-sm mb-2" id="day_destination_place" name="place"
+                                    placeholder="City or town" maxlength="255" required>
+                                <div class="small mb-2">
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="scope" id="scope_day" value="day" checked>
+                                        <label class="form-check-label" for="scope_day">Just this day</label>
+                                    </div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="scope" id="scope_onward" value="onward">
+                                        <label class="form-check-label" for="scope_onward">From this day on</label>
+                                    </div>
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="radio" name="scope" id="scope_until" value="until">
+                                        <label class="form-check-label" for="scope_until">Until</label>
+                                    </div>
+                                    <input type="date" class="form-control form-control-sm d-inline-block w-auto" name="leave_date"
+                                        aria-label="Leave date" min="<%= selectedDate %>"
+                                        onfocus="document.getElementById('scope_until').checked = true">
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                                <p class="small text-muted mt-2 mb-0">Saved as a stop - see them all on <a href="/trips/<%= trip.trip_id %>/edit#stops">Edit Trip</a>.</p>
+                            </form>
+                        </div>
+                    <% } %>
+
                     <!-- Pagination -->
                     <div class="d-flex justify-content-center">
                         <div class="pagination-container">
@@ -299,6 +359,23 @@
             });
         </script>
         <script>
+            // If Google Maps rejects the key, it disables every autocomplete
+            // field, and a disabled field isn't submitted. Keep this one usable
+            // as a plain text box.
+            window.gm_authFailure = (function (previous) {
+                return function () {
+                    if (previous) previous();
+                    const field = document.getElementById('day_destination_place');
+                    if (!field) return;
+                    setTimeout(function () {
+                        field.disabled = false;
+                        field.placeholder = 'City or town';
+                        field.classList.remove('gm-err-autocomplete');
+                        field.style.backgroundImage = 'none';
+                    }, 0);
+                };
+            })(window.gm_authFailure);
+
             function initAutocomplete() {
                 let startInput = document.getElementById('startEstimate');
                 let endInput = document.getElementById('endEstimate');
@@ -307,6 +384,16 @@
                 new google.maps.places.Autocomplete(startInput);
                 new google.maps.places.Autocomplete(endInput);
                 new google.maps.places.Autocomplete(locationInput);
+
+                // The day's destination: keep the full address Google picks.
+                const dayPlace = document.getElementById('day_destination_place');
+                if (dayPlace) {
+                    const dayAutocomplete = new google.maps.places.Autocomplete(dayPlace, { types: ['(cities)'] });
+                    dayAutocomplete.addListener('place_changed', function () {
+                        const place = dayAutocomplete.getPlace();
+                        if (place.formatted_address) dayPlace.value = place.formatted_address;
+                    });
+                }
             }
 
             function adjustAutocompletePosition() {

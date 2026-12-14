@@ -139,7 +139,7 @@ test('with only stops, lodging gaps split by town and moves between stops are fl
         { place: 'Taormina, Italy', arrive_date: '2027-03-04', leave_date: null }
     ];
     const placeForDay = (ymd) => (ymd < '2027-03-04' ? 'Palermo, Italy' : 'Taormina, Italy');
-    const gaps = findTripGaps(roundTrip, [], [], { stops, placeForDay });
+    const gaps = findTripGaps(roundTrip, [], [], { stops, stopOnDay: placeForDay, placeForDay });
     assert.deepEqual(gaps.lodging.map(g => [g.checkIn, g.checkOut, g.place]), [
         ['2027-03-01', '2027-03-04', 'Palermo, Italy'],
         ['2027-03-04', '2027-03-07', 'Taormina, Italy']
@@ -148,5 +148,15 @@ test('with only stops, lodging gaps split by town and moves between stops are fl
         ['outbound', 'New York, USA', 'Palermo, Italy'],
         ['between', 'Palermo, Italy', 'Taormina, Italy'],
         ['return', 'Taormina, Italy', 'New York, USA']
+    ]);
+});
+
+test('a one-night change inside a stop reads as a trip there and back', () => {
+    const roundTrip = { ...trip, end_location: 'New York, NY, USA' };
+    const stopOnDay = (ymd) => (ymd === '2027-03-03' ? 'Siracusa, Italy' : 'Taormina, Italy');
+    const gaps = findTripGaps(roundTrip, [], [], { stopOnDay, placeForDay: stopOnDay });
+    assert.deepEqual(gaps.transport.filter(g => g.leg === 'between').map(g => [g.fromPlace, g.toPlace]), [
+        ['Taormina, Italy', 'Siracusa, Italy'],
+        ['Siracusa, Italy', 'Taormina, Italy']
     ]);
 });

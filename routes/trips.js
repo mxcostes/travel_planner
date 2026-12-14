@@ -195,13 +195,34 @@ async function loadStops(tripId) {
 
 const isYmd = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value || '');
 
+// 'YYYY-MM-DD' -> the day after, in the same form.
+function nextDay(ymd) {
+    const d = new Date(`${ymd}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + 1);
+    return d.toISOString().slice(0, 10);
+}
+
+// Where a stop form goes back to: the itinerary day it was changed from
+// (forms there send return_date), else the stops list on the edit page.
+function stopsReturnUrl(tripId, body) {
+    return isYmd(body && body.return_date)
+        ? `/trips/${tripId}/itinerary?date=${body.return_date}`
+        : `/trips/${tripId}/edit#stops`;
+}
+
 // Add a stop. Dates are optional; a leave date before the arrival is dropped.
 router.post('/:trip_id/stops/add', checkTripAccess("editor"), async (req, res) => {
     const { trip_id } = req.params;
     const place = String(req.body.place || '').trim().slice(0, 255);
     const arrive = isYmd(req.body.arrive_date) ? req.body.arrive_date : null;
     let leave = isYmd(req.body.leave_date) ? req.body.leave_date : null;
-    if (arrive && leave && leave < arrive) leave = null;
+    // The itinerary's "where are you this day?" form says how long for:
+    // just that day (leave the next morning), from that day on (open-ended,
+    // until the next stop), or until a date it gives.
+    const scope = req.body.scope;
+    if (arrive && scope === 'day') leave = nextDay(arrive);
+    else if (scope === 'onward') leave = null;
+    if (arrive && leave && leave <= arrive) leave = scope === 'until' ? nextDay(arrive) : null;
 
     if (!place) {
         return res.status(400).send("A stop needs a place.");
@@ -212,7 +233,7 @@ router.post('/:trip_id/stops/add', checkTripAccess("editor"), async (req, res) =
             "INSERT INTO trip_stops (trip_id, place, arrive_date, leave_date) VALUES (?, ?, ?, ?)",
             [trip_id, place, arrive, leave]
         );
-        res.redirect(`/trips/${trip_id}/edit#stops`);
+        res.redirect(stopsReturnUrl(trip_id, req.body));
     } catch (err) {
         console.error("❌ Failed to add stop:", err);
         res.status(500).send("Failed to add stop.");
@@ -224,7 +245,7 @@ router.post('/:trip_id/stops/delete/:stop_id', checkTripAccess("editor"), async 
     const { trip_id, stop_id } = req.params;
     try {
         await db.query("DELETE FROM trip_stops WHERE stop_id = ? AND trip_id = ?", [stop_id, trip_id]);
-        res.redirect(`/trips/${trip_id}/edit#stops`);
+        res.redirect(stopsReturnUrl(trip_id, req.body));
     } catch (err) {
         console.error("❌ Failed to remove stop:", err);
         res.status(500).send("Failed to remove stop.");
@@ -780,6 +801,7 @@ router.get('/:trip_id/itinerary', async (req, res) => {
         });
 
         const plan = await destinations.loadTripPlan(db, trip);
+        const dayDetail = destinations.destinationDetailForDay(plan, selectedDate);
         const allGaps = await loadTripGaps(db, trip, plan);
         const dayGaps = [...allGaps.transport, ...allGaps.lodging].filter(gap => gapTouchesDate(gap, selectedDate));
 
@@ -793,8 +815,10 @@ router.get('/:trip_id/itinerary', async (req, res) => {
             accommodations: accommodationsResult,
             bookings: bookingsResult,
             tripGaps: dayGaps,
-            // Where the traveller is that day, for the activity and car links.
-            dayDestination: destinations.destinationForDay(plan, selectedDate),
+            // Where the traveller is that day (and how we know), shown under
+            // the day's heading and used for the activity and car links.
+            dayDestination: dayDetail.place,
+            dayDestinationDetail: dayDetail,
             selectedDate,
             selectedDateFormatted,
             apiKey: process.env.GOOGLE_API_KEY

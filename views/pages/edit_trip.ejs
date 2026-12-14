@@ -77,7 +77,7 @@
             <p class="small mb-3">No stops yet. Until you add some, Kosmos guesses from your bookings and itinerary.</p>
         <% } %>
 
-        <form id="add-stop-form" method="POST" action="/trips/<%= trip.trip_id %>/stops/add">
+        <form id="add-stop-form" method="POST" action="/trips/<%= trip.trip_id %>/stops/add" onsubmit="document.getElementById('stop_place').disabled = false">
             <div class="mb-2">
                 <label for="stop_place" class="form-label">Place</label>
                 <input type="text" class="form-control" id="stop_place" name="place" placeholder="City or town" maxlength="255" required>
@@ -103,6 +103,23 @@
     
     <!-- ✅ Fix for Google Places API Form Submission -->
     <script>
+            // If Google Maps rejects the key, it disables every autocomplete
+        // field, and a disabled field isn't submitted. Keep this one usable
+        // as a plain text box.
+        window.gm_authFailure = (function (previous) {
+            return function () {
+                if (previous) previous();
+                const field = document.getElementById('stop_place');
+                if (!field) return;
+                setTimeout(function () {
+                    field.disabled = false;
+                    field.placeholder = 'City or town';
+                    field.classList.remove('gm-err-autocomplete');
+                    field.style.backgroundImage = 'none';
+                }, 0);
+            };
+        })(window.gm_authFailure);
+
         function initAutocomplete() {
             let startAutocomplete = new google.maps.places.Autocomplete(document.getElementById('start_location'));
             let endAutocomplete = new google.maps.places.Autocomplete(document.getElementById('end_location'));
