@@ -22,7 +22,7 @@
                     <div class="col-md-4 mb-4">
                         <div class="card">
                             <img src="https://maps.googleapis.com/maps/api/staticmap?center=<%= encodeURIComponent(trip.start_location) %>&zoom=10&size=400x250&key=<%= apiKey %>"
-                                class="card-img-top" alt="Trip Image">
+                                class="card-img-top" alt="Trip Image" data-fallback-src="/images/map_error.png">
                             <div class="card-body">
                                 <h5 class="card-title"><%= trip.trip_name %></h5>
                                 <% if (trip.role && trip.role !== 'owner') { %>
@@ -44,5 +44,6 @@
         </div>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/imageFallback.js"></script>
 </body>
 </html>

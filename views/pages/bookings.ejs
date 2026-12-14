@@ -25,7 +25,7 @@
                 <div class="col-md-3">
                     <div class="card">
                         <img src="https://maps.googleapis.com/maps/api/staticmap?center=<%= encodeURIComponent(trip.start_location) %>&zoom=12&size=400x250&maptype=roadmap&key=<%= apiKey %>"
-                            class="card-img-top">
+                            class="card-img-top" alt="Trip map" data-fallback-src="/images/map_error.png">
                         <div class="card-body">
                             <h5 class="card-title">
                                 <%= trip.trip_name %>
@@ -273,6 +273,7 @@
             </div>
         </div>
 
+    <script src="/js/imageFallback.js"></script>
 </body>
 
 </html>
