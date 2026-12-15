@@ -1,5 +1,6 @@
 const db = require('../config/db');
 const { combineStops } = require('./importDuplicates');
+const { isLodging, lodgingPlace, withStaySegments } = require('./lodgingSegments');
 
 // A typed confirmation number: trimmed, at most the column's 100 characters,
 // and null when blank (so an update keeps the saved one).
@@ -23,6 +24,26 @@ async function insertBookingFromFields(tripId, fields) {
 
     if (!end_date || end_date.trim() === '') {
         end_date = null;
+    }
+
+    // A stay's place, wherever the form put it, so its nights count as where
+    // the traveller is staying (see lodgingSegments.js).
+    if (isLodging(fields) && !String(location || '').trim()) {
+        location = lodgingPlace(fields) || location;
+    }
+
+    // A scanned stay: offer check-in / check-out itinerary items on the
+    // extras review page, on the dates as saved here.
+    if (extracted_data && isLodging(fields)) {
+        try {
+            const parsed = JSON.parse(extracted_data);
+            const fromDocument = (parsed && parsed.booking) || {};
+            parsed.itinerary_segments = withStaySegments(
+                { ...fields, location, end_date, check_in_time: fromDocument.check_in_time, check_out_time: fromDocument.check_out_time },
+                parsed.itinerary_segments
+            );
+            extracted_data = JSON.stringify(parsed);
+        } catch (parseErr) { /* unreadable: saved as it came */ }
     }
 
     let bookingId;

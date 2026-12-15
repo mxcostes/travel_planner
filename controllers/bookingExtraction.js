@@ -1,6 +1,7 @@
 const anthropic = require('../config/anthropic');
 const { stopsFromNights } = require('./planStops');
 const { withArrivalSegments } = require('./arrivalSegments');
+const { isLodging, lodgingPlace } = require('./lodgingSegments');
 
 const EXTRACTION_TOOL = {
     name: 'extract_trip_document',
@@ -20,11 +21,13 @@ const EXTRACTION_TOOL = {
                     vendor_name: { type: 'string', description: 'Airline, hotel, rental company, or restaurant name' },
                     start_date: { type: 'string', description: 'YYYY-MM-DD check-in/departure date' },
                     end_date: { type: ['string', 'null'], description: 'YYYY-MM-DD check-out/return date, null if one-way or not applicable' },
-                    location: { type: ['string', 'null'], description: 'Primary location, e.g. hotel address or airport' },
+                    location: { type: ['string', 'null'], description: 'Primary location, e.g. hotel address or airport. For Lodging, always the property address (city at least) here.' },
                     start_location: { type: ['string', 'null'] },
                     end_location: { type: ['string', 'null'] },
                     confirmation_number: { type: ['string', 'null'] },
-                    booking_link: { type: ['string', 'null'], description: 'A URL to manage the booking, if present in the document' }
+                    booking_link: { type: ['string', 'null'], description: 'A URL to manage the booking, if present in the document' },
+                    check_in_time: { type: ['string', 'null'], description: 'Lodging only: HH:MM 24-hour check-in time, if stated' },
+                    check_out_time: { type: ['string', 'null'], description: 'Lodging only: HH:MM 24-hour check-out time, if stated' }
                 },
                 required: ['accommodation_type', 'vendor_name', 'start_date']
             },
@@ -152,6 +155,9 @@ function findArrayOfShape(node, requiredKeys, depth = 0) {
 
 function normalizeExtraction(raw) {
     const booking = findObjectWithKeys(raw, ['accommodation_type', 'vendor_name']) || {};
+    // A stay's address sometimes comes back as start/end location; the review
+    // form and the trip plan read it from location.
+    if (isLodging(booking) && !booking.location && lodgingPlace(booking)) booking.location = lodgingPlace(booking);
     // Each travel leg's arrival is offered as its own itinerary item.
     const itinerary_segments = withArrivalSegments(findArrayOfShape(raw, ['activity_type', 'activity_date']) || []);
     const expense_items = findArrayOfShape(raw, ['category', 'amount']) || [];

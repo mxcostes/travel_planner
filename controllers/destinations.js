@@ -13,6 +13,7 @@
 
 const { cityOf, searchLabel, samePlace, toDay, dayToYmd } = require('./tripGaps');
 const schedule = require('./tripSchedule');
+const { lodgingPlace } = require('./lodgingSegments');
 
 // A place worth using: not blank, and not the "undefined"/"null" a broken
 // autocomplete widget can leave behind.
@@ -60,12 +61,12 @@ function buildTripPlan(trip, { stops = [], bookings = [], itinerary = [] } = {})
         });
 
     const lodgingSegments = bookings
-        .filter(b => isType(b, 'lodging') && isRealPlace(b.location))
+        .filter(b => isType(b, 'lodging') && isRealPlace(lodgingPlace(b)))
         .map(b => {
             const start = toDay(b.start_date);
             let end = toDay(b.end_date);
             if (end === null || end <= start) end = start + 1;
-            return { place: b.location, start, end };
+            return { place: lodgingPlace(b), start, end };
         })
         .filter(s => s.start !== null)
         .sort((a, b) => a.start - b.start);
@@ -294,7 +295,7 @@ async function loadTripPlan(db, trip) {
     }
     const [bookings] = unscheduled ? [[]] : await db.query(
         `SELECT accommodation_type, DATE_FORMAT(start_date, '%Y-%m-%d') AS start_date,
-                DATE_FORMAT(end_date, '%Y-%m-%d') AS end_date, location, end_location
+                DATE_FORMAT(end_date, '%Y-%m-%d') AS end_date, location, start_location, end_location
          FROM bookings WHERE trip_id = ?`,
         [trip.trip_id]
     );

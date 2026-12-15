@@ -4,6 +4,8 @@
 // entries also count as evidence that a journey is covered, since booking
 // extraction offers each flight/train leg as one.
 
+const { lodgingPlace } = require('./lodgingSegments');
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // DATE columns come back from mysql2 as local-midnight Date objects; strings
@@ -115,7 +117,7 @@ function findTripGaps(trip, bookings = [], itinerary = [], { stops = [], stopOnD
             const start = toDay(b.start_date);
             let end = toDay(b.end_date);
             if (end === null || end <= start) end = start + 1; // a stay is at least one night
-            return { start, end, location: b.location || null, vendor: b.vendor_name };
+            return { start, end, location: lodgingPlace(b), vendor: b.vendor_name };
         })
         .filter(s => s.start !== null)
         .sort((a, b) => a.start - b.start || a.end - b.end);
