@@ -284,23 +284,54 @@ function toCard(product, currency) {
     };
 }
 
-// Top activities for a location, or null if Viator isn't set up / reachable /
-// doesn't know the place. `count` is capped so a crafted request can't pull
-// a huge page.
-async function topActivities(location, { count = 6, currency = 'USD' } = {}) {
+// Viator's top-level activity categories, as on its own "Filter" panel.
+// They're tags in Viator's taxonomy (GET /products/tags); filtering on one
+// also returns products tagged with its sub-categories. Ids are Viator's and
+// stable. Viator ANDs multiple tags together, so the page offers one at a
+// time. "Unique Experiences" (21074) is left out: the API returns nothing
+// for it anywhere.
+const CATEGORIES = [
+    { id: 21910, label: 'Art & Culture' },
+    { id: 21915, label: 'Classes & Workshops' },
+    { id: 21911, label: 'Food & Drink' },
+    { id: 22083, label: 'Likely To Sell Out' },
+    { id: 21909, label: 'Outdoor Activities' },
+    { id: 21916, label: 'Seasonal & Special Occasions' },
+    { id: 21912, label: 'Tickets & Passes' },
+    { id: 21913, label: 'Tours, Sightseeing & Cruises' },
+    { id: 21914, label: 'Travel & Transportation Services' }
+];
+const CATEGORY_IDS = new Set(CATEGORIES.map(c => c.id));
+
+// A category id from a request, or null for "all" / anything not on the list.
+function categoryId(value) {
+    const id = parseInt(value, 10);
+    return CATEGORY_IDS.has(id) ? id : null;
+}
+
+// Top activities for a location: { destination, products } once the place
+// is known (products may be empty, e.g. no Food & Drink in a small town), or
+// null if Viator isn't set up / reachable / doesn't know the place. `count`
+// is capped so a crafted request can't pull a huge page; `tag` must be one
+// of CATEGORIES.
+async function topActivities(location, { count = 6, currency = 'USD', tag = null } = {}) {
     if (!isConfigured() || !location) return null;
     const size = Math.min(Math.max(parseInt(count, 10) || 6, 1), 12);
+    const category = categoryId(tag);
 
     try {
         const destination = await findDestination(location);
         if (!destination) return null;
 
-        const products = await cached(`products:${destination.id}:${currency}:${size}`, () => PRODUCTS_TTL, async () => {
+        const key = `products:${destination.id}:${currency}:${size}:${category || 'all'}`;
+        const products = await cached(key, () => PRODUCTS_TTL, async () => {
+            const filtering = {
+                destination: destination.id,
+                rating: { from: 4, to: 5 }
+            };
+            if (category) filtering.tags = [category];
             const data = await request('post', '/products/search', {
-                filtering: {
-                    destination: destination.id,
-                    rating: { from: 4, to: 5 }
-                },
+                filtering,
                 // DEFAULT is Viator's "featured" order - well-reviewed and
                 // popular, without the "highest rating" sort's bias toward
                 // pricey private tours with a handful of reviews.
@@ -311,7 +342,6 @@ async function topActivities(location, { count = 6, currency = 'USD' } = {}) {
             return (data?.products || []).map(p => toCard(p, currency)).filter(Boolean);
         });
 
-        if (products.length === 0) return null;
         return { destination, products };
     } catch (err) {
         console.error('⚠️ Viator lookup failed:', err.response?.status || '', err.response?.data?.message || err.message);
@@ -319,4 +349,4 @@ async function topActivities(location, { count = 6, currency = 'USD' } = {}) {
     }
 }
 
-module.exports = { isConfigured, findDestination, topActivities, pickDestination, matchInTaxonomy, buildTaxonomy, normalize, toCard, _cache: cache };
+module.exports = { isConfigured, findDestination, topActivities, CATEGORIES, categoryId, pickDestination, matchInTaxonomy, buildTaxonomy, normalize, toCard, _cache: cache };

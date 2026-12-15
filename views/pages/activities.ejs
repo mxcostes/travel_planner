@@ -37,6 +37,9 @@
                         or book a stay, and they'll show up here.</p>
                 </div>
             <% } %>
+            <% if (cardsEnabled) { %>
+                <%- include('../partials/activity_filters', { categories: activityCategories }) %>
+            <% } %>
             <% destinations.forEach(function(destination) { %>
                 <% const link = affiliates.activities(destination); %>
                 <% if (link || cardsEnabled) { %>
@@ -66,7 +69,6 @@
                 <p class="small text-muted mt-2 mb-0">Affiliate links - we may earn a commission at no cost to you. See our <a href="/affiliate-disclosure">affiliate disclosure</a>.</p>
             </div>
             <% if (cardsEnabled) { %>
-                <%# Bump ?v= when activityCards.js changes: Cloudflare tells browsers to keep static files for 4 hours. %>
                 <script src="/js/activityCards.js?v=<%= assetVersion %>"></script>
             <% } %>
             <script src="/js/activitySearch.js?v=<%= assetVersion %>"></script>

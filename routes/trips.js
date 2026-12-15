@@ -1036,6 +1036,7 @@ async function renderDayItinerary(req, res, trip) {
     }
 
     res.render('pages/itinerary', {
+        activityCategories: viator.CATEGORIES, // filter chips on an empty day's activity cards
         user: req.session.user || { username: "Guest" },
         trip,
         tripDates: [],
@@ -1149,6 +1150,7 @@ router.get('/:trip_id/itinerary', async (req, res) => {
         const dayGaps = [...allGaps.transport, ...allGaps.lodging].filter(gap => gapTouchesDate(gap, selectedDate));
 
         res.render('pages/itinerary', {
+            activityCategories: viator.CATEGORIES, // filter chips on an empty day's activity cards
             user: req.session.user || { username: "Guest" },
             trip,
             tripDates,
@@ -1197,6 +1199,7 @@ router.get('/:trip_id/activities', async (req, res) => {
             user: req.session.user || { username: "Guest" },
             trip,
             destinations: destinations.tripDestinations(plan),
+            activityCategories: viator.CATEGORIES, // filter chips above the cards
             apiKey: process.env.GOOGLE_API_KEY // city autocomplete on the search box
         });
     } catch (err) {
@@ -1216,9 +1219,16 @@ router.get('/:trip_id/activities/cards', activityCardsLimiter, async (req, res) 
         return res.json({ available: false });
     }
 
-    const result = await viator.topActivities(destination, { count: req.query.count });
+    // ?tag= is one of viator.CATEGORIES; anything else means "all".
+    const tag = viator.categoryId(req.query.tag);
+    const result = await viator.topActivities(destination, { count: req.query.count, tag });
     if (!result) {
         return res.json({ available: false });
+    }
+    if (result.products.length === 0) {
+        // The place is known but nothing matches: with a category picked the
+        // page says so instead of falling back to the plain link.
+        return res.json({ available: false, noMatches: Boolean(tag) });
     }
 
     res.set('Cache-Control', 'private, max-age=600');

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { pickDestination, matchInTaxonomy, buildTaxonomy, normalize, toCard, topActivities } = require('../controllers/viator');
+const { pickDestination, matchInTaxonomy, buildTaxonomy, normalize, toCard, topActivities, CATEGORIES, categoryId } = require('../controllers/viator');
 
 const italy = { id: 57, name: 'Italy' };
 const taormina = { id: 4237, name: 'Taormina' };
@@ -127,4 +127,20 @@ test('topActivities returns null without an API key', async () => {
     } finally {
         if (saved !== undefined) process.env.VIATOR_API_KEY = saved;
     }
+});
+
+test('categoryId accepts only the listed Viator categories', () => {
+    assert.equal(categoryId('21911'), 21911); // Food & Drink
+    assert.equal(categoryId(21910), 21910);
+    assert.equal(categoryId(''), null);
+    assert.equal(categoryId(undefined), null);
+    assert.equal(categoryId('12345'), null); // a real-looking tag that isn't offered
+    // Only the parsed number is ever used, so trailing junk can't reach Viator.
+    assert.equal(categoryId('21911; DROP'), 21911);
+    assert.equal(categoryId('abc'), null);
+});
+
+test('CATEGORIES have unique ids and labels', () => {
+    assert.equal(new Set(CATEGORIES.map(c => c.id)).size, CATEGORIES.length);
+    assert.ok(CATEGORIES.every(c => Number.isInteger(c.id) && c.label));
 });

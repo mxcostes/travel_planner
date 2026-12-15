@@ -132,18 +132,26 @@
         container.setAttribute('data-loaded', 'true');
     }
 
+    // The category picked in the filter chips ([data-activity-filters]), if any.
+    var filter = { tag: '', label: '' };
+
     function load(container) {
         var tripId = container.getAttribute('data-trip-id');
         var destination = container.getAttribute('data-destination');
         if (!tripId || !destination) return Promise.resolve(false);
 
         var params = new URLSearchParams({ destination: destination, count: container.getAttribute('data-count') || '6' });
+        if (filter.tag) params.set('tag', filter.tag);
         container.setAttribute('aria-busy', 'true');
         // Give up after 20s so a stuck request falls back to the plain link
         // (or the empty text) instead of "Loading..." forever. The server's
         // own Viator calls time out well before this.
         var controller = window.AbortController ? new AbortController() : null;
         var timer = controller ? setTimeout(function () { controller.abort(); }, 20000) : null;
+        var label = filter.label;
+        // Quick category changes overlap; only the latest request may draw.
+        var seq = container._seq = (container._seq || 0) + 1;
+        var stale = function () { return container._seq !== seq; };
         return fetch('/trips/' + encodeURIComponent(tripId) + '/activities/cards?' + params.toString(), {
             headers: { Accept: 'application/json' },
             credentials: 'same-origin',
@@ -151,26 +159,82 @@
         })
             .then(function (res) { return res.ok ? res.json() : null; })
             .then(function (data) {
+                if (stale()) return true;
+                if (data && data.noMatches) {
+                    // A known place with nothing in the picked category: say
+                    // so here rather than showing the unfiltered fallback.
+                    var note = el('p', 'small text-muted mb-0',
+                        'No ' + (label || 'matching') + ' activities found here. Try another type.');
+                    container.replaceChildren(note);
+                    return true;
+                }
                 if (!data || !data.available || !data.products || data.products.length === 0) return false;
                 render(container, data);
                 return true;
             })
-            .catch(function () { return false; })
+            .catch(function () { return stale(); })
             .finally(function () {
                 if (timer) clearTimeout(timer);
-                container.removeAttribute('aria-busy');
+                if (!stale()) container.removeAttribute('aria-busy');
             });
     }
 
-    window.KosmosActivityCards = { load: load };
-
-    document.addEventListener('DOMContentLoaded', function () {
-        document.querySelectorAll('[data-activity-cards]').forEach(function (container) {
-            load(container).then(function (ok) {
+    // Load a page placeholder, putting back what the server rendered in it
+    // (the plain link, or the empty text) when no cards come back - so a
+    // category with no results doesn't leave the previous category's cards.
+    function show(container) {
+        if (!container._fallback) {
+            container._fallback = Array.prototype.map.call(container.childNodes, function (n) { return n.cloneNode(true); });
+        }
+        container.classList.add('activity-cards-loading');
+        var request = load(container);
+        var seq = container._seq;
+        return request.then(function (ok) {
+            if (container._seq !== seq) return ok; // a newer category took over
+            container.classList.remove('activity-cards-loading');
+            if (!ok) {
+                container.replaceChildren.apply(container, container._fallback.map(function (n) { return n.cloneNode(true); }));
                 // Placeholders with no fallback link say so instead of "Loading..." forever.
                 var empty = container.getAttribute('data-empty-text');
-                if (!ok && empty) container.textContent = empty;
-            });
+                if (empty) container.textContent = empty;
+            }
+            return ok;
         });
+    }
+
+    function showAll() {
+        document.querySelectorAll('[data-activity-cards]').forEach(show);
+    }
+
+    // Filter chips: one category at a time (Viator ANDs categories together,
+    // which would mostly return nothing). Reloads every card block, then tells
+    // the "somewhere else?" search (public/js/activitySearch.js) to rerun.
+    function setUpFilters() {
+        var group = document.querySelector('[data-activity-filters]');
+        if (!group) return;
+        group.addEventListener('click', function (e) {
+            var chip = e.target.closest('button[data-tag]');
+            if (!chip || chip.getAttribute('aria-pressed') === 'true') return;
+            group.querySelectorAll('button[data-tag]').forEach(function (b) {
+                var on = b === chip;
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
+                b.classList.toggle('btn-primary', on);
+                b.classList.toggle('btn-outline-secondary', !on);
+            });
+            filter.tag = chip.getAttribute('data-tag') || '';
+            filter.label = filter.tag ? chip.textContent.trim() : '';
+            showAll();
+            document.dispatchEvent(new CustomEvent('kosmos:activity-filter', { detail: { tag: filter.tag, label: filter.label } }));
+        });
+    }
+
+    window.KosmosActivityCards = {
+        load: load,
+        currentFilter: function () { return { tag: filter.tag, label: filter.label }; }
+    };
+
+    document.addEventListener('DOMContentLoaded', function () {
+        setUpFilters();
+        showAll();
     });
 })();

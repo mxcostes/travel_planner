@@ -24,8 +24,9 @@
 
         results.hidden = false;
         results.replaceChildren();
+        var current = window.KosmosActivityCards.currentFilter();
         var heading = document.createElement('h6');
-        heading.textContent = 'Things to do in ' + dest;
+        heading.textContent = (current.label ? current.label + ' in ' : 'Things to do in ') + dest;
         var box = document.createElement('div');
         box.setAttribute('data-trip-id', tripId);
         box.setAttribute('data-destination', dest);
@@ -52,6 +53,11 @@
             }
         });
     }
+
+    // A new category in the filter chips reruns a search that's on screen.
+    document.addEventListener('kosmos:activity-filter', function () {
+        if (!results.hidden && document.getElementById('activity-destination').value.trim()) search();
+    });
 
     form.addEventListener('submit', function (e) {
         e.preventDefault();

@@ -1,0 +1,14 @@
+<%#
+    Viator category chips (controllers/viator.js CATEGORIES). One category at
+    a time; public/js/activityCards.js reloads the page's [data-activity-cards]
+    blocks when one is picked. Expects `categories`; `compact` makes the chips
+    smaller for tight spots like the itinerary's empty day.
+%>
+<% if (categories && categories.length) { %>
+    <div class="activity-filters d-flex gap-1 <%= typeof compact !== 'undefined' && compact ? 'activity-filters-compact mb-2' : 'mb-3' %>" data-activity-filters role="group" aria-label="Filter activities by type">
+        <button type="button" class="btn btn-sm btn-primary" data-tag="" aria-pressed="true">All</button>
+        <% categories.forEach(function(category) { %>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-tag="<%= category.id %>" aria-pressed="false"><%= category.label %></button>
+        <% }); %>
+    </div>
+<% } %>

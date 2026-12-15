@@ -229,6 +229,9 @@
                             <div class="list-group-item">
                                 <strong>Nothing planned for <%= selectedDateFormatted %></strong>
                                 <p class="mb-2">Find things to do in <%= dayDestination %>.</p>
+                                <% if (activityCards) { %>
+                                    <%- include('../partials/activity_filters', { categories: typeof activityCategories !== 'undefined' ? activityCategories : [], compact: true }) %>
+                                <% } %>
                                 <%# Compact Viator cards replace the link below when they load. %>
                                 <div <% if (activityCards) { %>data-activity-cards data-trip-id="<%= trip.trip_id %>" data-destination="<%= dayDestination %>" data-count="3" data-layout="compact"<% } %>>
                                     <% if (activitiesLink) { %>
