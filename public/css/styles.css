@@ -6,6 +6,15 @@ body {
     padding: 10px;
 }
 
+/* A nav link with something waiting (e.g. Email Import with emails to review),
+   in the site's gold accent. */
+.navbar .nav-link.nav-link-attention,
+.navbar .nav-link.nav-link-attention:hover,
+.navbar .nav-link.nav-link-attention:focus {
+    color: #ffcc00;
+    font-weight: 600;
+}
+
 .user-icon {
     padding-right: 15px;
 }
