@@ -37,30 +37,9 @@
                         or book a stay, and they'll show up here.</p>
                 </div>
             <% } %>
-            <% if (cardsEnabled) { %>
-                <%- include('../partials/activity_filters', { categories: activityCategories }) %>
-            <% } %>
-            <% destinations.forEach(function(destination) { %>
-                <% const link = affiliates.activities(destination); %>
-                <% if (link || cardsEnabled) { %>
-                    <div class="card p-3 mb-3">
-                        <h5>Things to do in <%= destination %></h5>
-                        <%# Cards replace this block's contents; the plain link stays if they don't load. %>
-                        <div <% if (cardsEnabled) { %>data-activity-cards data-trip-id="<%= trip.trip_id %>" data-destination="<%= destination %>" data-count="6" data-layout="grid"<% if (!link) { %> data-empty-text="No activities found for this stop yet."<% } %><% } %>>
-                            <% if (link) { %>
-                                <a href="<%= link %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-primary">Browse activities</a>
-                                <p class="small text-muted mt-2 mb-0">Affiliate link - we may earn a commission at no cost to you.</p>
-                            <% } else { %>
-                                <p class="small text-muted mb-0">Loading activities...</p>
-                            <% } %>
-                        </div>
-                    </div>
-                <% } %>
-            <% }); %>
-
-            <div class="card p-3 mb-3 bg-light">
-                <h5>Somewhere else on this trip?</h5>
-                <p class="mb-2">Search a specific city or stop.</p>
+            <div class="card p-3 mb-3 bg-light activity-search-card">
+                <h5>Search activities</h5>
+                <p class="mb-2">Look up things to do in any city or stop.</p>
                 <form id="activity-search" class="d-flex gap-2" data-trip-id="<%= trip.trip_id %>" data-link-template="<%= affiliates.activities('DESTINATION_TOKEN') || '' %>">
                     <input type="text" id="activity-destination" class="form-control" placeholder="City or destination" maxlength="200" required>
                     <button type="submit" class="btn btn-outline-primary">Browse</button>
@@ -69,9 +48,36 @@
                 <p class="small text-muted mt-2 mb-0">Affiliate links - we may earn a commission at no cost to you. See our <a href="/affiliate-disclosure">affiliate disclosure</a>.</p>
             </div>
             <% if (cardsEnabled) { %>
+                <%- include('../partials/activity_filters', { categories: activityCategories }) %>
+            <% } %>
+            <% destinations.forEach(function(destination) { %>
+                <% const link = affiliates.activities(destination); %>
+                <% if (link || cardsEnabled) { %>
+                    <%# Collapsible so stops you aren't planning for stay out of the way; activityStops.js remembers which are closed. %>
+                    <details class="card mb-3 activity-stop" open data-stop-key="<%= trip.trip_id %>:<%= destination %>">
+                        <summary class="activity-stop-summary p-3">
+                            <h5 class="mb-0">Things to do in <%= destination %></h5>
+                        </summary>
+                        <div class="px-3 pb-3">
+                            <%# Cards replace this block's contents; the plain link stays if they don't load. %>
+                            <div <% if (cardsEnabled) { %>data-activity-cards data-trip-id="<%= trip.trip_id %>" data-destination="<%= destination %>" data-count="6" data-layout="grid"<% if (!link) { %> data-empty-text="No activities found for this stop yet."<% } %><% } %>>
+                                <% if (link) { %>
+                                    <a href="<%= link %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-primary">Browse activities</a>
+                                    <p class="small text-muted mt-2 mb-0">Affiliate link - we may earn a commission at no cost to you.</p>
+                                <% } else { %>
+                                    <p class="small text-muted mb-0">Loading activities...</p>
+                                <% } %>
+                            </div>
+                        </div>
+                    </details>
+                <% } %>
+            <% }); %>
+
+            <% if (cardsEnabled) { %>
                 <script src="/js/activityCards.js?v=<%= assetVersion %>"></script>
             <% } %>
             <script src="/js/activitySearch.js?v=<%= assetVersion %>"></script>
+            <script src="/js/activityStops.js?v=<%= assetVersion %>"></script>
             <% if (apiKey) { %>
                 <script async src="https://maps.googleapis.com/maps/api/js?key=<%= apiKey %>&libraries=places&callback=initActivitySearchAutocomplete"></script>
             <% } %>
