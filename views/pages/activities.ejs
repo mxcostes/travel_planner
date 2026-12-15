@@ -50,6 +50,12 @@
             <% if (cardsEnabled) { %>
                 <%- include('../partials/activity_filters', { categories: activityCategories }) %>
             <% } %>
+            <% if (destinations.length > 1) { %>
+                <%# activityStops.js shows this and keeps its label in step with the sections. %>
+                <div class="d-flex justify-content-end mb-2">
+                    <button type="button" class="btn btn-sm btn-link text-decoration-none p-0" data-stops-toggle hidden>Collapse all</button>
+                </div>
+            <% } %>
             <% destinations.forEach(function(destination) { %>
                 <% const link = affiliates.activities(destination); %>
                 <% if (link || cardsEnabled) { %>
