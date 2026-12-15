@@ -157,3 +157,9 @@ test('the same charge filed under another category still matches', () => {
     const [otherThing] = matchExpenses([{ category: 'Food', amount: 25, currency: 'EUR', description: 'Lunch', expense_date: '2027-03-03' }], saved);
     assert.equal(otherThing, null);
 });
+
+test('a saved confirmation_number column wins over the one in extracted_data', () => {
+    const { confirmationOf } = require('../controllers/importDuplicates');
+    assert.equal(confirmationOf({ confirmation_number: ' QQ1234 ', extracted_data: { booking: { confirmation_number: 'OLD999' } } }), 'QQ1234');
+    assert.equal(confirmationOf({ confirmation_number: null, extracted_data: '{"booking":{"confirmation_number":"OLD999"}}' }), 'OLD999');
+});

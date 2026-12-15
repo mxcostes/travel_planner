@@ -82,8 +82,13 @@
                                                     value="<%= file.accommodation_type %>" class="form-control">
                                                     > -->
                                             </td>
-                                            <td><input type="text" name="vendor_name" value="<%= file.vendor_name %>"
-                                                    class="form-control"></td>
+                                            <td>
+                                                <input type="text" name="vendor_name" value="<%= file.vendor_name %>"
+                                                    class="form-control mb-1">
+                                                <input type="text" name="confirmation_number" value="<%= file.confirmation_number || '' %>"
+                                                    class="form-control form-control-sm" maxlength="100" placeholder="Confirmation #"
+                                                    aria-label="Confirmation number" autocomplete="off">
+                                            </td>
                                             <td>
                                                 <input type="date" name="start_date"
                                                     value="<%= file.formatted_start_date || '' %>"
@@ -112,6 +117,9 @@
                                             </td>
                                             <td>
                                                 <%= file.vendor_name %>
+                                                <% if (file.confirmation_number) { %>
+                                                    <div class="small text-muted">Conf. <span class="user-select-all font-monospace"><%= file.confirmation_number %></span></div>
+                                                <% } %>
                                             </td>
                                             <td>
                                                 <%= file.formatted_start_date %>
@@ -189,6 +197,12 @@
                             <div class="mb-3">
                                 <label for="end_date" class="form-label">End Date</label>
                                 <input type="date" class="form-control" id="end_date" name="end_date" value="<%= pf.end || '' %>">
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="confirmation_number" class="form-label">Confirmation Number (Optional)</label>
+                                <input type="text" class="form-control" id="confirmation_number" name="confirmation_number"
+                                    maxlength="100" placeholder="e.g. AB3X9Q" autocomplete="off">
                             </div>
 
                             <!-- Booking Link -->

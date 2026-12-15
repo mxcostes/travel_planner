@@ -9,7 +9,7 @@ const { GetObjectCommand, PutObjectCommand } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const uploadReceiptMemory = require('../config/multerReceiptMemory');
 const { extractBookingFromPdf, extractItineraryFromPlanText, extractPackingListFromText, extractExpenseFromReceipt } = require('../controllers/bookingExtraction');
-const { insertBookingFromFields, insertSelectedExtras, insertSelectedPackingItems, insertSelectedStops } = require('../controllers/bookingSave');
+const { cleanConfirmation, insertBookingFromFields, insertSelectedExtras, insertSelectedPackingItems, insertSelectedStops } = require('../controllers/bookingSave');
 const { findBookingDuplicates, findItineraryDuplicate, findExpenseDuplicate, findPackingDuplicate, findStopDuplicate, matchStops, combineStops, matchItinerary, matchExpenses, markPackedAlready } = require('../controllers/importDuplicates');
 const { duplicateDecision, renderDuplicatePrompt, takeUpload } = require('../controllers/duplicateCheck');
 const { computeSettleUp } = require('../controllers/settleUp');
@@ -1776,15 +1776,21 @@ router.post('/:trip_id/bookings/update/:booking_id', async (req, res) => {
     if (!end_date || end_date.trim() === '') {
         end_date = null;
     }
+    // The inline edit row sends these too; blank clears them (it's an edit
+    // of what's on screen, not a merge like a re-imported document).
+    const text = (value) => String(value || '').trim() || null;
 
     const updateSql = `
         UPDATE bookings
-        SET accommodation_type = ?, vendor_name = ?, start_date = ?, end_date = ?
+        SET accommodation_type = ?, vendor_name = ?, start_date = ?, end_date = ?,
+            start_location = ?, end_location = ?, confirmation_number = ?
         WHERE booking_id = ? AND trip_id = ?
     `;
 
     try {
-        await db.query(updateSql, [accommodation_type, vendor_name, start_date, end_date, booking_id, trip_id]);
+        await db.query(updateSql, [accommodation_type, vendor_name, start_date, end_date,
+            text(req.body.start_location), text(req.body.end_location), cleanConfirmation(req.body.confirmation_number),
+            booking_id, trip_id]);
         res.redirect(`/trips/${trip_id}/bookings`);
     } catch (err) {
         console.error("❌ Failed to update booking:", err);

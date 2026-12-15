@@ -1,6 +1,13 @@
 const db = require('../config/db');
 const { combineStops } = require('./importDuplicates');
 
+// A typed confirmation number: trimmed, at most the column's 100 characters,
+// and null when blank (so an update keeps the saved one).
+function cleanConfirmation(value) {
+    const text = String(value === undefined || value === null ? '' : value).trim().slice(0, 100);
+    return text || null;
+}
+
 // Shared by the normal "scan a booking's PDF" flow and the email-import flow:
 // save a reviewed/confirmed booking, and report whether its extracted_data
 // has itinerary/expense items worth offering the user next.
@@ -12,6 +19,7 @@ const { combineStops } = require('./importDuplicates');
 // keeps the saved booking's value.
 async function insertBookingFromFields(tripId, fields) {
     let { accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, file_name, original_name, extracted_data, replace_booking_id } = fields;
+    const confirmation_number = cleanConfirmation(fields.confirmation_number);
 
     if (!end_date || end_date.trim() === '') {
         end_date = null;
@@ -27,10 +35,11 @@ async function insertBookingFromFields(tripId, fields) {
                 end_date = COALESCE(?, end_date), location = COALESCE(NULLIF(?, ''), location),
                 start_location = COALESCE(NULLIF(?, ''), start_location), end_location = COALESCE(NULLIF(?, ''), end_location),
                 booking_link = COALESCE(NULLIF(?, ''), booking_link),
+                confirmation_number = COALESCE(?, confirmation_number),
                 file_name = COALESCE(?, file_name), original_name = COALESCE(?, original_name),
                 extracted_data = COALESCE(?, extracted_data)
              WHERE booking_id = ? AND trip_id = ?`,
-            [accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link,
+            [accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, confirmation_number,
              file_name || null, file_name ? (original_name || null) : null, extracted_data || null, replaceId, tripId]
         );
         if (result.affectedRows === 0) {
@@ -41,10 +50,10 @@ async function insertBookingFromFields(tripId, fields) {
     } else {
         const sql = `
             INSERT INTO bookings
-            (trip_id, accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, file_name, original_name, extracted_data)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (trip_id, accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, confirmation_number, file_name, original_name, extracted_data)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `;
-        const [result] = await db.query(sql, [tripId, accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, file_name || null, original_name || null, extracted_data || null]);
+        const [result] = await db.query(sql, [tripId, accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, confirmation_number, file_name || null, original_name || null, extracted_data || null]);
         bookingId = result.insertId;
     }
 
@@ -163,4 +172,4 @@ async function insertSelectedPackingItems(tripId, body, ownerId = null) {
     }
 }
 
-module.exports = { insertBookingFromFields, insertSelectedExtras, insertSelectedPackingItems, insertSelectedStops };
+module.exports = { cleanConfirmation, insertBookingFromFields, insertSelectedExtras, insertSelectedPackingItems, insertSelectedStops };

@@ -54,6 +54,18 @@ const COLUMNS = [
         table: 'trip_stops',
         column: 'arrive_day',
         alter: `ALTER TABLE trip_stops ADD COLUMN arrive_day smallint DEFAULT NULL, ADD COLUMN leave_day smallint DEFAULT NULL`
+    },
+    // A booking's confirmation number / reference, editable like any other
+    // field. Bookings read from a document had it only inside extracted_data,
+    // so those are copied over once, when the column is added.
+    {
+        table: 'bookings',
+        column: 'confirmation_number',
+        alter: `ALTER TABLE bookings ADD COLUMN confirmation_number varchar(100) DEFAULT NULL`,
+        after: `UPDATE bookings
+            SET confirmation_number = LEFT(JSON_UNQUOTE(JSON_EXTRACT(extracted_data, '$.booking.confirmation_number')), 100)
+            WHERE confirmation_number IS NULL
+              AND JSON_TYPE(JSON_EXTRACT(extracted_data, '$.booking.confirmation_number')) = 'STRING'`
     }
 ];
 
@@ -61,12 +73,15 @@ async function ensureSchema(db) {
     for (const sql of STATEMENTS) {
         await db.query(sql);
     }
-    for (const { table, column, alter } of COLUMNS) {
+    for (const { table, column, alter, after } of COLUMNS) {
         const [[found]] = await db.query(
             "SELECT COUNT(*) AS n FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
             [table, column]
         );
-        if (!found.n) await db.query(alter);
+        if (!found.n) {
+            await db.query(alter);
+            if (after) await db.query(after);
+        }
     }
 }
 

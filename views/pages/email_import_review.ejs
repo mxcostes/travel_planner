@@ -25,13 +25,6 @@
             <%= pendingImport.sender_email || 'an unknown sender' %>. Check everything below, choose a trip, then save.
         </p>
 
-        <% if (booking.confirmation_number) { %>
-            <div class="alert alert-info">
-                Confirmation number found in document: <strong><%= booking.confirmation_number %></strong>
-                (not currently saved as its own field, noted here for your reference)
-            </div>
-        <% } %>
-
         <div class="card p-3">
             <form action="/email-import/<%= pendingImport.import_id %>/confirm" method="POST" id="importConfirmForm">
                 <%- include('../partials/booking_duplicates', { duplicates: duplicates, showTrip: true, discardFormId: 'discardImportForm' }) %>
@@ -108,6 +101,12 @@
                         <label for="end_date" class="form-label">End Date</label>
                         <input type="date" class="form-control" id="end_date" name="end_date" value="<%= booking.end_date || '' %>">
                     </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="confirmation_number" class="form-label">Confirmation Number (Optional)</label>
+                    <input type="text" class="form-control" id="confirmation_number" name="confirmation_number" maxlength="100"
+                        placeholder="e.g. AB3X9Q" autocomplete="off" value="<%= booking.confirmation_number || '' %>">
                 </div>
 
                 <div class="mb-3">
