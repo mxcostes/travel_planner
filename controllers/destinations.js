@@ -228,6 +228,51 @@ function tripDestinations(plan) {
     return places;
 }
 
+// One-click stop suggestions for the edit page's stops list: the trip's start
+// location on day 1 and its end location on the last day, for people who use
+// those fields as the first and last places they visit. Only suggestions -
+// nothing is assumed until the user adds one - and none for a round trip,
+// whose start and end are most likely home.
+//
+// A suggestion is skipped when a stop is already in that town, or a stop
+// already covers (or arrives on) that day. Both are open-ended stops: the
+// start one lasts until the next stop, the end one to the end of the trip. An unscheduled trip works in day numbers, and has a last day only
+// when it has a length.
+// -> [{ kind: 'start'|'end', place, label, arrive_date | arrive_day }]
+function stopSuggestions(trip, stops = []) {
+    if (!trip) return [];
+    const start = isRealPlace(trip.start_location) ? String(trip.start_location).trim() : null;
+    const end = isRealPlace(trip.end_location) ? String(trip.end_location).trim() : null;
+    if (start && end && samePlace(start, end)) return [];
+
+    const unscheduled = schedule.isUnscheduled(trip);
+    const firstDay = unscheduled ? 1 : toDay(trip.start_date);
+    const lastDay = unscheduled ? (trip.trip_length || null) : toDay(trip.end_date);
+    const plan = unscheduled
+        ? buildTripPlan(schedule.virtualTrip(trip), { stops: stops.map(schedule.virtualStop) })
+        : buildTripPlan(trip, { stops });
+
+    const alreadyStop = (place) => plan.orderedStops.some(s => keyOf(s.place) === keyOf(place));
+    const dayTaken = (day) => Boolean(stopOnNight(plan, day)) || plan.stopSegments.some(s => s.start === day);
+    const suggestion = (kind, place, day) => ({
+        kind,
+        place,
+        label: label(place) || place,
+        ...(unscheduled ? { arrive_day: day } : { arrive_date: dayToYmd(day) })
+    });
+
+    const out = [];
+    if (start && firstDay !== null && !alreadyStop(start) && !dayTaken(firstDay)) {
+        out.push(suggestion('start', start, firstDay));
+    }
+    // A one-day trip has no separate last day to suggest.
+    if (end && lastDay !== null && lastDay > firstDay &&
+        !alreadyStop(end) && !dayTaken(lastDay)) {
+        out.push(suggestion('end', end, lastDay));
+    }
+    return out;
+}
+
 // Loads what buildTripPlan needs for one trip. A database that predates
 // trip_stops (see config/ensureSchema.js) is treated as having no stops.
 // An unscheduled trip is planned on stand-in dates (Day N is
@@ -268,4 +313,4 @@ async function loadTripPlan(db, trip) {
     return buildTripPlan(trip, { stops, bookings, itinerary });
 }
 
-module.exports = { buildTripPlan, loadTripPlan, mainDestination, destinationForDay, destinationDetailForDay, stopPlaceOnDay, tripDestinations };
+module.exports = { buildTripPlan, loadTripPlan, mainDestination, destinationForDay, destinationDetailForDay, stopPlaceOnDay, tripDestinations, stopSuggestions };

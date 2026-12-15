@@ -155,6 +155,7 @@ router.get('/:trip_id/edit', checkTripAccess("editor"), async (req, res) => {
             user: req.session.user || { username: "Guest" },
             trip,
             stops,
+            stopSuggestions: destinations.stopSuggestions(trip, stops),
             unscheduled: schedule.isUnscheduled(trip),
             startYmd: ymd(trip.start_date),
             endYmd: ymd(trip.end_date),
