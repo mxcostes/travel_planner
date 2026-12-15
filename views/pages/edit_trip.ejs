@@ -79,19 +79,64 @@
         <% if (stops.length) { %>
             <ul class="list-group mb-3">
                 <% stops.forEach(function(stop, i) { %>
-                    <li class="list-group-item d-flex justify-content-between align-items-center">
-                        <div>
-                            <strong><%= stop.place %></strong>
-                            <% const arrive = stop.arrive_day ? 'Day ' + stop.arrive_day : stop.arrive_date; %>
-                            <% const leave = stop.leave_day ? 'Day ' + stop.leave_day : stop.leave_date; %>
-                            <% if (arrive || leave) { %>
-                                <div class="small text-muted">
-                                    <%= arrive || '?' %> &rarr; <%= leave || (i === stops.length - 1 ? 'end of trip' : 'next stop') %>
-                                </div>
-                            <% } %>
+                    <li class="list-group-item">
+                        <div class="d-flex justify-content-between align-items-center gap-2">
+                            <div>
+                                <strong><%= stop.place %></strong>
+                                <% const arrive = stop.arrive_day ? 'Day ' + stop.arrive_day : stop.arrive_date; %>
+                                <% const leave = stop.leave_day ? 'Day ' + stop.leave_day : stop.leave_date; %>
+                                <% if (arrive || leave) { %>
+                                    <div class="small text-muted">
+                                        <%= arrive || '?' %> &rarr; <%= leave || (i === stops.length - 1 ? 'end of trip' : 'next stop') %>
+                                    </div>
+                                <% } %>
+                            </div>
+                            <div class="d-flex gap-1 flex-shrink-0">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse"
+                                    data-bs-target="#edit-stop-<%= stop.stop_id %>" aria-expanded="false" aria-controls="edit-stop-<%= stop.stop_id %>">Edit</button>
+                                <form method="POST" action="/trips/<%= trip.trip_id %>/stops/delete/<%= stop.stop_id %>">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                                </form>
+                            </div>
                         </div>
-                        <form method="POST" action="/trips/<%= trip.trip_id %>/stops/delete/<%= stop.stop_id %>">
-                            <button type="submit" class="btn btn-sm btn-outline-danger">Remove</button>
+                        <%# Inline edit form (Bootstrap collapse), saved by POST /stops/edit/:stop_id. %>
+                        <form id="edit-stop-<%= stop.stop_id %>" class="collapse mt-2 pt-2 border-top" method="POST"
+                            action="/trips/<%= trip.trip_id %>/stops/edit/<%= stop.stop_id %>">
+                            <div class="mb-2">
+                                <label for="edit_stop_place_<%= stop.stop_id %>" class="form-label small mb-1">Place</label>
+                                <input type="text" class="form-control form-control-sm" id="edit_stop_place_<%= stop.stop_id %>" name="place"
+                                    data-stop-place value="<%= stop.place %>" placeholder="City or town" maxlength="255" required>
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <% if (unscheduled) { %>
+                                    <div class="col">
+                                        <label for="edit_stop_arrive_<%= stop.stop_id %>" class="form-label small mb-1">Arrive (day)</label>
+                                        <input type="number" class="form-control form-control-sm" id="edit_stop_arrive_<%= stop.stop_id %>" name="arrive_day"
+                                            value="<%= stop.arrive_day || '' %>" min="1" max="<%= tripLength || 365 %>" step="1" inputmode="numeric">
+                                    </div>
+                                    <div class="col">
+                                        <label for="edit_stop_leave_<%= stop.stop_id %>" class="form-label small mb-1">Leave (day)</label>
+                                        <input type="number" class="form-control form-control-sm" id="edit_stop_leave_<%= stop.stop_id %>" name="leave_day"
+                                            value="<%= stop.leave_day || '' %>" min="2" max="<%= (tripLength || 364) + 1 %>" step="1" inputmode="numeric" placeholder="optional">
+                                    </div>
+                                <% } else { %>
+                                    <div class="col">
+                                        <label for="edit_stop_arrive_<%= stop.stop_id %>" class="form-label small mb-1">Arrive</label>
+                                        <input type="date" class="form-control form-control-sm" id="edit_stop_arrive_<%= stop.stop_id %>" name="arrive_date"
+                                            value="<%= stop.arrive_date || '' %>" min="<%= startYmd %>" max="<%= endYmd %>">
+                                    </div>
+                                    <div class="col">
+                                        <label for="edit_stop_leave_<%= stop.stop_id %>" class="form-label small mb-1">Leave</label>
+                                        <input type="date" class="form-control form-control-sm" id="edit_stop_leave_<%= stop.stop_id %>" name="leave_date"
+                                            value="<%= stop.leave_date || '' %>" min="<%= startYmd %>" max="<%= endYmd %>">
+                                    </div>
+                                <% } %>
+                            </div>
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-sm btn-primary">Save stop</button>
+                                <button type="button" class="btn btn-sm btn-link text-decoration-none" data-bs-toggle="collapse"
+                                    data-bs-target="#edit-stop-<%= stop.stop_id %>">Cancel</button>
+                            </div>
                         </form>
                     </li>
                 <% }); %>

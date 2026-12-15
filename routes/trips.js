@@ -437,6 +437,44 @@ router.post('/:trip_id/stops/add', checkTripAccess("editor"), async (req, res) =
     }
 });
 
+// Change a stop's place or dates, from the stops list on the edit page.
+// Same rules as adding one: dates are optional, a leave date on or before
+// the arrival is dropped, and an unscheduled trip's stops are by day.
+router.post('/:trip_id/stops/edit/:stop_id', checkTripAccess("editor"), async (req, res) => {
+    const { trip_id, stop_id } = req.params;
+    let place = String(req.body.place || '').trim().slice(0, 255);
+    if (/^(undefined|null)$/i.test(place)) place = '';
+    if (!place) {
+        return res.status(400).send("A stop needs a place.");
+    }
+
+    try {
+        const unscheduled = schedule.isUnscheduled(await loadTripRow(trip_id));
+        let sql, params;
+        if (unscheduled) {
+            const arrive = schedule.parseDayCount(req.body.arrive_day) || null;
+            let leave = schedule.parseDayCount(req.body.leave_day) || null;
+            if (arrive && leave && leave <= arrive) leave = null;
+            sql = "UPDATE trip_stops SET place = ?, arrive_day = ?, leave_day = ?, arrive_date = NULL, leave_date = NULL WHERE stop_id = ? AND trip_id = ?";
+            params = [place, arrive, leave, stop_id, trip_id];
+        } else {
+            const arrive = isYmd(req.body.arrive_date) ? req.body.arrive_date : null;
+            let leave = isYmd(req.body.leave_date) ? req.body.leave_date : null;
+            if (arrive && leave && leave <= arrive) leave = null;
+            sql = "UPDATE trip_stops SET place = ?, arrive_date = ?, leave_date = ? WHERE stop_id = ? AND trip_id = ?";
+            params = [place, arrive, leave, stop_id, trip_id];
+        }
+        const [result] = await db.query(sql, params);
+        if (result.affectedRows === 0) {
+            return res.status(404).send("Stop not found.");
+        }
+        res.redirect(stopsReturnUrl(trip_id, req.body));
+    } catch (err) {
+        console.error("❌ Failed to update stop:", err);
+        res.status(500).send("Failed to update stop.");
+    }
+});
+
 // Remove a stop, scoped to the trip in the URL.
 router.post('/:trip_id/stops/delete/:stop_id', checkTripAccess("editor"), async (req, res) => {
     const { trip_id, stop_id } = req.params;
