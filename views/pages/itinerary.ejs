@@ -189,7 +189,8 @@
 
                     <!-- Pagination -->
                     <div class="d-flex justify-content-center">
-                        <div class="pagination-container">
+                        <%# public/js/dayBar.js keeps this bar's scroll position across day changes. %>
+                        <div class="pagination-container" data-day-bar="<%= trip.trip_id %>">
                             <ul class="pagination flex-nowrap">
                                 <% if (unscheduled) { %>
                                     <% for (let d = 1; d <= totalDays; d++) { %>
@@ -396,6 +397,7 @@
             <script src="/js/activityCards.js?v=<%= assetVersion %>"></script>
         <% } %>
         <script src="/js/placesAutocomplete.js?v=<%= assetVersion %>"></script>
+        <script src="/js/dayBar.js?v=<%= assetVersion %>"></script>
         <script src="/js/itinerary.js?v=<%= assetVersion %>"></script>
         <script src="/js/popovers.js?v=<%= assetVersion %>"></script>
         
