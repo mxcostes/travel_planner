@@ -1,0 +1,8 @@
+<%# "Email Import" nav link, with a red count of forwarded emails waiting for review (set in server.js). %>
+<% const pendingCount = typeof pendingImportCount === 'number' ? pendingImportCount : 0; %>
+<li class="nav-item">
+    <a class="nav-link" href="/email-import">
+        Email Import<% if (pendingCount > 0) { %>
+        <span class="badge rounded-pill bg-danger ms-1"><%= pendingCount > 99 ? '99+' : pendingCount %><span class="visually-hidden"> waiting for review</span></span><% } %>
+    </a>
+</li>

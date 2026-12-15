@@ -96,6 +96,24 @@ app.use((req, res, next) => {
     next();
 });
 
+// Count of forwarded emails still waiting for review, for the badge on the
+// "Email Import" nav link. Only page loads (GET) by a signed-in user query it.
+app.use(async (req, res, next) => {
+    res.locals.pendingImportCount = 0;
+    const userId = req.session.user && req.session.user.id;
+    if (req.method !== 'GET' || !userId) return next();
+    try {
+        const [[row]] = await db.query(
+            "SELECT COUNT(*) AS n FROM pending_imports WHERE user_id = ? AND status = 'pending'",
+            [userId]
+        );
+        res.locals.pendingImportCount = Number(row.n) || 0;
+    } catch (err) {
+        console.error("⚠️ Could not count pending imports:", err.message);
+    }
+    next();
+});
+
 // Routes
 app.use('/trips', tripsRoutes);
 app.use('/auth', authRoutes);
