@@ -1,5 +1,6 @@
 const anthropic = require('../config/anthropic');
 const { stopsFromNights } = require('./planStops');
+const { withArrivalSegments } = require('./arrivalSegments');
 
 const EXTRACTION_TOOL = {
     name: 'extract_trip_document',
@@ -29,16 +30,19 @@ const EXTRACTION_TOOL = {
             },
             itinerary_segments: {
                 type: 'array',
-                description: 'Individual dated legs/activities described in the document (e.g. each flight leg), offered to the user afterward to add to their itinerary.',
+                description: 'Individual dated legs/activities described in the document (e.g. each flight leg), offered to the user afterward to add to their itinerary. A flight/train/bus leg is ONE segment at its departure (date, time, departure airport/station as location), with its arrival in the arrival_* fields - do not add a separate arrival segment.',
                 items: {
                     type: 'object',
                     properties: {
                         activity_type: { type: 'string', enum: ['Travel', 'Activity', 'Food'] },
                         activity_name: { type: 'string' },
-                        activity_date: { type: 'string', description: 'YYYY-MM-DD' },
-                        start_time: { type: ['string', 'null'], description: 'HH:MM 24-hour' },
+                        activity_date: { type: 'string', description: 'YYYY-MM-DD (departure date for a travel leg)' },
+                        start_time: { type: ['string', 'null'], description: 'HH:MM 24-hour (departure time for a travel leg)' },
                         location: { type: ['string', 'null'] },
-                        details: { type: ['string', 'null'] }
+                        details: { type: ['string', 'null'] },
+                        arrival_date: { type: ['string', 'null'], description: 'Travel legs only: YYYY-MM-DD local arrival date' },
+                        arrival_time: { type: ['string', 'null'], description: 'Travel legs only: HH:MM 24-hour local arrival time' },
+                        arrival_location: { type: ['string', 'null'], description: 'Travel legs only: arrival city and airport/station, e.g. "Lisbon (LIS)"' }
                     },
                     required: ['activity_type', 'activity_name', 'activity_date']
                 }
@@ -148,7 +152,8 @@ function findArrayOfShape(node, requiredKeys, depth = 0) {
 
 function normalizeExtraction(raw) {
     const booking = findObjectWithKeys(raw, ['accommodation_type', 'vendor_name']) || {};
-    const itinerary_segments = findArrayOfShape(raw, ['activity_type', 'activity_date']) || [];
+    // Each travel leg's arrival is offered as its own itinerary item.
+    const itinerary_segments = withArrivalSegments(findArrayOfShape(raw, ['activity_type', 'activity_date']) || []);
     const expense_items = findArrayOfShape(raw, ['category', 'amount']) || [];
     return { booking, itinerary_segments, expense_items };
 }
