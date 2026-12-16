@@ -41,6 +41,9 @@
     estimateBtn.addEventListener('click', async function () {
         var start = document.getElementById('startEstimate').value;
         var end = document.getElementById('endEstimate').value;
+        var modeSelect = document.getElementById('travelModeEstimate');
+        var mode = modeSelect ? modeSelect.value : 'driving';
+        var modeLabel = mode === 'walking' ? 'Walking' : 'Driving';
         var wrapper = document.getElementById('driveTimeResultWrapper');
         var result = document.getElementById('driveTimeResult');
 
@@ -50,15 +53,15 @@
         var response = await fetch('/trips/' + encodeURIComponent(estimateBtn.getAttribute('data-trip-id')) + '/estimate-drive-time', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ start: start, end: end })
+            body: JSON.stringify({ start: start, end: end, mode: mode })
         });
         var data = await response.json();
 
         if (data.duration) {
-            result.innerText = 'Estimated Driving Time: ' + data.duration;
+            result.innerText = 'Estimated ' + modeLabel + ' Time: ' + data.duration;
             useEstimateBtn.dataset.duration = data.duration;
         } else {
-            result.innerText = '❌ Unable to calculate driving time.';
+            result.innerText = '❌ Unable to calculate ' + modeLabel.toLowerCase() + ' time.';
         }
         wrapper.style.display = 'block';
     });

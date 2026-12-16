@@ -23,6 +23,7 @@ const { visibleItemsWhere, canChangeItem, ownerForNewItem, splitItems } = requir
 const { aiLimiter, mapsLimiter, activityCardsLimiter } = require('../middleware/rateLimits');
 const viator = require('../controllers/viator');
 const schedule = require('../controllers/tripSchedule');
+const dayMap = require('../controllers/dayMap');
 require('dotenv').config();
 
 // Expense currency is free-typed (with a datalist of common codes), so
@@ -1095,6 +1096,7 @@ async function renderDayItinerary(req, res, trip) {
         selectedDateFormatted: `Day ${selectedDay}`,
         unscheduled: true,
         dayQuery: `day=${selectedDay}`,
+        dayMapJson: dayMap.jsonForScript({ stops: dayMap.mapStops(activities), destination: dayDetail.place || null }),
         apiKey: process.env.GOOGLE_API_KEY
     });
 }
@@ -1214,6 +1216,7 @@ router.get('/:trip_id/itinerary', async (req, res) => {
             openEnded: false,
             selectedDay: null,
             dayQuery: `date=${selectedDate}`,
+            dayMapJson: dayMap.jsonForScript({ stops: dayMap.mapStops(activitiesResult), destination: dayDetail.place || null }),
             apiKey: process.env.GOOGLE_API_KEY
         });
     } catch (err) {
@@ -1287,11 +1290,14 @@ router.get('/:trip_id/activities/cards', activityCardsLimiter, async (req, res) 
 router.post('/:trip_id/itinerary/add', async (req, res) => {
     const { trip_id } = req.params;
     const { activity_type, activity_name, start_time, duration, location, details } = req.body;
+    // Set when a Places suggestion was picked for the location (placesAutocomplete.js).
+    const coords = location ? dayMap.parseCoords({ lat: req.body.location_lat, lng: req.body.location_lng, place_id: req.body.location_place_id }) : null;
+    const coordValues = coords ? [coords.lat, coords.lng, coords.place_id] : [null, null, null];
 
     const sql = `
         INSERT INTO itinerary
-        (trip_id, activity_type, activity_name, activity_date, day_number, start_time, duration, location, details)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (trip_id, activity_type, activity_name, activity_date, day_number, start_time, duration, location, details, lat, lng, place_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
     try {
@@ -1317,13 +1323,13 @@ router.post('/:trip_id/itinerary/add', async (req, res) => {
         }
         if (decision && decision.type === 'update') {
             await db.query(
-                `UPDATE itinerary SET activity_type = ?, activity_name = ?, activity_date = ?, day_number = ?, start_time = ?, duration = ?, location = ?, details = ?
+                `UPDATE itinerary SET activity_type = ?, activity_name = ?, activity_date = ?, day_number = ?, start_time = ?, duration = ?, location = ?, details = ?, lat = ?, lng = ?, place_id = ?
                  WHERE activity_id = ? AND trip_id = ?`,
-                [activity_type, activity_name, activity_date, day_number, start_time || null, duration || null, location || null, details || null, decision.id, trip_id]
+                [activity_type, activity_name, activity_date, day_number, start_time || null, duration || null, location || null, details || null, ...coordValues, decision.id, trip_id]
             );
             return res.redirect(`/trips/${trip_id}/itinerary?${back}`);
         }
-        await db.query(sql, [trip_id, activity_type, activity_name, activity_date, day_number, start_time, duration, location, details]);
+        await db.query(sql, [trip_id, activity_type, activity_name, activity_date, day_number, start_time, duration, location, details, ...coordValues]);
         console.log("✅ Activity added successfully");
         res.redirect(`/trips/${trip_id}/itinerary?${back}`);
     } catch (err) {
@@ -1336,19 +1342,61 @@ router.post('/:trip_id/itinerary/add', async (req, res) => {
 router.post('/:trip_id/itinerary/update/:activity_id', async (req, res) => {
     const { trip_id, activity_id } = req.params;
     const { activity_type, activity_name, start_time, location, details } = req.body;
+    const coords = location ? dayMap.parseCoords({ lat: req.body.location_lat, lng: req.body.location_lng, place_id: req.body.location_place_id }) : null;
 
+    // New coordinates when a Places suggestion was picked; otherwise the saved
+    // ones stay only while the location text is unchanged. The coordinate
+    // columns come before location in SET because MySQL assigns left to right,
+    // so "location <=> ?" still compares against the old text.
     const updateSql = `
       UPDATE itinerary
-      SET activity_type = ?, activity_name = ?, start_time = ?, location = ?, details = ?
+      SET lat = CASE WHEN ? IS NOT NULL THEN ? WHEN location <=> ? THEN lat ELSE NULL END,
+          lng = CASE WHEN ? IS NOT NULL THEN ? WHEN location <=> ? THEN lng ELSE NULL END,
+          place_id = CASE WHEN ? IS NOT NULL THEN ? WHEN location <=> ? THEN place_id ELSE NULL END,
+          activity_type = ?, activity_name = ?, start_time = ?, location = ?, details = ?
       WHERE trip_id = ? AND activity_id = ?
     `;
+    const lat = coords ? coords.lat : null;
+    const lng = coords ? coords.lng : null;
+    const placeId = coords ? coords.place_id : null;
+    const loc = location || null;
 
     try {
-        await db.query(updateSql, [activity_type, activity_name, start_time, location, details, trip_id, activity_id]);
+        await db.query(updateSql, [
+            lat, lat, loc,
+            lng, lng, loc,
+            // A picked place with no id still replaces the old id.
+            lat, placeId, loc,
+            activity_type, activity_name, start_time, location, details, trip_id, activity_id
+        ]);
         res.redirect(`/trips/${trip_id}/itinerary?${itineraryDayQuery(req.query)}`);
     } catch (err) {
         console.error("❌ Failed to update activity:", err);
         res.status(500).send("❌ Failed to update activity.");
+    }
+});
+
+// The day map looked up an item's location (Places) and saves where it is,
+// so the next visit doesn't look it up again. Only fills in an item that has
+// no coordinates yet and whose location is still the text that was looked
+// up. Editors only (viewers are stopped by the router.param guard).
+router.post('/:trip_id/itinerary/:activity_id/coords', async (req, res) => {
+    const { trip_id, activity_id } = req.params;
+    const coords = dayMap.parseCoords(req.body || {});
+    const location = typeof req.body?.location === 'string' ? req.body.location.trim() : '';
+    if (!/^\d+$/.test(activity_id) || !coords || !location) {
+        return res.status(400).json({ error: 'Missing coordinates or location.' });
+    }
+    try {
+        const [result] = await db.query(
+            `UPDATE itinerary SET lat = ?, lng = ?, place_id = ?
+             WHERE trip_id = ? AND activity_id = ? AND lat IS NULL AND TRIM(location) = ?`,
+            [coords.lat, coords.lng, coords.place_id, trip_id, activity_id, location]
+        );
+        res.json({ saved: result.affectedRows > 0 });
+    } catch (err) {
+        console.error("❌ Failed to save activity coordinates:", err);
+        res.status(500).json({ error: 'Failed to save coordinates.' });
     }
 });
 
@@ -1369,6 +1417,8 @@ router.post('/:trip_id/itinerary/delete/:activity_id', async (req, res) => {
 
 router.post('/:trip_id/estimate-drive-time', mapsLimiter, async (req, res) => {
     const { start, end } = req.body;
+    // Only modes the widget offers; anything else falls back to driving.
+    const mode = req.body.mode === 'walking' ? 'walking' : 'driving';
     // GOOGLE_API_KEY is restricted by HTTP referrer for the client-side Maps
     // JS/Places Autocomplete embedded in page source - that restriction makes
     // Google reject it for this server-to-server call, which never carries a
@@ -1381,7 +1431,7 @@ router.post('/:trip_id/estimate-drive-time', mapsLimiter, async (req, res) => {
     }
 
     try {
-        const apiUrl = `https://maps.googleapis.com/maps/api/distancematrix/json?origins=${encodeURIComponent(start)}&destinations=${encodeURIComponent(end)}&key=${apiKey}`;
+        const apiUrl = `https://maps.googleapis.com/maps/api/distancematrix/json?origins=${encodeURIComponent(start)}&destinations=${encodeURIComponent(end)}&mode=${mode}&key=${apiKey}`;
 
         console.log(`🌐 Request URL: ${apiUrl}`);  // ✅ Debug: View the exact request being sent
 

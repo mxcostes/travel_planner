@@ -78,8 +78,12 @@
                                     </div>
                                 </div>
 
-                                <input type="text" class="form-control mb-2" name="location" id="locationInput" data-places-autocomplete
+                                <input type="text" class="form-control mb-2" name="location" id="locationInput" data-places-autocomplete data-place-coords
                                     placeholder="Location">
+                                <%# Filled by placesAutocomplete.js when a suggestion is picked, for the day map. %>
+                                <input type="hidden" name="location_lat">
+                                <input type="hidden" name="location_lng">
+                                <input type="hidden" name="location_place_id">
                                 <textarea class="form-control mb-2" name="details" placeholder="Details"></textarea>
                                 <button type="submit" class="btn btn-primary w-100">Add Activity</button>
                             </form>
@@ -222,6 +226,33 @@
                         </div>
                     </div>
 
+                    <!-- Day map (public/js/dayMap.js): the day's located items, numbered in
+                         order, with the route between them. Loads only when opened. -->
+                    <div class="text-center mb-2">
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="day-map-toggle"
+                            data-bs-toggle="collapse" data-bs-target="#day-map-panel" aria-expanded="false" aria-controls="day-map-panel">
+                            <i class="bi bi-map"></i> Map this day
+                        </button>
+                    </div>
+                    <div class="collapse mb-3" id="day-map-panel" data-trip-id="<%= trip.trip_id %>" data-can-edit="<%= tripRole !== 'viewer' ? '1' : '' %>">
+                        <div class="card">
+                            <div class="d-flex justify-content-between align-items-center px-2 py-1 border-bottom">
+                                <span class="small text-muted" id="day-map-status">Loading map…</span>
+                                <div class="btn-group btn-group-sm" role="group" aria-label="Travel mode">
+                                    <input type="radio" class="btn-check" name="day-map-mode" id="day-map-walk" value="WALKING" checked>
+                                    <label class="btn btn-outline-secondary" for="day-map-walk" title="Walking">🚶</label>
+                                    <input type="radio" class="btn-check" name="day-map-mode" id="day-map-transit" value="TRANSIT">
+                                    <label class="btn btn-outline-secondary" for="day-map-transit" title="Transit">🚇</label>
+                                    <input type="radio" class="btn-check" name="day-map-mode" id="day-map-drive" value="DRIVING">
+                                    <label class="btn btn-outline-secondary" for="day-map-drive" title="Driving">🚗</label>
+                                </div>
+                            </div>
+                            <div id="day-map" class="day-map"></div>
+                            <ol id="day-map-legs" class="day-map-legs small mb-0"></ol>
+                        </div>
+                    </div>
+                    <script type="application/json" id="day-map-data"><%- dayMapJson %></script>
+
                     <!-- Activities List -->
                     <div class="list-group overflow-auto" style="height: 400px;">
                         <% const activitiesLink = dayDestination && affiliates.activities(dayDestination); %>
@@ -280,7 +311,10 @@
                                         <input type="time" name="start_time" value="<%= activity.start_time %>"
                                             class="form-control mb-2" required />
                                         <input type="text" name="location" value="<%= activity.location %>"
-                                            class="form-control mb-2" />
+                                            class="form-control mb-2" data-places-autocomplete data-place-coords />
+                                        <input type="hidden" name="location_lat">
+                                        <input type="hidden" name="location_lng">
+                                        <input type="hidden" name="location_place_id">
                                         <textarea name="details"
                                             class="form-control mb-2"><%= activity.details %></textarea>
                                         <button type="submit" class="btn btn-success btn-sm">Save</button>
@@ -392,7 +426,11 @@
             </div>
         </div>
         <div class="drive-time-widget p-3 bg-light shadow rounded">
-            <h5>Estimate Driving Time</h5>
+            <h5>Estimate Travel Time</h5>
+            <select class="form-select mb-2" id="travelModeEstimate" aria-label="Travel mode">
+                <option value="driving" selected>Driving</option>
+                <option value="walking">Walking</option>
+            </select>
             <input type="text" class="form-control mb-2" id="startEstimate" data-places-autocomplete placeholder="Start Location">
             <input type="text" class="form-control mb-2" id="endEstimate" data-places-autocomplete placeholder="End Location">
             <button id="estimateTimeBtn" class="btn btn-primary w-100 mb-2" data-trip-id="<%= trip.trip_id %>">Estimate Time</button>
@@ -417,6 +455,7 @@
         <script src="/js/placesAutocomplete.js?v=<%= assetVersion %>"></script>
         <script src="/js/dayBar.js?v=<%= assetVersion %>"></script>
         <script src="/js/itinerary.js?v=<%= assetVersion %>"></script>
+        <script src="/js/dayMap.js?v=<%= assetVersion %>"></script>
         <script src="/js/popovers.js?v=<%= assetVersion %>"></script>
         
         
