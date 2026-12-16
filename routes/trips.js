@@ -1367,7 +1367,8 @@ router.post('/:trip_id/itinerary/update/:activity_id', async (req, res) => {
             lng, lng, loc,
             // A picked place with no id still replaces the old id.
             lat, placeId, loc,
-            activity_type, activity_name, start_time, location, details, trip_id, activity_id
+            // A cleared time saves as no time (TIME rejects '').
+            activity_type, activity_name, start_time || null, location, details, trip_id, activity_id
         ]);
         res.redirect(`/trips/${trip_id}/itinerary?${itineraryDayQuery(req.query)}`);
     } catch (err) {

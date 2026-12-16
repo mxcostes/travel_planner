@@ -329,8 +329,9 @@
                                         </select>
                                         <input type="text" name="activity_name" value="<%= activity.activity_name %>"
                                             class="form-control mb-2" required />
+                                        <%# Optional: an item can be saved without a time. %>
                                         <input type="time" name="start_time" value="<%= activity.start_time %>"
-                                            class="form-control mb-2" required />
+                                            class="form-control mb-2" aria-label="Start time (optional)" />
                                         <input type="text" name="location" value="<%= activity.location %>"
                                             class="form-control mb-2" data-places-autocomplete data-place-coords />
                                         <input type="hidden" name="location_lat">
@@ -354,7 +355,7 @@
                                                 <%= activity.activity_name %>
                                             </strong> - <%= activity.formattedActivityDate %>
                                                 <p>
-                                                    <%= activity.start_time %> | <%= activity.location %>
+                                                    <%= [activity.start_time, activity.location].filter(Boolean).join(' | ') %>
                                                 </p>
                                                 <% if (activity.duration) { %>
                                                     <p>Duration: <%= activity.duration %>
