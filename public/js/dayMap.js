@@ -1,0 +1,378 @@
+// Itinerary page: the day map. Pins the day's items that have a location,
+// numbered in the day's order (controllers/dayMap.js mapStops), and draws the
+// route between them with the time each leg takes. Nothing loads until the
+// map is opened. Items with a location but no saved coordinates are looked up
+// with Places once and, for editors, saved back so the next visit skips it.
+// Needs the Maps JS API (libraries=places); without it the panel says so.
+(function () {
+    var panel = document.getElementById('day-map-panel');
+    var dataEl = document.getElementById('day-map-data');
+    if (!panel || !dataEl) return;
+
+    var OPEN_KEY = 'kosmos.dayMapOpen';
+    var MODE_KEY = 'kosmos.dayMapMode';
+    var MAX_WAYPOINTS = 25;
+
+    var data;
+    try { data = JSON.parse(dataEl.textContent) || {}; } catch (e) { data = {}; }
+    var stops = Array.isArray(data.stops) ? data.stops : [];
+    var tripId = panel.getAttribute('data-trip-id');
+    var canEdit = panel.getAttribute('data-can-edit') === '1';
+
+    var statusEl = document.getElementById('day-map-status');
+    var legsEl = document.getElementById('day-map-legs');
+    var mapEl = document.getElementById('day-map');
+
+    var map = null;
+    var located = [];       // stops with a position, in day order
+    var routeLayer = null;  // DirectionsRenderer(s) or a fallback Polyline
+    var routeRun = 0;       // ignores routes that finish after the mode changed
+
+    function setStatus(text) { statusEl.textContent = text; }
+
+    // Google calls this when it rejects the key (e.g. a site not on its
+    // referrer list); Places callbacks then never fire, so say so here.
+    var authFailed = false;
+    var priorAuthFailure = window.gm_authFailure;
+    window.gm_authFailure = function () {
+        authFailed = true;
+        setStatus('Google Maps rejected this site\'s API key, so the map can\'t load.');
+        if (typeof priorAuthFailure === 'function') priorAuthFailure();
+    };
+
+    function mapsReady() {
+        return window.google && google.maps && google.maps.Map && google.maps.places;
+    }
+
+    function clearLegs() { legsEl.innerHTML = ''; }
+
+    function addLeg(text, muted) {
+        var li = document.createElement('li');
+        li.textContent = text;
+        if (muted) li.className = 'text-muted';
+        legsEl.appendChild(li);
+    }
+
+    function stopLabel(stop) {
+        return (stop.time ? stop.time + ' ' : '') + stop.name;
+    }
+
+    // ---- Finding positions ---------------------------------------------
+
+    // Look-ups lean towards where the day is (an item already placed, else
+    // the day's destination) so a bare "Pantheon" finds the one in town.
+    function lookUp(service, stop, near) {
+        return new Promise(function (resolve) {
+            var request = { query: stop.location, fields: ['place_id', 'geometry'] };
+            if (near) request.locationBias = { center: near, radius: 30000 };
+            service.findPlaceFromQuery(request, function (results, status) {
+                var place = status === google.maps.places.PlacesServiceStatus.OK && results && results[0];
+                var at = place && place.geometry && place.geometry.location;
+                resolve(at ? { lat: at.lat(), lng: at.lng(), placeId: place.place_id || null } : null);
+            });
+        });
+    }
+
+    function findNear(service) {
+        var placed = stops.filter(function (s) { return s.lat != null && s.lng != null; })[0];
+        if (placed) return Promise.resolve({ lat: Number(placed.lat), lng: Number(placed.lng) });
+        if (!data.destination) return Promise.resolve(null);
+        return lookUp(service, { location: data.destination }, null).then(function (found) {
+            return found ? { lat: found.lat, lng: found.lng } : null;
+        });
+    }
+
+    function saveBack(stop) {
+        if (!canEdit || !stop.id) return;
+        fetch('/trips/' + encodeURIComponent(tripId) + '/itinerary/' + encodeURIComponent(stop.id) + '/coords', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ lat: stop.lat, lng: stop.lng, place_id: stop.placeId, location: stop.location })
+        }).catch(function () { /* the map still works; it looks up again next time */ });
+    }
+
+    function locateAll() {
+        var service = new google.maps.places.PlacesService(map);
+        var needed = stops.filter(function (s) { return (s.lat == null || s.lng == null) && s.location; });
+        if (!needed.length) return Promise.resolve();
+        return findNear(service).then(function (near) {
+            return Promise.all(needed.map(function (stop) {
+                return lookUp(service, stop, near).then(function (found) {
+                    if (found) {
+                        stop.lat = found.lat;
+                        stop.lng = found.lng;
+                        stop.placeId = found.placeId;
+                        saveBack(stop);
+                    } else {
+                        stop.notFound = true;
+                    }
+                });
+            }));
+        });
+    }
+
+    function centerOnDestination() {
+        if (!data.destination) return;
+        new google.maps.places.PlacesService(map).findPlaceFromQuery(
+            { query: data.destination, fields: ['geometry'] },
+            function (results, status) {
+                var g = status === google.maps.places.PlacesServiceStatus.OK && results && results[0] && results[0].geometry;
+                if (!g) return;
+                if (g.viewport) map.fitBounds(g.viewport);
+                else { map.setCenter(g.location); map.setZoom(13); }
+            }
+        );
+    }
+
+    // ---- Pins -------------------------------------------------------------
+
+    function addMarkers() {
+        var info = new google.maps.InfoWindow();
+        var bounds = new google.maps.LatLngBounds();
+        located.forEach(function (stop, i) {
+            var position = { lat: Number(stop.lat), lng: Number(stop.lng) };
+            var marker = new google.maps.Marker({
+                map: map,
+                position: position,
+                label: { text: String(i + 1), color: '#fff', fontWeight: '600' },
+                title: stopLabel(stop)
+            });
+            marker.addListener('click', function () {
+                var box = document.createElement('div');
+                var title = document.createElement('strong');
+                title.textContent = stopLabel(stop);
+                box.appendChild(title);
+                if (stop.location) {
+                    var where = document.createElement('div');
+                    where.className = 'small text-muted';
+                    where.textContent = stop.location;
+                    box.appendChild(where);
+                }
+                var link = document.createElement('a');
+                link.target = '_blank';
+                link.rel = 'noopener';
+                link.className = 'small';
+                link.textContent = 'Open in Google Maps';
+                link.href = 'https://www.google.com/maps/search/?api=1&query=' +
+                    encodeURIComponent(stop.location || (position.lat + ',' + position.lng)) +
+                    (stop.placeId ? '&query_place_id=' + encodeURIComponent(stop.placeId) : '');
+                box.appendChild(document.createElement('br'));
+                box.appendChild(link);
+                info.setContent(box);
+                info.open({ map: map, anchor: marker });
+            });
+            bounds.extend(position);
+        });
+        if (located.length === 1) {
+            map.setCenter(bounds.getCenter());
+            map.setZoom(15);
+        } else {
+            map.fitBounds(bounds, 40);
+        }
+    }
+
+    // ---- Route ------------------------------------------------------------
+
+    function clearRoute() {
+        if (!routeLayer) return;
+        (Array.isArray(routeLayer) ? routeLayer : [routeLayer]).forEach(function (layer) { layer.setMap(null); });
+        routeLayer = null;
+    }
+
+    function modeWord(mode) {
+        return { WALKING: 'walk', TRANSIT: 'by transit', DRIVING: 'drive' }[mode] || '';
+    }
+
+    function legText(from, to, leg, mode) {
+        return (located.indexOf(from) + 1) + ' → ' + (located.indexOf(to) + 1) + ': ' +
+            leg.duration.text + ' ' + modeWord(mode) + ' (' + leg.distance.text + ')';
+    }
+
+    function point(stop) { return { lat: Number(stop.lat), lng: Number(stop.lng) }; }
+
+    function request(service, from, to, mode, waypoints) {
+        return new Promise(function (resolve) {
+            service.route({
+                origin: point(from),
+                destination: point(to),
+                waypoints: waypoints || [],
+                travelMode: mode
+            }, function (result, status) {
+                resolve(status === 'OK' ? result : { failed: status });
+            });
+        });
+    }
+
+    function render(result) {
+        return new google.maps.DirectionsRenderer({
+            map: map,
+            directions: result,
+            suppressMarkers: true,
+            preserveViewport: true,
+            polylineOptions: { strokeColor: '#0d6efd', strokeOpacity: 0.8, strokeWeight: 5 }
+        });
+    }
+
+    // Straight dashed lines when no route can be had (no Directions access,
+    // or no route for that mode, e.g. across water).
+    function drawFallback(reason) {
+        clearRoute();
+        routeLayer = new google.maps.Polyline({
+            map: map,
+            path: located.map(point),
+            strokeOpacity: 0,
+            icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 0.7, scale: 3 }, offset: '0', repeat: '14px' }]
+        });
+        clearLegs();
+        addLeg(reason === 'REQUEST_DENIED'
+            ? 'Travel times are unavailable (the Directions API is not enabled for this key).'
+            : 'No ' + modeWord(currentMode()).replace('by ', '') + ' route found between these stops.', true);
+    }
+
+    function currentMode() {
+        var checked = document.querySelector('input[name="day-map-mode"]:checked');
+        return checked ? checked.value : 'WALKING';
+    }
+
+    function drawRoute() {
+        clearRoute();
+        clearLegs();
+        if (located.length < 2) return;
+        var run = ++routeRun;
+        var mode = currentMode();
+        var service = new google.maps.DirectionsService();
+
+        // Walking and driving take one request with waypoints; transit allows
+        // no waypoints, so it is asked leg by leg.
+        var chunks = [];
+        if (mode === 'TRANSIT') {
+            for (var i = 0; i < located.length - 1; i++) chunks.push(located.slice(i, i + 2));
+        } else {
+            for (var j = 0; j < located.length - 1; j += MAX_WAYPOINTS + 1) {
+                chunks.push(located.slice(j, j + MAX_WAYPOINTS + 2));
+            }
+        }
+
+        setStatus('Finding the route…');
+        Promise.all(chunks.map(function (chunk) {
+            var middle = chunk.slice(1, -1).map(function (s) { return { location: point(s), stopover: true }; });
+            return request(service, chunk[0], chunk[chunk.length - 1], mode, middle)
+                .then(function (result) { return { chunk: chunk, result: result }; });
+        })).then(function (done) {
+            if (run !== routeRun) return;
+            var failed = done.filter(function (d) { return d.result.failed; });
+            if (failed.length === done.length) {
+                drawFallback(failed[0].result.failed);
+                setStatus(summary());
+                return;
+            }
+            routeLayer = [];
+            clearLegs();
+            var totalSeconds = 0;
+            done.forEach(function (d) {
+                if (d.result.failed) {
+                    addLeg((located.indexOf(d.chunk[0]) + 1) + ' → ' + (located.indexOf(d.chunk[d.chunk.length - 1]) + 1) +
+                        ': no ' + modeWord(mode).replace('by ', '') + ' route found', true);
+                    return;
+                }
+                routeLayer.push(render(d.result));
+                d.result.routes[0].legs.forEach(function (leg, k) {
+                    totalSeconds += leg.duration.value;
+                    addLeg(legText(d.chunk[k], d.chunk[k + 1], leg, mode));
+                });
+            });
+            setStatus(summary(totalSeconds));
+        });
+    }
+
+    function summary(travelSeconds) {
+        var missing = stops.filter(function (s) { return s.lat == null || s.lng == null; });
+        var text = located.length + (located.length === 1 ? ' stop' : ' stops');
+        if (travelSeconds) {
+            var mins = Math.round(travelSeconds / 60);
+            text += ' · ' + (mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min' : mins + ' min') + ' travelling';
+        }
+        if (missing.length) {
+            text += ' · not found: ' + missing.map(function (s) { return s.name; }).join(', ');
+        }
+        return text;
+    }
+
+    // ---- Opening ----------------------------------------------------------
+
+    var started = false;
+    function start() {
+        if (started) return;
+        started = true;
+        if (authFailed) {
+            window.gm_authFailure();
+            mapEl.classList.add('d-none');
+            return;
+        }
+        if (!mapsReady()) {
+            setStatus('The map could not load.');
+            mapEl.classList.add('d-none');
+            return;
+        }
+        map = new google.maps.Map(mapEl, {
+            center: { lat: 20, lng: 0 },
+            zoom: 2,
+            mapTypeControl: false,
+            streetViewControl: false,
+            fullscreenControl: true,
+            clickableIcons: true
+        });
+
+        if (stops.length === 0) {
+            setStatus('Add a location to this day\'s activities to see them here.');
+            centerOnDestination();
+            return;
+        }
+
+        setStatus('Finding places…');
+        locateAll().then(function () {
+            located = stops.filter(function (s) { return s.lat != null && s.lng != null; });
+            if (located.length === 0) {
+                setStatus('Couldn\'t find this day\'s locations on the map.');
+                centerOnDestination();
+                return;
+            }
+            addMarkers();
+            setStatus(summary());
+            drawRoute();
+        });
+    }
+
+    // Travel mode, remembered across days.
+    var savedMode = null;
+    try { savedMode = localStorage.getItem(MODE_KEY); } catch (e) { /* private mode */ }
+    if (savedMode) {
+        var radio = document.querySelector('input[name="day-map-mode"][value="' + savedMode + '"]');
+        if (radio) radio.checked = true;
+    }
+    document.querySelectorAll('input[name="day-map-mode"]').forEach(function (radio) {
+        radio.addEventListener('change', function () {
+            try { localStorage.setItem(MODE_KEY, currentMode()); } catch (e) { /* ignore */ }
+            if (map && located.length > 1) drawRoute();
+        });
+    });
+
+    // Open or closed, remembered across days, so paging through a trip keeps the map up.
+    panel.addEventListener('shown.bs.collapse', function () {
+        try { localStorage.setItem(OPEN_KEY, '1'); } catch (e) { /* ignore */ }
+        start();
+    });
+    panel.addEventListener('hidden.bs.collapse', function () {
+        try { localStorage.removeItem(OPEN_KEY); } catch (e) { /* ignore */ }
+    });
+
+    var wasOpen = false;
+    try { wasOpen = localStorage.getItem(OPEN_KEY) === '1'; } catch (e) { /* ignore */ }
+    if (wasOpen) {
+        panel.classList.add('show');
+        var toggle = document.getElementById('day-map-toggle');
+        if (toggle) toggle.setAttribute('aria-expanded', 'true');
+        if (document.readyState === 'complete') start();
+        else window.addEventListener('load', start);
+    }
+})();

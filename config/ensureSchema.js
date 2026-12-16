@@ -47,6 +47,17 @@ const COLUMNS = [
         column: 'day_number',
         alter: `ALTER TABLE itinerary ADD COLUMN day_number smallint DEFAULT NULL`
     },
+    // Where an itinerary item is, for the day map (public/js/dayMap.js): from
+    // the Places suggestion picked on the form, or looked up once by the map
+    // and saved back. NULL until then; location stays the text shown.
+    {
+        table: 'itinerary',
+        column: 'lat',
+        alter: `ALTER TABLE itinerary
+            ADD COLUMN lat decimal(9,6) DEFAULT NULL,
+            ADD COLUMN lng decimal(9,6) DEFAULT NULL,
+            ADD COLUMN place_id varchar(255) DEFAULT NULL`
+    },
     // Stops of an unscheduled trip, by day: arrive on day N, leave the
     // morning of day M (NULL = until the next stop). Mapped onto dates the same
     // way as itinerary.day_number when the trip gets dates.

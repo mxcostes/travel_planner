@@ -1,0 +1,75 @@
+// Coordinates for itinerary items and the per-day map built from them
+// (public/js/dayMap.js). Kept apart from routes/trips.js so it can be tested
+// without a database.
+
+const PLACE_ID_MAX = 255;
+
+function toCoordinate(value, limit) {
+    if (value === undefined || value === null || String(value).trim() === '') return null;
+    const n = Number(value);
+    return Number.isFinite(n) && Math.abs(n) <= limit ? Math.round(n * 1e6) / 1e6 : null;
+}
+
+/**
+ * The coordinates a form or request sent, as { lat, lng, place_id }, or null
+ * when they are missing or out of range. Both lat and lng are needed; the
+ * Google place id is optional.
+ */
+function parseCoords(src = {}) {
+    const lat = toCoordinate(src.lat, 90);
+    const lng = toCoordinate(src.lng, 180);
+    if (lat === null || lng === null) return null;
+    const placeId = typeof src.place_id === 'string' ? src.place_id.trim() : '';
+    return {
+        lat,
+        lng,
+        place_id: placeId && placeId.length <= PLACE_ID_MAX && /^[\w-]+$/.test(placeId) ? placeId : null
+    };
+}
+
+/** "09:30:00" -> "09:30"; anything else -> null. */
+function shortTime(time) {
+    const m = /^(\d{1,2}):(\d{2})/.exec(String(time || ''));
+    return m ? `${m[1].padStart(2, '0')}:${m[2]}` : null;
+}
+
+/**
+ * The day's itinerary items that can go on the map - those with a location or
+ * saved coordinates - in the day's order (start time, untimed last), shaped
+ * for the page's JSON. Numbers on the map follow this order.
+ */
+function mapStops(activities = []) {
+    return activities
+        .map((a, index) => ({ a, index, time: shortTime(a.start_time) }))
+        .filter(({ a }) => (a.location && String(a.location).trim()) || (a.lat != null && a.lng != null))
+        .sort((x, y) => {
+            if (x.time && y.time && x.time !== y.time) return x.time < y.time ? -1 : 1;
+            if (!x.time !== !y.time) return x.time ? -1 : 1;
+            return x.index - y.index;
+        })
+        .map(({ a, time }) => {
+            const coords = parseCoords({ lat: a.lat, lng: a.lng, place_id: a.place_id });
+            return {
+                id: a.activity_id,
+                name: a.activity_name,
+                type: a.activity_type || null,
+                time,
+                location: a.location ? String(a.location).trim() : null,
+                lat: coords ? coords.lat : null,
+                lng: coords ? coords.lng : null,
+                placeId: coords ? coords.place_id : null
+            };
+        });
+}
+
+/** JSON safe to put inside a <script type="application/json"> element. */
+function jsonForScript(value) {
+    return JSON.stringify(value)
+        .replace(/</g, '\\u003c')
+        .replace(/>/g, '\\u003e')
+        .replace(/&/g, '\\u0026')
+        .replace(/\u2028/g, '\\u2028')
+        .replace(/\u2029/g, '\\u2029');
+}
+
+module.exports = { parseCoords, shortTime, mapStops, jsonForScript };

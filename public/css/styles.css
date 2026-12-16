@@ -341,3 +341,19 @@ a.activity-card:not(.card):hover { background-color: rgba(0, 0, 0, .03); }
 .activity-stop-summary::after { content: ""; flex-shrink: 0; width: .6rem; height: .6rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin-top: -.3rem; opacity: .6; transition: transform .15s ease; }
 .activity-stop:not([open]) > .activity-stop-summary::after { transform: rotate(-45deg); margin-top: 0; }
 .activity-stop-summary:hover h5 { text-decoration: underline; }
+
+/* Itinerary day map (public/js/dayMap.js). */
+.day-map {
+    height: 360px;
+    width: 100%;
+}
+
+.day-map-legs {
+    padding: 0.5rem 0.75rem 0.5rem 2rem;
+    max-height: 9rem;
+    overflow-y: auto;
+}
+
+.day-map-legs:empty {
+    display: none;
+}
