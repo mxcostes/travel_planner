@@ -30,6 +30,14 @@
                 <%- include('../partials/booking_duplicates', { duplicates: duplicates, showTrip: true, discardFormId: 'discardImportForm' }) %>
 
 
+                <% if (yearAdjusted && yearAdjustedTrip) { %>
+                    <div class="alert alert-info small">
+                        The email's dates looked a year <%= yearAdjusted > 0 ? 'early' : 'late' %> for
+                        <strong><%= yearAdjustedTrip.trip_name %></strong>, so they've been moved to
+                        <%= yearAdjusted > 0 ? 'the next' : 'the previous' %> year and that trip is picked below. Check them before saving.
+                    </div>
+                <% } %>
+
                 <% if (noMatchingTrip) { %>
                     <div class="alert alert-warning d-flex justify-content-between align-items-center" id="noTripMatchAlert">
                         <span>None of your trips cover these dates. Want to create a new trip for this booking?</span>
@@ -42,7 +50,7 @@
                     <select class="form-select" id="trip_choice" name="trip_choice" required>
                         <option value="">Select a trip</option>
                         <% trips.forEach(function(trip) { %>
-                            <option value="<%= trip.trip_id %>"><%= trip.trip_name %></option>
+                            <option value="<%= trip.trip_id %>"<%= yearAdjustedTrip && yearAdjustedTrip.trip_id === trip.trip_id ? ' selected' : '' %>><%= trip.trip_name %></option>
                         <% }); %>
                         <option value="new">+ Create a new trip</option>
                     </select>

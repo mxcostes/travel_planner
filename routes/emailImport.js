@@ -7,6 +7,7 @@ const { PutObjectCommand } = require('@aws-sdk/client-s3');
 const uploadAny = require('../config/multerAny');
 const { extractBookingFromPdf, extractBookingFromText } = require('../controllers/bookingExtraction');
 const { insertBookingFromFields } = require('../controllers/bookingSave');
+const { fitExtractionToTrips } = require('../controllers/bookingDates');
 const { findBookingDuplicates } = require('../controllers/importDuplicates');
 
 // Bookings on every trip the user can add to, with the trip's name, for
@@ -156,7 +157,6 @@ router.get('/email-import/:import_id/review', async (req, res) => {
             return res.status(404).send("Import not found.");
         }
         const pendingImport = imports[0];
-        const extracted = pendingImport.extracted_data || {};
 
         const [trips] = await db.query(
             `SELECT t.trip_id, t.trip_name, t.start_date, t.end_date FROM trips t
@@ -164,6 +164,12 @@ router.get('/email-import/:import_id/review', async (req, res) => {
              WHERE s.user_id = ? ORDER BY t.start_date ASC`,
             [userId]
         );
+
+        // A forwarded email often gives dates without a year; if they land a
+        // year off one of the user's trips, move them into it and pick it.
+        const fitted = fitExtractionToTrips(pendingImport.extracted_data || {}, trips);
+        const extracted = fitted.extracted;
+        const yearAdjustedTrip = fitted.trip;
 
         const booking = extracted.booking || {};
         const toISODate = (d) => (d instanceof Date ? d.toISOString().split('T')[0] : d);
@@ -185,6 +191,8 @@ router.get('/email-import/:import_id/review', async (req, res) => {
             extractedData: JSON.stringify(extracted),
             trips,
             noMatchingTrip,
+            yearAdjusted: extracted.yearAdjusted || 0,
+            yearAdjustedTrip,
             apiKey: process.env.GOOGLE_API_KEY
         });
     } catch (err) {

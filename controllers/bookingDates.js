@@ -53,4 +53,25 @@ function fitExtractionToTrip(extracted, trip) {
     };
 }
 
-module.exports = { fitExtractionToTrip, yearOffset, shiftYear };
+/**
+ * For a document not scanned from a trip (a forwarded email): when no trip
+ * covers the booking's start but one would a year later (or earlier), the
+ * extraction moved into that trip and the trip it was moved for. Otherwise
+ * the extraction as it was and no trip.
+ */
+function fitExtractionToTrips(extracted, trips = []) {
+    const booking = extracted && extracted.booking;
+    if (!booking) return { extracted, trip: null };
+    const covered = trips.some((trip) => {
+        const tripStart = toDay(trip.start_date);
+        const tripEnd = toDay(trip.end_date);
+        const start = toDay(booking.start_date);
+        return tripStart !== null && tripEnd !== null && start !== null && start >= tripStart && start <= tripEnd;
+    });
+    if (covered) return { extracted, trip: null };
+    const trip = trips.find((t) => yearOffset(booking, t) !== 0);
+    if (!trip) return { extracted, trip: null };
+    return { extracted: fitExtractionToTrip(extracted, trip), trip };
+}
+
+module.exports = { fitExtractionToTrip, fitExtractionToTrips, yearOffset, shiftYear };
