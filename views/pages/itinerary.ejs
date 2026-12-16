@@ -234,7 +234,8 @@
                             <i class="bi bi-map"></i> Map this day
                         </button>
                     </div>
-                    <div class="collapse mb-3" id="day-map-panel" data-trip-id="<%= trip.trip_id %>" data-can-edit="<%= tripRole !== 'viewer' ? '1' : '' %>">
+                    <div class="collapse mb-3" id="day-map-panel" data-trip-id="<%= trip.trip_id %>" data-can-edit="<%= tripRole !== 'viewer' ? '1' : '' %>"
+                        data-date="<%= unscheduled ? '' : selectedDate %>" data-day="<%= unscheduled ? selectedDay : '' %>">
                         <div class="card">
                             <div class="d-flex justify-content-between align-items-center px-2 py-1 border-bottom">
                                 <span class="small text-muted" id="day-map-status">Loading map…</span>
@@ -249,6 +250,26 @@
                             </div>
                             <div id="day-map" class="day-map"></div>
                             <ol id="day-map-legs" class="day-map-legs small mb-0"></ol>
+                            <!-- Explore (public/js/dayExplore.js): Places near the map's view,
+                                 as pins and cards that can be added to this day. -->
+                            <div class="day-explore border-top p-2" id="day-explore">
+                                <div class="d-flex flex-wrap gap-1 mb-2" role="group" aria-label="Explore nearby">
+                                    <span class="small fw-semibold me-1 align-self-center">Explore nearby:</span>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-explore="restaurant">🍝 Food</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-explore="cafe">☕ Cafés</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-explore="tourist_attraction">📸 Sights</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-explore="museum">🏛️ Museums</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-explore="park">🌳 Parks</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-explore="bar">🍸 Nightlife</button>
+                                </div>
+                                <form class="input-group input-group-sm mb-2" id="day-explore-search">
+                                    <input type="search" class="form-control" id="day-explore-keyword" maxlength="80"
+                                        placeholder="Or search, e.g. gelato, rooftop bar" aria-label="Search nearby">
+                                    <button type="submit" class="btn btn-outline-primary">Search this area</button>
+                                </form>
+                                <p class="small text-muted mb-1" id="day-explore-status" aria-live="polite"></p>
+                                <div class="list-group list-group-flush day-explore-results" id="day-explore-results"></div>
+                            </div>
                         </div>
                     </div>
                     <script type="application/json" id="day-map-data"><%- dayMapJson %></script>
@@ -456,6 +477,7 @@
         <script src="/js/dayBar.js?v=<%= assetVersion %>"></script>
         <script src="/js/itinerary.js?v=<%= assetVersion %>"></script>
         <script src="/js/dayMap.js?v=<%= assetVersion %>"></script>
+        <script src="/js/dayExplore.js?v=<%= assetVersion %>"></script>
         <script src="/js/popovers.js?v=<%= assetVersion %>"></script>
         
         

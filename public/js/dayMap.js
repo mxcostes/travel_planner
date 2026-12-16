@@ -322,6 +322,9 @@
             fullscreenControl: true,
             clickableIcons: true
         });
+        // public/js/dayExplore.js searches around this map.
+        panel.dayMap = { map: map, stops: stops };
+        panel.dispatchEvent(new CustomEvent('daymap:ready', { detail: panel.dayMap }));
 
         if (stops.length === 0) {
             setStatus('Add a location to this day\'s activities to see them here.');
