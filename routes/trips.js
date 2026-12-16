@@ -14,6 +14,8 @@ const { findBookingDuplicates, findItineraryDuplicate, findExpenseDuplicate, fin
 const { duplicateDecision, renderDuplicatePrompt, takeUpload } = require('../controllers/duplicateCheck');
 const { computeSettleUp } = require('../controllers/settleUp');
 const { loadTripGaps, gapTouchesDate, toDay, dayToYmd } = require('../controllers/tripGaps');
+const { stayEventsForDay } = require('../controllers/lodgingSegments');
+const { fitExtractionToTrip } = require('../controllers/bookingDates');
 const destinations = require('../controllers/destinations');
 const axios = require('axios');
 const { checkTripAccess, checkExpensesAccess } = require('../middleware/tripAccess'); // Import middleware
@@ -1187,6 +1189,8 @@ router.get('/:trip_id/itinerary', async (req, res) => {
         const dayDetail = destinations.destinationDetailForDay(plan, selectedDate);
         const allGaps = await loadTripGaps(db, trip, plan);
         const dayGaps = [...allGaps.transport, ...allGaps.lodging].filter(gap => gapTouchesDate(gap, selectedDate));
+        // Check-in / check-out of the stays booked this day, shown in the day's list.
+        const stayEvents = stayEventsForDay(bookingsResult, selectedDate, activitiesResult);
 
         res.render('pages/itinerary', {
             activityCategories: viator.CATEGORIES, // filter chips on an empty day's activity cards
@@ -1198,6 +1202,7 @@ router.get('/:trip_id/itinerary', async (req, res) => {
             activities: activitiesResult,
             accommodations: accommodationsResult,
             bookings: bookingsResult,
+            stayEvents,
             tripGaps: dayGaps,
             // Where the traveller is that day (and how we know), shown under
             // the day's heading and used for the activity and car links.
@@ -1518,7 +1523,9 @@ router.post('/:trip_id/bookings/extract', aiLimiter, uploadMemory.single('bookin
         }
         const trip = tripResult[0];
 
-        const extracted = await extractBookingFromPdf(req.file.buffer);
+        // The trip's dates help read a date with no year; one still a year
+        // off the trip is moved into it (see controllers/bookingDates.js).
+        const extracted = fitExtractionToTrip(await extractBookingFromPdf(req.file.buffer, trip), trip);
 
         const key = Date.now() + '-' + req.file.originalname;
         await s3.send(new PutObjectCommand({
@@ -1535,6 +1542,7 @@ router.post('/:trip_id/bookings/extract', aiLimiter, uploadMemory.single('bookin
             trip,
             duplicates,
             booking: extracted.booking || {},
+            yearAdjusted: extracted.yearAdjusted || 0,
             extractedData: JSON.stringify(extracted),
             fileName: key,
             originalName: req.file.originalname,

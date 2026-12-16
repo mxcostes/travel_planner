@@ -24,6 +24,12 @@
             Pulled from <strong><%= originalName %></strong> automatically - check everything below before saving.
             Nothing has been added to <%= trip.trip_name %> yet.
         </p>
+        <% if (typeof yearAdjusted !== 'undefined' && yearAdjusted) { %>
+            <div class="alert alert-info small">
+                The document's dates looked a year <%= yearAdjusted > 0 ? 'early' : 'late' %> for this trip, so they've been
+                moved to <%= yearAdjusted > 0 ? 'the next' : 'the previous' %> year. Check them below.
+            </div>
+        <% } %>
 
         <div class="card p-3">
             <form action="/trips/<%= trip.trip_id %>/bookings/add-extracted" method="POST">

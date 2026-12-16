@@ -1,10 +1,9 @@
 // A scanned hotel/stay booking ("Lodging") should leave two things behind:
 //
-//   1. "Check in" / "Check out" itinerary items on its first and last day,
-//      offered on the extras review page like a flight's legs. The booking
-//      document rarely lists these as separate items, so they're made here
-//      from the booking itself (dates as the user saved them, times if the
-//      document gave them).
+//   1. "Check in" / "Check out" on its first and last day of the itinerary
+//      (stayEventsForDay). These are read from the booking each time rather
+//      than saved as itinerary items, so they follow the booking's dates; the
+//      times come from the scanned document when it gave them.
 //   2. A place, so the nights it covers count as where the traveller is
 //      staying (controllers/destinations.js). The address sometimes lands in
 //      start_location / end_location instead of location; lodgingPlace
@@ -28,38 +27,47 @@ function lodgingPlace(booking) {
     return realPlace(booking.location) || realPlace(booking.start_location) || realPlace(booking.end_location) || null;
 }
 
-const listed = (segments, date, pattern) =>
-    segments.some((s) => s && clean(s.activity_date) === date && pattern.test(clean(s.activity_name)));
-
-/**
- * segments plus "Check in" / "Check out" items for a lodging booking, unless
- * the document already listed them on those dates.
- * @param booking   { accommodation_type, vendor_name, start_date, end_date,
- *                    location, check_in_time, check_out_time, ... }
- */
-function withStaySegments(booking, segments = []) {
-    const list = Array.isArray(segments) ? segments.slice() : [];
-    if (!isLodging(booking)) return list;
-    const start = clean(booking.start_date);
-    const end = clean(booking.end_date);
-    if (!YMD.test(start)) return list;
-
-    const name = clean(booking.vendor_name) || 'your stay';
-    const place = lodgingPlace(booking);
-    const make = (verb, date, time) => ({
-        activity_type: 'Activity',
-        activity_name: `${verb} ${verb === 'Check in' ? 'at' : 'of'} ${name}`,
-        activity_date: date,
-        start_time: time,
-        location: place,
-        details: clean(booking.confirmation_number) ? `Confirmation ${clean(booking.confirmation_number)}` : null
-    });
-
-    if (!listed(list, start, /check.?in/i)) list.push(make('Check in', start, timeOf(booking.check_in_time)));
-    if (YMD.test(end) && end > start && !listed(list, end, /check.?out/i)) {
-        list.push(make('Check out', end, timeOf(booking.check_out_time)));
+// A booking date as 'YYYY-MM-DD': a string as given, or a DATE column that
+// mysql2 returned as a local-midnight Date.
+function ymdOf(value) {
+    if (value instanceof Date && !isNaN(value)) {
+        return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
     }
-    return list;
+    const text = clean(value).slice(0, 10);
+    return YMD.test(text) ? text : null;
 }
 
-module.exports = { isLodging, lodgingPlace, withStaySegments };
+function documentTime(booking, field) {
+    let data = booking && booking.extracted_data;
+    if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) { data = null; } }
+    return timeOf(data && data.booking && data.booking[field]);
+}
+
+/**
+ * The check-ins and check-outs on one day ('YYYY-MM-DD'), straight from the
+ * trip's stay bookings, so the itinerary shows them without anyone having to
+ * add them as items. Skipped when the day's own itinerary already has a
+ * check-in (or check-out) item, e.g. one saved from the scan review.
+ * -> [{ kind: 'check-in'|'check-out', name, time, location, booking_id }], by time.
+ */
+function stayEventsForDay(bookings = [], ymd, activities = []) {
+    const has = (pattern) => activities.some((a) => pattern.test(clean(a && a.activity_name)));
+    const events = [];
+    for (const b of bookings) {
+        if (!isLodging(b)) continue;
+        const start = ymdOf(b.start_date);
+        const end = ymdOf(b.end_date);
+        const name = clean(b.vendor_name) || 'your stay';
+        const base = { location: lodgingPlace(b), booking_id: b.booking_id };
+        if (start === ymd && !has(/check.?in/i)) {
+            events.push({ ...base, kind: 'check-in', name: `Check in at ${name}`, time: documentTime(b, 'check_in_time') });
+        }
+        if (end && start && end > start && end === ymd && !has(/check.?out/i)) {
+            events.push({ ...base, kind: 'check-out', name: `Check out of ${name}`, time: documentTime(b, 'check_out_time') });
+        }
+    }
+    // Check-outs (mornings) before check-ins; then by time when known.
+    return events.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'check-out' ? -1 : 1) || String(a.time || '').localeCompare(String(b.time || '')));
+}
+
+module.exports = { isLodging, lodgingPlace, stayEventsForDay, ymdOf };

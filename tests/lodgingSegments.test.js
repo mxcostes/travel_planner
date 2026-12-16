@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { lodgingPlace, withStaySegments } = require('../controllers/lodgingSegments');
+const { lodgingPlace, stayEventsForDay } = require('../controllers/lodgingSegments');
 const { buildTripPlan, destinationDetailForDay } = require('../controllers/destinations');
 const { findTripGaps, dayToYmd } = require('../controllers/tripGaps');
 
@@ -13,25 +13,6 @@ const hotel = {
     check_in_time: '15:00',
     check_out_time: '11:00'
 };
-
-test('a stay gets check-in and check-out items on its first and last day', () => {
-    assert.deepEqual(withStaySegments(hotel, []).map(s => [s.activity_name, s.activity_date, s.start_time, s.location]), [
-        ['Check in at Hotel Roma', '2027-03-02', '15:00', hotel.location],
-        ['Check out of Hotel Roma', '2027-03-05', '11:00', hotel.location]
-    ]);
-});
-
-test('check-in/out items the document already listed are not added twice', () => {
-    const doc = [{ activity_type: 'Activity', activity_name: 'Hotel check-in', activity_date: '2027-03-02' }];
-    const names = withStaySegments(hotel, doc).map(s => s.activity_name);
-    assert.deepEqual(names, ['Hotel check-in', 'Check out of Hotel Roma']);
-});
-
-test('only stays get them, and a stay with no end date gets just the check-in', () => {
-    assert.deepEqual(withStaySegments({ ...hotel, accommodation_type: 'Transportation' }, []), []);
-    const oneDay = withStaySegments({ ...hotel, end_date: null, check_in_time: null }, []);
-    assert.deepEqual(oneDay.map(s => [s.activity_name, s.start_time]), [['Check in at Hotel Roma', null]]);
-});
 
 test('a stay\'s place is read from location, else start or end location', () => {
     assert.equal(lodgingPlace(hotel), hotel.location);
@@ -50,7 +31,7 @@ test('a stay with its address in start_location still counts as where they sleep
     assert.deepEqual(gaps, [['2027-03-01', '2027-03-01', 'Palermo, Italy'], ['2027-03-05', '2027-03-07', 'Palermo, Italy']]);
 });
 
-test('saving a scanned stay fills its place and offers check-in/out items for review', async () => {
+test('saving a scanned stay with its address in start_location fills in location', async () => {
     // Stand-in for config/db: record the INSERT instead of running it.
     const dbPath = require.resolve('../config/db');
     const savePath = require.resolve('../controllers/bookingSave');
@@ -60,22 +41,35 @@ test('saving a scanned stay fills its place and offers check-in/out items for re
     delete require.cache[savePath];
     try {
         const { insertBookingFromFields } = require('../controllers/bookingSave');
-        const extracted = { booking: { ...hotel, location: null, start_location: 'Mondello, Palermo, PA, Italy' }, itinerary_segments: [], expense_items: [] };
+        const extracted = { booking: { ...hotel, location: null }, itinerary_segments: [], expense_items: [] };
         const result = await insertBookingFromFields(7, {
             accommodation_type: 'Lodging', vendor_name: 'Hotel Roma', start_date: '2027-03-02', end_date: '2027-03-06',
             location: '', start_location: 'Mondello, Palermo, PA, Italy', end_location: '', extracted_data: JSON.stringify(extracted)
         });
-        assert.deepEqual(result, { bookingId: 42, hasExtras: true, replaced: false });
-        const params = calls[0].params;
-        assert.equal(params[5], 'Mondello, Palermo, PA, Italy'); // location
-        const saved = JSON.parse(params[params.length - 1]);
-        // The dates as reviewed (checking out the 6th, not the document's 5th), with the document's times.
-        assert.deepEqual(saved.itinerary_segments.map(s => [s.activity_name, s.activity_date, s.start_time]), [
-            ['Check in at Hotel Roma', '2027-03-02', '15:00'],
-            ['Check out of Hotel Roma', '2027-03-06', '11:00']
-        ]);
+        assert.deepEqual(result, { bookingId: 42, hasExtras: false, replaced: false });
+        assert.equal(calls[0].params[5], 'Mondello, Palermo, PA, Italy'); // location
     } finally {
         if (realDb) require.cache[dbPath] = realDb; else delete require.cache[dbPath];
         delete require.cache[savePath];
     }
+});
+
+test('a stay shows check-in on its first day and check-out on its last, from the booking', () => {
+    const booking = {
+        booking_id: 9, accommodation_type: 'Lodging', vendor_name: 'Beach Inn',
+        // DATE columns arrive as local-midnight Dates.
+        start_date: new Date(2027, 0, 6), end_date: new Date(2027, 0, 10), location: 'Miami Beach, FL, USA',
+        extracted_data: { booking: { check_in_time: '16:00', check_out_time: '11:00' } }
+    };
+    assert.deepEqual(stayEventsForDay([booking], '2027-01-06'), [
+        { kind: 'check-in', name: 'Check in at Beach Inn', time: '16:00', location: 'Miami Beach, FL, USA', booking_id: 9 }
+    ]);
+    assert.deepEqual(stayEventsForDay([booking], '2027-01-08'), []);
+    assert.deepEqual(stayEventsForDay([booking], '2027-01-10').map(e => [e.kind, e.time]), [['check-out', '11:00']]);
+    // A day with a check-in item already saved doesn't show a second one.
+    assert.deepEqual(stayEventsForDay([booking], '2027-01-06', [{ activity_name: 'Hotel check-in' }]), []);
+    // Moving from one stay to the next: check out first, then check in.
+    const next = { ...booking, booking_id: 10, vendor_name: 'Keys Lodge', start_date: '2027-01-10', end_date: '2027-01-12', extracted_data: null };
+    assert.deepEqual(stayEventsForDay([next, booking], '2027-01-10').map(e => e.name), ['Check out of Beach Inn', 'Check in at Keys Lodge']);
+    assert.deepEqual(stayEventsForDay([{ ...booking, accommodation_type: 'Transportation' }], '2027-01-06'), []);
 });

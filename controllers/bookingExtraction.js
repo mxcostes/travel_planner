@@ -86,7 +86,24 @@ async function runExtraction(content) {
     return normalizeExtraction(toolUse.input);
 }
 
-async function extractBookingFromPdf(pdfBuffer) {
+// The trip it's scanned from, when known, so a date without a year is read
+// as the one in the trip.
+function tripHint(trip) {
+    const ymd = (value) => {
+        if (value instanceof Date && !isNaN(value)) {
+            return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+        }
+        const text = String(value || '').slice(0, 10);
+        return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
+    };
+    const start = trip && ymd(trip.start_date);
+    const end = trip && ymd(trip.end_date);
+    return start && end
+        ? ` This booking is for a trip from ${start} to ${end}: when the document leaves out the year, use the year that puts the dates in that trip.`
+        : '';
+}
+
+async function extractBookingFromPdf(pdfBuffer, trip = null) {
     return runExtraction([
         {
             type: 'document',
@@ -98,7 +115,7 @@ async function extractBookingFromPdf(pdfBuffer) {
         },
         {
             type: 'text',
-            text: 'Extract the booking, itinerary, and expense information from this travel document. If a field is not present, omit it or use null rather than guessing.'
+            text: 'Extract the booking, itinerary, and expense information from this travel document. If a field is not present, omit it or use null rather than guessing.' + tripHint(trip)
         }
     ]);
 }

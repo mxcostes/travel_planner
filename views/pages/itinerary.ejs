@@ -226,6 +226,24 @@
                     <div class="list-group overflow-auto" style="height: 400px;">
                         <% const activitiesLink = dayDestination && affiliates.activities(dayDestination); %>
                         <% const activityCards = affiliates.activityCardsEnabled() && dayDestination; %>
+                        <%# Check-in / check-out from the day's stay bookings (lodgingSegments.stayEventsForDay); not itinerary rows, so they follow the booking's dates. %>
+                        <% const dayStays = typeof stayEvents !== 'undefined' ? stayEvents : []; %>
+                        <% dayStays.forEach(function(stay) { %>
+                            <div class="list-group-item list-group-item-light d-flex justify-content-between align-items-center stay-event">
+                                <div>
+                                    <strong>Lodging</strong> - <strong><%= stay.name %></strong>
+                                    <span class="badge text-bg-secondary fw-normal ms-1">from booking</span>
+                                    <p class="mb-0"><%= stay.time || (stay.kind === 'check-in' ? 'Check-in time not set' : 'Check-out time not set') %><% if (stay.location) { %> | <%= stay.location %><% } %></p>
+                                </div>
+                                <div class="d-flex flex-column">
+                                    <% if (stay.location) { %>
+                                        <a href="https://www.google.com/maps/search/?api=1&query=<%= encodeURIComponent(stay.location) %>"
+                                            target="_blank" class="btn btn-sm btn-success w-100 mb-1">📍</a>
+                                    <% } %>
+                                    <a href="/trips/<%= trip.trip_id %>/bookings#booking-<%= stay.booking_id %>" class="btn btn-sm btn-outline-primary" title="Open the booking">Booking</a>
+                                </div>
+                            </div>
+                        <% }); %>
                         <% if (activities.length === 0 && (activitiesLink || activityCards)) { %>
                             <div class="list-group-item">
                                 <strong>Nothing planned for <%= selectedDateFormatted %></strong>
