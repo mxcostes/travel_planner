@@ -1,5 +1,6 @@
 // Itinerary page: the day map. Pins the day's items that have a location,
-// numbered in the day's order (controllers/dayMap.js mapStops), and draws the
+// numbered in the day's order (controllers/dayMap.js mapStops) to match the
+// numbers in the day's list - click either to find the other - and draws the
 // route between them with the time each leg takes. Nothing loads until the
 // map is opened. Items with a location but no saved coordinates are looked up
 // with Places once and, for editors, saved back so the next visit skips it.
@@ -126,40 +127,44 @@
 
     // ---- Pins -------------------------------------------------------------
 
+    var openPin = {};       // activity id -> shows its pin's details
+
+    // Two stops at one spot would hide each other's pin, so they share one
+    // ("2, 3") whose details show each of them.
+    function groupByPlace() {
+        var groups = {};
+        located.forEach(function (stop) {
+            var key = Number(stop.lat).toFixed(5) + ',' + Number(stop.lng).toFixed(5);
+            (groups[key] = groups[key] || []).push(stop);
+        });
+        return Object.keys(groups).map(function (key) { return groups[key]; });
+    }
+
     function addMarkers() {
         var info = new google.maps.InfoWindow();
         var bounds = new google.maps.LatLngBounds();
-        located.forEach(function (stop, i) {
-            var position = { lat: Number(stop.lat), lng: Number(stop.lng) };
+        info.addListener('closeclick', function () { markRows([]); });
+        groupByPlace().forEach(function (group) {
+            var position = { lat: Number(group[0].lat), lng: Number(group[0].lng) };
             var marker = new google.maps.Marker({
                 map: map,
                 position: position,
-                label: { text: String(i + 1), color: '#fff', fontWeight: '600' },
-                title: stopLabel(stop)
+                label: {
+                    text: group.map(function (s) { return s.number; }).join(', '),
+                    color: '#fff', fontWeight: '600', fontSize: group.length > 1 ? '11px' : '14px'
+                },
+                title: group.map(function (s) { return s.number + '. ' + stopLabel(s); }).join('\n')
             });
-            marker.addListener('click', function () {
-                var box = document.createElement('div');
-                var title = document.createElement('strong');
-                title.textContent = stopLabel(stop);
-                box.appendChild(title);
-                if (stop.location) {
-                    var where = document.createElement('div');
-                    where.className = 'small text-muted';
-                    where.textContent = stop.location;
-                    box.appendChild(where);
-                }
-                var link = document.createElement('a');
-                link.target = '_blank';
-                link.rel = 'noopener';
-                link.className = 'small';
-                link.textContent = 'Open in Google Maps';
-                link.href = 'https://www.google.com/maps/search/?api=1&query=' +
-                    encodeURIComponent(stop.location || (position.lat + ',' + position.lng)) +
-                    (stop.placeId ? '&query_place_id=' + encodeURIComponent(stop.placeId) : '');
-                box.appendChild(document.createElement('br'));
-                box.appendChild(link);
-                info.setContent(box);
+            function show() {
+                var content = document.createElement('div');
+                group.forEach(function (stop) { content.appendChild(details(stop, position)); });
+                info.setContent(content);
                 info.open({ map: map, anchor: marker });
+                markRows(group);
+            }
+            marker.addListener('click', show);
+            group.forEach(function (stop) {
+                openPin[stop.id] = function () { map.panTo(position); show(); };
             });
             bounds.extend(position);
         });
@@ -169,6 +174,80 @@
         } else {
             map.fitBounds(bounds, 40);
         }
+    }
+
+    function details(stop, position) {
+        var box = document.createElement('div');
+        box.className = 'day-map-details';
+        var title = document.createElement('strong');
+        title.textContent = stop.number + '. ' + stopLabel(stop);
+        box.appendChild(title);
+        if (stop.location) {
+            var where = document.createElement('div');
+            where.className = 'small text-muted';
+            where.textContent = stop.location;
+            box.appendChild(where);
+        }
+        var row = rowOf(stop);
+        if (row) {
+            var find = document.createElement('button');
+            find.type = 'button';
+            find.className = 'btn btn-link btn-sm p-0 me-3';
+            find.textContent = 'Show in list';
+            find.addEventListener('click', function () { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+            box.appendChild(find);
+        }
+        var link = document.createElement('a');
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.className = 'small';
+        link.textContent = 'Open in Google Maps';
+        link.href = 'https://www.google.com/maps/search/?api=1&query=' +
+            encodeURIComponent(stop.location || (position.lat + ',' + position.lng)) +
+            (stop.placeId ? '&query_place_id=' + encodeURIComponent(stop.placeId) : '');
+        box.appendChild(link);
+        return box;
+    }
+
+    // ---- The day's list ------------------------------------------------------
+
+    function rowOf(stop) { return document.querySelector('[data-activity-row="' + stop.id + '"]'); }
+
+    // Highlights the open pin's activities, and brings the first into view
+    // within the list's own scroll box, leaving the page (and map) where it is.
+    function markRows(group) {
+        document.querySelectorAll('[data-activity-row].is-on-map').forEach(function (row) { row.classList.remove('is-on-map'); });
+        group.forEach(function (stop, i) {
+            var row = rowOf(stop);
+            if (!row) return;
+            row.classList.add('is-on-map');
+            var list = row.closest('[data-keep-scroll]');
+            if (i === 0 && list) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - 8;
+        });
+    }
+
+    function markNotFound() {
+        stops.forEach(function (stop) {
+            var badge = document.querySelector('[data-map-pin="' + stop.id + '"]');
+            if (!badge || openPin[stop.id]) return;
+            badge.classList.add('is-off');
+            badge.title = 'Its location couldn\'t be found on the map';
+        });
+    }
+
+    var wantedPin = null;   // clicked before the pins were ready
+    document.addEventListener('click', function (e) {
+        var badge = e.target.closest && e.target.closest('[data-map-pin]');
+        if (!badge) return;
+        wantedPin = badge.getAttribute('data-map-pin');
+        if (!panel.classList.contains('show')) bootstrap.Collapse.getOrCreateInstance(panel, { toggle: false }).show();
+        panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        showWantedPin();
+    });
+    function showWantedPin() {
+        if (wantedPin === null || !openPin[wantedPin]) return;
+        openPin[wantedPin]();
+        wantedPin = null;
     }
 
     // ---- Route ------------------------------------------------------------
@@ -184,7 +263,7 @@
     }
 
     function legText(from, to, leg, mode) {
-        return (located.indexOf(from) + 1) + ' → ' + (located.indexOf(to) + 1) + ': ' +
+        return from.number + ' → ' + to.number + ': ' +
             leg.duration.text + ' ' + modeWord(mode) + ' (' + leg.distance.text + ')';
     }
 
@@ -271,7 +350,7 @@
             var totalSeconds = 0;
             done.forEach(function (d) {
                 if (d.result.failed) {
-                    addLeg((located.indexOf(d.chunk[0]) + 1) + ' → ' + (located.indexOf(d.chunk[d.chunk.length - 1]) + 1) +
+                    addLeg(d.chunk[0].number + ' → ' + d.chunk[d.chunk.length - 1].number +
                         ': no ' + modeWord(mode).replace('by ', '') + ' route found', true);
                     return;
                 }
@@ -336,13 +415,16 @@
         locateAll().then(function () {
             located = stops.filter(function (s) { return s.lat != null && s.lng != null; });
             if (located.length === 0) {
+                markNotFound();
                 setStatus('Couldn\'t find this day\'s locations on the map.');
                 centerOnDestination();
                 return;
             }
             addMarkers();
+            markNotFound();
             setStatus(summary());
             drawRoute();
+            showWantedPin();
         });
     }
 

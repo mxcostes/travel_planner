@@ -1100,6 +1100,7 @@ async function renderDayItinerary(req, res, trip) {
         dayQuery: `day=${selectedDay}`,
         moveNotice: itineraryMove.moveNotice(req.query),
         deleteNotice: itineraryMove.deleteNotice(req.query),
+        mapStops: dayMap.mapStops(activities), // numbers the list like the map's pins
         dayMapJson: dayMap.jsonForScript({ stops: dayMap.mapStops(activities), destination: dayDetail.place || null }),
         dayPlanJson: dayMap.jsonForScript(dayPlan.planData(activities)),
         apiKey: process.env.GOOGLE_API_KEY
@@ -1223,6 +1224,7 @@ router.get('/:trip_id/itinerary', async (req, res) => {
             dayQuery: `date=${selectedDate}`,
             moveNotice: itineraryMove.moveNotice(req.query),
             deleteNotice: itineraryMove.deleteNotice(req.query),
+            mapStops: dayMap.mapStops(activitiesResult), // numbers the list like the map's pins
             dayMapJson: dayMap.jsonForScript({ stops: dayMap.mapStops(activitiesResult), destination: dayDetail.place || null }),
             dayPlanJson: dayMap.jsonForScript(dayPlan.planData(activitiesResult, dayPlan.startingPoints(bookingsResult, selectedDate))),
             apiKey: process.env.GOOGLE_API_KEY

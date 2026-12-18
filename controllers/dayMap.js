@@ -36,7 +36,8 @@ function shortTime(time) {
 /**
  * The day's itinerary items that can go on the map - those with a location or
  * saved coordinates - in the day's order (start time, untimed last), shaped
- * for the page's JSON. Numbers on the map follow this order.
+ * for the page's JSON. `number` is the one on its pin, and on the activity in
+ * the day's list; it stays the same when another stop can't be found.
  */
 function mapStops(activities = []) {
     return activities
@@ -47,10 +48,11 @@ function mapStops(activities = []) {
             if (!x.time !== !y.time) return x.time ? -1 : 1;
             return x.index - y.index;
         })
-        .map(({ a, time }) => {
+        .map(({ a, time }, i) => {
             const coords = parseCoords({ lat: a.lat, lng: a.lng, place_id: a.place_id });
             return {
                 id: a.activity_id,
+                number: i + 1,
                 name: a.activity_name,
                 type: a.activity_type || null,
                 time,

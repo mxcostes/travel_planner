@@ -379,6 +379,7 @@
                                 </div>
                             </div>
                         <% } %>
+                        <% const pinNumbers = Object.fromEntries(mapStops.map((stop) => [stop.id, stop.number])); %>
                         <% activities.forEach((activity)=> {
                             const isEditing = edit === activity.activity_id;
                             %>
@@ -412,11 +413,19 @@
                                     </div>
                                 </form>
                                 <% } else { %>
-                                    <div class="list-group-item d-flex justify-content-between align-items-center">
+                                    <% const pin = pinNumbers[activity.activity_id]; %>
+                                    <div class="list-group-item d-flex justify-content-between align-items-center" data-activity-row="<%= activity.activity_id %>">
                                         <% if (canEditItinerary) { %>
                                             <input class="form-check-input move-check flex-shrink-0 me-2" type="checkbox"
                                                 form="move-activities-form" name="activity_ids" value="<%= activity.activity_id %>"
                                                 aria-label="Select <%= activity.activity_name %>">
+                                        <% } %>
+                                        <%# The number on its map pin; public/js/dayMap.js opens the map there. %>
+                                        <% if (pin) { %>
+                                            <button type="button" class="map-pin-number flex-shrink-0 me-2" data-map-pin="<%= activity.activity_id %>"
+                                                title="Pin <%= pin %> - show on the map" aria-label="Pin <%= pin %>: show <%= activity.activity_name %> on the map"><%= pin %></button>
+                                        <% } else { %>
+                                            <span class="map-pin-number is-off flex-shrink-0 me-2" title="No location, so it isn't on the map">–</span>
                                         <% } %>
                                         <div class="flex-grow-1">
                                             <strong>

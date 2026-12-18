@@ -358,6 +358,43 @@ a.activity-card:not(.card):hover { background-color: rgba(0, 0, 0, .03); }
     display: none;
 }
 
+/* An activity's map pin number in the day's list, in the pins' red. */
+.map-pin-number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.75rem;
+    height: 1.75rem;
+    padding: 0 0.35rem;
+    border: 0;
+    border-radius: 1rem;
+    background: #d93025;
+    color: #fff;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+button.map-pin-number:hover,
+button.map-pin-number:focus-visible {
+    background: #a52714;
+}
+
+.map-pin-number.is-off {
+    background: #e9ecef;
+    color: #6c757d;
+}
+
+.list-group-item.is-on-map {
+    background: #fdecea;
+    box-shadow: inset 4px 0 0 #d93025;
+}
+
+.day-map-details + .day-map-details {
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid #dee2e6;
+}
+
 /* Explore panel under the day map (public/js/dayExplore.js). */
 .day-explore-results {
     max-height: 22rem;

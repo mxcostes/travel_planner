@@ -36,10 +36,11 @@ test('mapStops keeps located items in time order, untimed last', () => {
     ]);
     assert.deepEqual(stops.map(s => s.id), [4, 1, 3]);
     assert.deepEqual(stops[0], {
-        id: 4, name: 'Colosseum', type: null, time: '09:00', location: 'Colosseum',
+        id: 4, number: 1, name: 'Colosseum', type: null, time: '09:00', location: 'Colosseum',
         lat: 41.89021, lng: 12.492231, placeId: 'abc'
     });
     assert.equal(stops[1].lat, null);
+    assert.deepEqual(stops.map(s => s.number), [1, 2, 3], 'numbered down the list, skipping the one with no place');
 });
 
 test('jsonForScript cannot close the script element', () => {
