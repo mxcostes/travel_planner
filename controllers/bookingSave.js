@@ -123,9 +123,11 @@ async function insertSelectedExtras(tripId, body, paidByUserId) {
                  SET lat = CASE WHEN ? IS NOT NULL THEN ? WHEN location <=> ? THEN lat ELSE NULL END,
                      lng = CASE WHEN ? IS NOT NULL THEN ? WHEN location <=> ? THEN lng ELSE NULL END,
                      place_id = CASE WHEN ? IS NOT NULL THEN ? WHEN location <=> ? THEN place_id ELSE NULL END,
+                     time_locked = CASE WHEN start_time <=> ? THEN time_locked ELSE NULL END,
                      activity_type = ?, activity_name = ?, activity_date = ?, start_time = ?, location = ?, details = ?
                  WHERE activity_id = ? AND trip_id = ?`,
                 [lat, lat, loc, lng, lng, loc, lat, placeId, loc,
+                    item.start_time || null,
                     item.activity_type, item.activity_name, item.activity_date || null, item.start_time || null, loc, item.details || null, action.id, tripId]
             );
             continue;

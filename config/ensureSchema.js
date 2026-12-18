@@ -58,6 +58,16 @@ const COLUMNS = [
             ADD COLUMN lng decimal(9,6) DEFAULT NULL,
             ADD COLUMN place_id varchar(255) DEFAULT NULL`
     },
+    // Whether "Plan this day" may move an itinerary item: 1 locked, 0 flexible,
+    // NULL not decided, which means locked when it has a start time and
+    // flexible when it doesn't (see controllers/dayPlan.js). So existing rows
+    // need no change. To undo: remove this entry, then
+    // ALTER TABLE itinerary DROP COLUMN time_locked.
+    {
+        table: 'itinerary',
+        column: 'time_locked',
+        alter: `ALTER TABLE itinerary ADD COLUMN time_locked tinyint(1) DEFAULT NULL`
+    },
     // Stops of an unscheduled trip, by day: arrive on day N, leave the
     // morning of day M (NULL = until the next stop). Mapped onto dates the same
     // way as itinerary.day_number when the trip gets dates.

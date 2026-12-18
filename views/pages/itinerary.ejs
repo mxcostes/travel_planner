@@ -234,6 +234,11 @@
                             data-bs-toggle="collapse" data-bs-target="#day-map-panel" aria-expanded="false" aria-controls="day-map-panel">
                             <i class="bi bi-map"></i> Map this day
                         </button>
+                        <% if (tripRole !== 'viewer') { %>
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#day-plan-modal">
+                                <i class="bi bi-clock"></i> Plan this day
+                            </button>
+                        <% } %>
                     </div>
                     <div class="collapse mb-3" id="day-map-panel" data-trip-id="<%= trip.trip_id %>" data-can-edit="<%= tripRole !== 'viewer' ? '1' : '' %>"
                         data-date="<%= unscheduled ? '' : selectedDate %>" data-day="<%= unscheduled ? selectedDay : '' %>">
@@ -535,6 +540,10 @@
             <% } %>
         </div>
 
+        <% if (tripRole !== 'viewer') { %>
+            <%- include('../partials/day_plan') %>
+        <% } %>
+
         <!-- Scripts -->
         <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
         <script src="/js/stopPlaceField.js?v=<%= assetVersion %>"></script>
@@ -546,6 +555,10 @@
         <script src="/js/itinerary.js?v=<%= assetVersion %>"></script>
         <script src="/js/dayMap.js?v=<%= assetVersion %>"></script>
         <script src="/js/dayExplore.js?v=<%= assetVersion %>"></script>
+        <% if (tripRole !== 'viewer') { %>
+            <script src="/js/planSchedule.js?v=<%= assetVersion %>"></script>
+            <script src="/js/dayPlan.js?v=<%= assetVersion %>"></script>
+        <% } %>
         <script src="/js/popovers.js?v=<%= assetVersion %>"></script>
         
         

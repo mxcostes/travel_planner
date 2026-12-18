@@ -17,7 +17,6 @@ const { loadTripGaps, gapTouchesDate, toDay, dayToYmd } = require('../controller
 const { stayEventsForDay } = require('../controllers/lodgingSegments');
 const { fitExtractionToTrip } = require('../controllers/bookingDates');
 const destinations = require('../controllers/destinations');
-const axios = require('axios');
 const { checkTripAccess, checkExpensesAccess } = require('../middleware/tripAccess'); // Import middleware
 const { visibleItemsWhere, canChangeItem, ownerForNewItem, splitItems } = require('../controllers/packingAccess');
 const { aiLimiter, mapsLimiter, activityCardsLimiter } = require('../middleware/rateLimits');
@@ -25,6 +24,8 @@ const viator = require('../controllers/viator');
 const schedule = require('../controllers/tripSchedule');
 const dayMap = require('../controllers/dayMap');
 const itineraryMove = require('../controllers/itineraryMove');
+const dayPlan = require('../controllers/dayPlan');
+const travelTimes = require('../controllers/travelTimes');
 require('dotenv').config();
 
 // Expense currency is free-typed (with a datalist of common codes), so
@@ -1100,6 +1101,7 @@ async function renderDayItinerary(req, res, trip) {
         moveNotice: itineraryMove.moveNotice(req.query),
         deleteNotice: itineraryMove.deleteNotice(req.query),
         dayMapJson: dayMap.jsonForScript({ stops: dayMap.mapStops(activities), destination: dayDetail.place || null }),
+        dayPlanJson: dayMap.jsonForScript(dayPlan.planData(activities)),
         apiKey: process.env.GOOGLE_API_KEY
     });
 }
@@ -1222,6 +1224,7 @@ router.get('/:trip_id/itinerary', async (req, res) => {
             moveNotice: itineraryMove.moveNotice(req.query),
             deleteNotice: itineraryMove.deleteNotice(req.query),
             dayMapJson: dayMap.jsonForScript({ stops: dayMap.mapStops(activitiesResult), destination: dayDetail.place || null }),
+            dayPlanJson: dayMap.jsonForScript(dayPlan.planData(activitiesResult, dayPlan.startingPoints(bookingsResult, selectedDate))),
             apiKey: process.env.GOOGLE_API_KEY
         });
     } catch (err) {
@@ -1328,9 +1331,10 @@ router.post('/:trip_id/itinerary/add', async (req, res) => {
         }
         if (decision && decision.type === 'update') {
             await db.query(
-                `UPDATE itinerary SET activity_type = ?, activity_name = ?, activity_date = ?, day_number = ?, start_time = ?, duration = ?, location = ?, details = ?, lat = ?, lng = ?, place_id = ?
+                `UPDATE itinerary SET time_locked = CASE WHEN start_time <=> ? THEN time_locked ELSE NULL END,
+                    activity_type = ?, activity_name = ?, activity_date = ?, day_number = ?, start_time = ?, duration = ?, location = ?, details = ?, lat = ?, lng = ?, place_id = ?
                  WHERE activity_id = ? AND trip_id = ?`,
-                [activity_type, activity_name, activity_date, day_number, start_time || null, duration || null, location || null, details || null, ...coordValues, decision.id, trip_id]
+                [start_time || null, activity_type, activity_name, activity_date, day_number, start_time || null, duration || null, location || null, details || null, ...coordValues, decision.id, trip_id]
             );
             return res.redirect(`/trips/${trip_id}/itinerary?${back}`);
         }
@@ -1353,12 +1357,15 @@ router.post('/:trip_id/itinerary/update/:activity_id', async (req, res) => {
     // New coordinates when a Places suggestion was picked; otherwise the saved
     // ones stay only while the location text is unchanged. The coordinate
     // columns come before location in SET because MySQL assigns left to right,
-    // so "location <=> ?" still compares against the old text.
+    // so "location <=> ?" still compares against the old text. time_locked is
+    // the same: a time typed here is one the user chose, so "Plan this day"
+    // treats it as locked again; an unchanged time keeps what it was.
     const updateSql = `
       UPDATE itinerary
       SET lat = CASE WHEN ? IS NOT NULL THEN ? WHEN location <=> ? THEN lat ELSE NULL END,
           lng = CASE WHEN ? IS NOT NULL THEN ? WHEN location <=> ? THEN lng ELSE NULL END,
           place_id = CASE WHEN ? IS NOT NULL THEN ? WHEN location <=> ? THEN place_id ELSE NULL END,
+          time_locked = CASE WHEN start_time <=> ? THEN time_locked ELSE NULL END,
           activity_type = ?, activity_name = ?, start_time = ?, location = ?, details = ?
       WHERE trip_id = ? AND activity_id = ?
     `;
@@ -1373,6 +1380,7 @@ router.post('/:trip_id/itinerary/update/:activity_id', async (req, res) => {
             lng, lng, loc,
             // A picked place with no id still replaces the old id.
             lat, placeId, loc,
+            start_time || null,
             // A cleared time saves as no time (TIME rejects '').
             activity_type, activity_name, start_time || null, location, details, trip_id, activity_id
         ]);
@@ -1476,38 +1484,81 @@ router.post('/:trip_id/estimate-drive-time', mapsLimiter, async (req, res) => {
     const { start, end } = req.body;
     // Only modes the widget offers; anything else falls back to driving.
     const mode = req.body.mode === 'walking' ? 'walking' : 'driving';
-    // GOOGLE_API_KEY is restricted by HTTP referrer for the client-side Maps
-    // JS/Places Autocomplete embedded in page source - that restriction makes
-    // Google reject it for this server-to-server call, which never carries a
-    // Referer header. This needs its own key with no referrer restriction.
-    const apiKey = process.env.GOOGLE_SERVER_API_KEY || process.env.GOOGLE_API_KEY;
-
-    console.log(`🚀 Received start: ${start}, end: ${end}`);
     if (!start || !end) {
         return res.status(400).json({ error: 'Missing start or end location.' });
     }
 
     try {
-        const apiUrl = `https://maps.googleapis.com/maps/api/distancematrix/json?origins=${encodeURIComponent(start)}&destinations=${encodeURIComponent(end)}&mode=${mode}&key=${apiKey}`;
-
-        console.log(`🌐 Request URL: ${apiUrl}`);  // ✅ Debug: View the exact request being sent
-
-        const response = await axios.get(apiUrl);
-        const data = response.data;
-
-        console.log(`📝 Google API Response: ${JSON.stringify(data)}`);  // ✅ Debug the whole response
-
-        if (data.status === 'OK' && data.rows[0]?.elements[0]?.status === "OK") {
-            const durationText = data.rows[0].elements[0].duration.text;
-            console.log(`✅ Duration received: ${durationText}`);
-            return res.json({ duration: durationText });
-        } else {
-            console.error('❌ Invalid response from Google API:', data);
-            return res.status(400).json({ error: data });
-        }
+        const found = await travelTimes.estimate(start, end, mode);
+        if (found.text) return res.json({ duration: found.text });
+        console.error('❌ No travel time from Google:', found.error);
+        return res.status(400).json({ error: found.error });
     } catch (error) {
         console.error('❌ Error fetching drive time:', error.message);
         return res.status(500).json({ error: 'Failed to calculate driving time.' });
+    }
+});
+
+// Travel times for "Plan this day" (public/js/dayPlan.js): minutes for each
+// pair asked for, between the trip's activities and the day's starting
+// point. Places come from the saved activities, not the request. Editors only
+// (viewers are stopped by the router.param guard), like saving the plan.
+router.post('/:trip_id/itinerary/travel-times', mapsLimiter, async (req, res) => {
+    const { trip_id } = req.params;
+    const asked = dayPlan.parsePairs(req.body);
+    if (asked.error) return res.status(400).json({ error: asked.error });
+
+    try {
+        const [rows] = asked.ids.length
+            ? await db.query(
+                "SELECT activity_id, location, lat, lng, place_id FROM itinerary WHERE trip_id = ? AND activity_id IN (?)",
+                [trip_id, asked.ids])
+            : [[]];
+        const places = { start: asked.start };
+        rows.forEach((row) => { places[row.activity_id] = travelTimes.placeOf(row); });
+        const times = await travelTimes.lookUp(asked.pairs, places, asked.mode, { user: req.session.user.id });
+        res.json({ times });
+    } catch (err) {
+        console.error("❌ Failed to look up travel times:", err.message);
+        res.status(500).json({ error: 'Failed to look up travel times.' });
+    }
+});
+
+// Apply "Plan this day": start times, changed durations and locks for every
+// activity of one day, all or nothing. Refused when the day no longer is what
+// the plan was made from (edited in another tab, or by someone else).
+router.post('/:trip_id/itinerary/plan', async (req, res) => {
+    const { trip_id } = req.params;
+    const plan = dayPlan.parsePlan(req.body);
+    if (plan.error) return res.status(400).json({ error: plan.error });
+
+    let connection;
+    try {
+        connection = await db.getConnection();
+        await connection.beginTransaction();
+        const [rows] = await connection.query(
+            `SELECT * FROM itinerary WHERE trip_id = ? AND ${plan.day ? 'day_number' : 'activity_date'} = ? FOR UPDATE`,
+            [trip_id, plan.day || plan.date]
+        );
+        if (dayPlan.dayVersion(rows) !== plan.version || !dayPlan.sameActivities(rows, plan.items)) {
+            await connection.rollback();
+            return res.status(409).json({ error: 'This day was changed since you opened the plan. Reload the page and plan it again.' });
+        }
+        for (const item of plan.items) {
+            await connection.query(
+                `UPDATE itinerary SET start_time = ?, duration = COALESCE(?, duration), time_locked = ?
+                 WHERE trip_id = ? AND activity_id = ?`,
+                [item.start, item.duration, item.locked ? 1 : 0, trip_id, item.id]
+            );
+        }
+        await connection.commit();
+        res.json({ saved: plan.items.length });
+    } catch (err) {
+        if (connection) await connection.rollback().catch(() => {});
+        console.error("❌ Failed to save the day's plan:", err);
+        res.status(500).json({ error: "Couldn't save the plan. Nothing was changed." });
+    } finally {
+        if (connection) connection.release();
     }
 });
 

@@ -1,0 +1,58 @@
+<%# "Plan this day" pop-out (public/js/dayPlan.js, scheduling in planSchedule.js).
+    Filled from #day-plan-data when opened; nothing is saved until Apply. %>
+<div class="modal fade" id="day-plan-modal" tabindex="-1" aria-labelledby="day-plan-title" aria-hidden="true"
+    data-trip-id="<%= trip.trip_id %>" data-date="<%= unscheduled ? '' : selectedDate %>" data-day="<%= unscheduled ? selectedDay : '' %>"
+    data-back="/trips/<%= trip.trip_id %>/itinerary?<%= dayQuery %>">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="day-plan-title">Plan <%= selectedDateFormatted %></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cancel"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-2 mb-3">
+                    <div class="col-12 col-sm-7">
+                        <label class="form-label small mb-1" for="day-plan-start">Start from</label>
+                        <select class="form-select form-select-sm" id="day-plan-start"></select>
+                        <input type="text" class="form-control form-control-sm mt-1" id="day-plan-place" data-places-autocomplete
+                            placeholder="Address or place" aria-label="Starting address or place" maxlength="255" hidden>
+                    </div>
+                    <div class="col-12 col-sm-5">
+                        <label class="form-label small mb-1" for="day-plan-mode">Travel by</label>
+                        <select class="form-select form-select-sm" id="day-plan-mode">
+                            <option value="driving">Driving</option>
+                            <option value="walking">Walking</option>
+                        </select>
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small mb-1" for="day-plan-from">Day starts</label>
+                        <input type="time" class="form-control form-control-sm" id="day-plan-from">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small mb-1" for="day-plan-to">Day ends</label>
+                        <input type="time" class="form-control form-control-sm" id="day-plan-to">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small mb-1" for="day-plan-buffer">Buffer (min)</label>
+                        <input type="number" class="form-control form-control-sm" id="day-plan-buffer" min="0" max="240" step="5">
+                    </div>
+                </div>
+
+                <div id="day-plan-warnings" aria-live="polite"></div>
+                <ol class="list-unstyled mb-0" id="day-plan-list"></ol>
+                <div id="day-plan-unfit" hidden>
+                    <h6 class="mt-3 mb-1">Didn't fit</h6>
+                    <p class="small text-muted mb-2">These stay on this day with no start time.</p>
+                    <ul class="list-unstyled mb-0" id="day-plan-unfit-list"></ul>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <span class="small text-muted me-auto" id="day-plan-status" role="status"></span>
+                <button type="button" class="btn btn-outline-primary" id="day-plan-auto">Auto order</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="day-plan-apply">Apply</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script type="application/json" id="day-plan-data"><%- dayPlanJson %></script>

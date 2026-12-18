@@ -380,3 +380,77 @@ a.activity-card:not(.card):hover { background-color: rgba(0, 0, 0, .03); }
 .day-explore-result.is-active {
     background: #fff8e1;
 }
+
+/* "Plan this day" pop-out (public/js/dayPlan.js). */
+.day-plan-leg {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0 0.35rem 1rem;
+}
+
+.day-plan-leg .form-control {
+    width: 4.5rem;
+}
+
+.day-plan-free {
+    margin: 0 0 0.35rem 1rem;
+    color: #146c43;
+}
+
+.day-plan-card.is-locked {
+    background: #f1f3f5;
+}
+
+.day-plan-card.is-dragging {
+    opacity: 0.4;
+}
+
+.day-plan-handle {
+    cursor: grab;
+}
+
+.day-plan-time {
+    width: 3.25rem;
+    flex-shrink: 0;
+}
+
+.day-plan-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.day-plan-duration {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex-shrink: 0;
+}
+
+.day-plan-duration .form-control {
+    width: 4.5rem;
+}
+
+.day-plan-item.drop-before {
+    box-shadow: 0 -2px 0 #0d6efd;
+}
+
+.day-plan-item.drop-after {
+    box-shadow: 0 2px 0 #0d6efd;
+}
+
+@media (max-width: 575.98px) {
+    .day-plan-card .card-body {
+        flex-wrap: wrap;
+    }
+
+    .day-plan-text {
+        flex-basis: 55%;
+    }
+}
+
+/* Places suggestions above a Bootstrap modal (1055). */
+.pac-container {
+    z-index: 1060 !important;
+}
