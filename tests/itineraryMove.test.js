@@ -46,3 +46,10 @@ test('moveNotice: a note naming where they went, or null', () => {
         { count: 4, noun: 'activities', label: 'Tue, Mar 2', query: 'date=2027-03-02' });
     assert.equal(m.moveNotice({ moved: '0', moved_day: '3' }), null);
 });
+
+test('deleteNotice: a count of deleted activities, or null', () => {
+    assert.equal(m.deleteNotice({}), null);
+    assert.equal(m.deleteNotice({ deleted: '0' }), null);
+    assert.deepEqual(m.deleteNotice({ deleted: '1' }), { count: 1, noun: 'activity' });
+    assert.deepEqual(m.deleteNotice({ deleted: '3' }), { count: 3, noun: 'activities' });
+});

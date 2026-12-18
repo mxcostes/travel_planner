@@ -34,14 +34,16 @@
         leaveDate.addEventListener('change', function () { scopeUntil.checked = true; });
     }
 
-    // Move to another day: "Select all" ticks the whole day, the count says
-    // how many are picked, and Move waits for at least one and a day.
+    // Move to another day, or delete: "Select all" ticks the whole day, the
+    // count says how many are picked, Move waits for at least one and a day,
+    // and Delete for at least one (and asks first: it can't be undone).
     var moveForm = document.getElementById('move-activities-form');
     if (moveForm) {
         var selectAll = document.getElementById('move-select-all');
         var moveCount = document.getElementById('move-count');
         var moveTo = document.getElementById('move-to');
         var moveSubmit = document.getElementById('move-submit');
+        var deleteSelected = document.getElementById('delete-selected');
         var checks = function () {
             return Array.prototype.slice.call(document.querySelectorAll('.move-check'));
         };
@@ -50,11 +52,19 @@
             var picked = all.filter(function (c) { return c.checked; }).length;
             selectAll.checked = picked > 0 && picked === all.length;
             selectAll.indeterminate = picked > 0 && picked < all.length;
-            moveCount.textContent = picked === 0 ? 'Tick activities to move them'
+            moveCount.textContent = picked === 0 ? 'Tick activities to move or delete them'
                 : picked === all.length ? 'Whole day selected (' + picked + ')'
                 : picked + ' selected';
             moveSubmit.disabled = picked === 0 || !moveTo.value;
+            deleteSelected.disabled = picked === 0;
         };
+        deleteSelected.addEventListener('click', function (e) {
+            var picked = checks().filter(function (c) { return c.checked; }).length;
+            var all = picked === checks().length;
+            var what = all ? 'all ' + picked + ' activities on this day'
+                : picked === 1 ? 'this activity' : picked + ' activities';
+            if (!window.confirm('Delete ' + what + '? This can\'t be undone.')) e.preventDefault();
+        });
         selectAll.addEventListener('change', function () {
             checks().forEach(function (c) { c.checked = selectAll.checked; });
             refreshMove();

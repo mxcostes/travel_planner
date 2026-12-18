@@ -1098,6 +1098,7 @@ async function renderDayItinerary(req, res, trip) {
         unscheduled: true,
         dayQuery: `day=${selectedDay}`,
         moveNotice: itineraryMove.moveNotice(req.query),
+        deleteNotice: itineraryMove.deleteNotice(req.query),
         dayMapJson: dayMap.jsonForScript({ stops: dayMap.mapStops(activities), destination: dayDetail.place || null }),
         apiKey: process.env.GOOGLE_API_KEY
     });
@@ -1219,6 +1220,7 @@ router.get('/:trip_id/itinerary', async (req, res) => {
             selectedDay: null,
             dayQuery: `date=${selectedDate}`,
             moveNotice: itineraryMove.moveNotice(req.query),
+            deleteNotice: itineraryMove.deleteNotice(req.query),
             dayMapJson: dayMap.jsonForScript({ stops: dayMap.mapStops(activitiesResult), destination: dayDetail.place || null }),
             apiKey: process.env.GOOGLE_API_KEY
         });
@@ -1415,6 +1417,26 @@ router.post('/:trip_id/itinerary/delete/:activity_id', async (req, res) => {
     } catch (err) {
         console.error("❌ Failed to delete activity:", err);
         res.status(500).send("❌ Failed to delete activity.");
+    }
+});
+
+// Delete the checked activities (one, several or the whole day) from the
+// itinerary's selection bar. The page asks for confirmation first.
+router.post('/:trip_id/itinerary/delete-selected', async (req, res) => {
+    const { trip_id } = req.params;
+    const back = itineraryDayQuery({ day: req.body.return_day, date: req.body.return_date });
+    const ids = itineraryMove.parseActivityIds(req.body.activity_ids);
+    if (ids.length === 0) return res.redirect(`/trips/${trip_id}/itinerary?${back}`);
+
+    try {
+        // Only this trip's rows: ids from another trip match nothing.
+        const [result] = await db.query(
+            "DELETE FROM itinerary WHERE trip_id = ? AND activity_id IN (?)", [trip_id, ids]
+        );
+        res.redirect(`/trips/${trip_id}/itinerary?${back}&deleted=${result.affectedRows}`);
+    } catch (err) {
+        console.error("❌ Failed to delete activities:", err);
+        res.status(500).send("❌ Failed to delete activities.");
     }
 });
 

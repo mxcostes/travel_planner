@@ -1,4 +1,5 @@
-// Moving itinerary activities to another day (POST /trips/:id/itinerary/move).
+// Moving itinerary activities to another day (POST /trips/:id/itinerary/move),
+// and the bulk delete that shares its checkboxes (POST .../itinerary/delete-selected).
 // A scheduled trip files activities by date, an unscheduled one by day number,
 // so the target is a date or a day, checked against the trip's own days.
 
@@ -61,4 +62,11 @@ function moveNotice(query = {}) {
     return { count, noun, label, query: `date=${dayToYmd(dayNum)}` };
 }
 
-module.exports = { MAX_MOVE_IDS, parseActivityIds, parseMoveTarget, moveNotice };
+// The "Deleted N activities" note after a bulk delete, from ?deleted=N.
+function deleteNotice(query = {}) {
+    const count = schedule.parseDayCount(query.deleted);
+    if (!count) return null;
+    return { count, noun: count === 1 ? 'activity' : 'activities' };
+}
+
+module.exports = { MAX_MOVE_IDS, parseActivityIds, parseMoveTarget, moveNotice, deleteNotice };
