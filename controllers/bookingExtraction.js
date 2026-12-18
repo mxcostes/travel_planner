@@ -2,6 +2,7 @@ const anthropic = require('../config/anthropic');
 const { stopsFromNights } = require('./planStops');
 const { withArrivalSegments } = require('./arrivalSegments');
 const { isLodging, lodgingPlace } = require('./lodgingSegments');
+const { PLAN_LOCATION_NOTES, tidySegmentLocations } = require('./planLocations');
 
 const EXTRACTION_TOOL = {
     name: 'extract_trip_document',
@@ -214,7 +215,7 @@ const PLAN_EXTRACTION_TOOL = {
                         activity_name: { type: 'string' },
                         activity_date: { type: 'string', description: 'YYYY-MM-DD' },
                         start_time: { type: ['string', 'null'], description: 'HH:MM 24-hour' },
-                        location: { type: ['string', 'null'] },
+                        location: { type: ['string', 'null'], description: PLAN_LOCATION_NOTES },
                         details: { type: ['string', 'null'] }
                     },
                     required: ['activity_type', 'activity_name', 'activity_date']
@@ -263,7 +264,7 @@ async function extractItineraryFromPlanText(planText, context = {}) {
         tool_choice: { type: 'tool', name: 'extract_itinerary_plan' },
         messages: [{
             role: 'user',
-            content: `${tripContext}Read this trip plan. First work out, for every date it covers, where the traveller sleeps that night. Then extract every individual dated activity as itinerary segments (flights, trains, ferries and other journeys as "Travel"), and any cost estimates as expense items. If a year isn't stated, infer it from the trip dates above or other context. If a field is not present, omit it or use null rather than guessing.\n\n${PLAN_LAYOUT_NOTES}\n\n---\n\n${planText}`
+            content: `${tripContext}Read this trip plan. First work out, for every date it covers, where the traveller sleeps that night. Then extract every individual dated activity as itinerary segments (flights, trains, ferries and other journeys as "Travel"), and any cost estimates as expense items. When one line lists distinct places to visit in turn (e.g. "Morning: Belém Tower, then Jerónimos Monastery"), give each its own segment. If a year isn't stated, infer it from the trip dates above or other context.\n\nGive every activity a location: read its name and description for the place it happens at - a venue, restaurant, landmark or neighbourhood mentioned in passing counts - and add the town it is in, using the nights above when the plan doesn't say. Only times, costs and other details should be left null when the plan doesn't state them; don't invent those.\n\n${PLAN_LAYOUT_NOTES}\n\n---\n\n${planText}`
         }]
     });
 
@@ -273,7 +274,7 @@ async function extractItineraryFromPlanText(planText, context = {}) {
     }
     const nights = findArrayOfShape(toolUse.input, ['date', 'place']) || [];
     return {
-        itinerary_segments: findArrayOfShape(toolUse.input, ['activity_type', 'activity_date']) || [],
+        itinerary_segments: tidySegmentLocations(findArrayOfShape(toolUse.input, ['activity_type', 'activity_date']) || []),
         expense_items: findArrayOfShape(toolUse.input, ['category', 'amount']) || [],
         stops: stopsFromNights(nights, context.home)
     };
