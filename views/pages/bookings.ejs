@@ -60,7 +60,7 @@
                             <% bookings.forEach((file)=> {
                                 const isEditing = parseInt(edit) === file.booking_id;
                                 %>
-                                <tr id="booking-<%= file.booking_id %>" class="booking-row">
+                                <tr id="booking-<%= file.booking_id %>" class="booking-row" <%= isEditing ? 'data-keep-in-view' : '' %>>
                                     <% if (isEditing) { %>
                                         <form method="POST"
                                             action="/trips/<%= trip.trip_id %>/bookings/update/<%= file.booking_id %>">

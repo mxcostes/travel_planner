@@ -1063,7 +1063,7 @@ async function renderDayItinerary(req, res, trip) {
     const selectedDay = schedule.pickDay(req.query.day, dayCount, openEnded);
 
     const [activities] = await db.query(
-        "SELECT * FROM itinerary WHERE trip_id = ? AND day_number = ? ORDER BY start_time ASC",
+        "SELECT * FROM itinerary WHERE trip_id = ? AND day_number = ? ORDER BY start_time IS NULL, start_time ASC",
         [tripId, selectedDay]
     );
     activities.forEach(activity => { activity.formattedActivityDate = `Day ${activity.day_number}`; });
@@ -1117,7 +1117,7 @@ router.get('/:trip_id/itinerary', async (req, res) => {
     const activitiesSql = `
         SELECT * FROM itinerary
         WHERE trip_id = ? AND activity_date = ?
-        ORDER BY start_time ASC
+        ORDER BY start_time IS NULL, start_time ASC
     `;
     const accommodationsSql = `
         SELECT * FROM accommodations
@@ -1329,7 +1329,8 @@ router.post('/:trip_id/itinerary/add', async (req, res) => {
             );
             return res.redirect(`/trips/${trip_id}/itinerary?${back}`);
         }
-        await db.query(sql, [trip_id, activity_type, activity_name, activity_date, day_number, start_time, duration, location, details, ...coordValues]);
+        // No time picked saves as no time (TIME rejects '').
+        await db.query(sql, [trip_id, activity_type, activity_name, activity_date, day_number, start_time || null, duration || null, location, details, ...coordValues]);
         console.log("✅ Activity added successfully");
         res.redirect(`/trips/${trip_id}/itinerary?${back}`);
     } catch (err) {
@@ -1461,7 +1462,7 @@ router.get('/:trip_id/calendar_itinerary', async (req, res) => {
     const apiKey = process.env.GOOGLE_API_KEY;
 
     const tripSql = "SELECT * FROM trips WHERE trip_id = ?";
-    const activitiesSql = "SELECT *, DATE_FORMAT(activity_date, '%Y-%m-%d') AS formatted_activity_date FROM itinerary WHERE trip_id = ? ORDER BY activity_date ASC, day_number ASC, start_time ASC";
+    const activitiesSql = "SELECT *, DATE_FORMAT(activity_date, '%Y-%m-%d') AS formatted_activity_date FROM itinerary WHERE trip_id = ? ORDER BY activity_date ASC, day_number ASC, start_time IS NULL, start_time ASC";
 
     try {
         const [tripResult] = await db.query(tripSql, [trip_id]);

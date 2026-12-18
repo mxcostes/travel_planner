@@ -88,7 +88,7 @@
                     <% expenses.forEach((expense, index) => { 
                        const isEditing = parseInt(edit) === expense.expense_id;
                     %>
-                        <tr>
+                        <tr <%= isEditing ? 'data-keep-in-view' : '' %>>
                             <td><%= index + 1 %></td>
                 
                             <% if (isEditing) { %>

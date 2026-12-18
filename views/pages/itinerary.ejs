@@ -51,7 +51,8 @@
                                 <% } else { %>
                                     <input type="date" class="form-control mb-2" name="activity_date" required>
                                 <% } %>
-                                <input type="time" class="form-control mb-2" name="start_time" required>
+                                <%# Optional, like on the edit form: an item can have no time. %>
+                                <input type="time" class="form-control mb-2" name="start_time" aria-label="Start time (optional)">
 
                                 <!-- Duration (Hours & Minutes) -->
                                 <div class="row mb-2">
@@ -275,7 +276,7 @@
                     <script type="application/json" id="day-map-data"><%- dayMapJson %></script>
 
                     <!-- Activities List -->
-                    <div class="list-group overflow-auto" style="height: 400px;">
+                    <div class="list-group overflow-auto" style="height: 400px;" data-keep-scroll="itinerary-day">
                         <% const activitiesLink = dayDestination && affiliates.activities(dayDestination); %>
                         <% const activityCards = affiliates.activityCardsEnabled() && dayDestination; %>
                         <%# Check-in / check-out from the day's stay bookings (lodgingSegments.stayEventsForDay); not itinerary rows, so they follow the booking's dates. %>
@@ -316,7 +317,7 @@
                             const isEditing = edit === activity.activity_id;
                             %>
                             <% if (isEditing) { %>
-                                <form method="POST"
+                                <form method="POST" data-keep-in-view
                                     action="/trips/<%= trip.trip_id %>/itinerary/update/<%= activity.activity_id %>?<%= dayQuery %>">
                                     <div class="list-group-item">
                                         <%# Preselect the saved type; one from an import that isn't in the list is kept as an extra option. %>

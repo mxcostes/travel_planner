@@ -127,7 +127,8 @@
             form.appendChild(input);
         });
         document.body.appendChild(form);
-        form.submit();
+        // requestSubmit fires the submit event, so keepPlace.js keeps the scroll position.
+        if (form.requestSubmit) form.requestSubmit(); else form.submit();
     }
 
     // ---- Results ----------------------------------------------------------
