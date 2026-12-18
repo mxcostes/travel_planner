@@ -275,6 +275,54 @@
                     </div>
                     <script type="application/json" id="day-map-data"><%- dayMapJson %></script>
 
+                    <% if (typeof moveNotice !== 'undefined' && moveNotice) { %>
+                        <div class="alert alert-success alert-dismissible py-2 small mb-2" role="status">
+                            Moved <%= moveNotice.count %> <%= moveNotice.noun %> to
+                            <a href="/trips/<%= trip.trip_id %>/itinerary?<%= moveNotice.query %>" class="alert-link"><%= moveNotice.label %></a>.
+                            <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    <% } %>
+
+                    <%# Move to another day (public/js/itinerary.js): tick activities, or Select all
+                        for the whole day, pick a day and Move. The checkboxes join this form by form=. %>
+                    <% const canEditItinerary = tripRole !== 'viewer'; %>
+                    <% if (canEditItinerary && activities.length > 0) { %>
+                        <form id="move-activities-form" method="POST" action="/trips/<%= trip.trip_id %>/itinerary/move"
+                            class="move-bar d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <% if (unscheduled) { %>
+                                <input type="hidden" name="return_day" value="<%= selectedDay %>">
+                            <% } else { %>
+                                <input type="hidden" name="return_date" value="<%= selectedDate %>">
+                            <% } %>
+                            <div class="form-check mb-0">
+                                <input class="form-check-input" type="checkbox" id="move-select-all">
+                                <label class="form-check-label small" for="move-select-all">Select all</label>
+                            </div>
+                            <span class="small text-muted" id="move-count" aria-live="polite">Tick activities to move them</span>
+                            <div class="input-group input-group-sm w-auto ms-auto">
+                                <% if (unscheduled) { %>
+                                    <select class="form-select" name="to_day" id="move-to" aria-label="Move to day" required>
+                                        <option value="">Move to…</option>
+                                        <% for (let d = 1; d <= totalDays + (openEnded ? 1 : 0); d++) { if (d === selectedDay) continue; %>
+                                            <option value="<%= d %>">Day <%= d %><%= d > totalDays ? ' (new)' : '' %></option>
+                                        <% } %>
+                                    </select>
+                                <% } else { %>
+                                    <select class="form-select" name="to_date" id="move-to" aria-label="Move to date" required>
+                                        <option value="">Move to…</option>
+                                        <% for (let i = 0; i < totalDays; i++) {
+                                            const md = new Date(trip.start_date); md.setDate(md.getDate() + i);
+                                            const mv = `${md.getFullYear()}-${String(md.getMonth() + 1).padStart(2, '0')}-${String(md.getDate()).padStart(2, '0')}`;
+                                            if (mv === selectedDate) continue; %>
+                                            <option value="<%= mv %>"><%= md.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) %></option>
+                                        <% } %>
+                                    </select>
+                                <% } %>
+                                <button type="submit" class="btn btn-outline-primary" id="move-submit" disabled>Move</button>
+                            </div>
+                        </form>
+                    <% } %>
+
                     <!-- Activities List -->
                     <div class="list-group overflow-auto" style="height: 400px;" data-keep-scroll="itinerary-day">
                         <% const activitiesLink = dayDestination && affiliates.activities(dayDestination); %>
@@ -347,7 +395,12 @@
                                 </form>
                                 <% } else { %>
                                     <div class="list-group-item d-flex justify-content-between align-items-center">
-                                        <div>
+                                        <% if (canEditItinerary) { %>
+                                            <input class="form-check-input move-check flex-shrink-0 me-2" type="checkbox"
+                                                form="move-activities-form" name="activity_ids" value="<%= activity.activity_id %>"
+                                                aria-label="Select <%= activity.activity_name %> to move">
+                                        <% } %>
+                                        <div class="flex-grow-1">
                                             <strong>
                                                 <%= activity.activity_type %>
                                             </strong>

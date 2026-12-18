@@ -34,6 +34,38 @@
         leaveDate.addEventListener('change', function () { scopeUntil.checked = true; });
     }
 
+    // Move to another day: "Select all" ticks the whole day, the count says
+    // how many are picked, and Move waits for at least one and a day.
+    var moveForm = document.getElementById('move-activities-form');
+    if (moveForm) {
+        var selectAll = document.getElementById('move-select-all');
+        var moveCount = document.getElementById('move-count');
+        var moveTo = document.getElementById('move-to');
+        var moveSubmit = document.getElementById('move-submit');
+        var checks = function () {
+            return Array.prototype.slice.call(document.querySelectorAll('.move-check'));
+        };
+        var refreshMove = function () {
+            var all = checks();
+            var picked = all.filter(function (c) { return c.checked; }).length;
+            selectAll.checked = picked > 0 && picked === all.length;
+            selectAll.indeterminate = picked > 0 && picked < all.length;
+            moveCount.textContent = picked === 0 ? 'Tick activities to move them'
+                : picked === all.length ? 'Whole day selected (' + picked + ')'
+                : picked + ' selected';
+            moveSubmit.disabled = picked === 0 || !moveTo.value;
+        };
+        selectAll.addEventListener('change', function () {
+            checks().forEach(function (c) { c.checked = selectAll.checked; });
+            refreshMove();
+        });
+        document.addEventListener('change', function (e) {
+            if (e.target.classList && e.target.classList.contains('move-check')) refreshMove();
+        });
+        moveTo.addEventListener('change', refreshMove);
+        refreshMove();
+    }
+
     var estimateBtn = document.getElementById('estimateTimeBtn');
     var useEstimateBtn = document.getElementById('useEstimateBtn');
     if (!estimateBtn) return;

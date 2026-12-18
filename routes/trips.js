@@ -24,6 +24,7 @@ const { aiLimiter, mapsLimiter, activityCardsLimiter } = require('../middleware/
 const viator = require('../controllers/viator');
 const schedule = require('../controllers/tripSchedule');
 const dayMap = require('../controllers/dayMap');
+const itineraryMove = require('../controllers/itineraryMove');
 require('dotenv').config();
 
 // Expense currency is free-typed (with a datalist of common codes), so
@@ -1096,6 +1097,7 @@ async function renderDayItinerary(req, res, trip) {
         selectedDateFormatted: `Day ${selectedDay}`,
         unscheduled: true,
         dayQuery: `day=${selectedDay}`,
+        moveNotice: itineraryMove.moveNotice(req.query),
         dayMapJson: dayMap.jsonForScript({ stops: dayMap.mapStops(activities), destination: dayDetail.place || null }),
         apiKey: process.env.GOOGLE_API_KEY
     });
@@ -1216,6 +1218,7 @@ router.get('/:trip_id/itinerary', async (req, res) => {
             openEnded: false,
             selectedDay: null,
             dayQuery: `date=${selectedDate}`,
+            moveNotice: itineraryMove.moveNotice(req.query),
             dayMapJson: dayMap.jsonForScript({ stops: dayMap.mapStops(activitiesResult), destination: dayDetail.place || null }),
             apiKey: process.env.GOOGLE_API_KEY
         });
@@ -1412,6 +1415,36 @@ router.post('/:trip_id/itinerary/delete/:activity_id', async (req, res) => {
     } catch (err) {
         console.error("❌ Failed to delete activity:", err);
         res.status(500).send("❌ Failed to delete activity.");
+    }
+});
+
+// Move the checked activities (one, several or the whole day) to another day.
+// Times and everything else stay as they are. Goes back to the day they were
+// moved from, with a note linking to where they went.
+router.post('/:trip_id/itinerary/move', async (req, res) => {
+    const { trip_id } = req.params;
+    const back = itineraryDayQuery({ day: req.body.return_day, date: req.body.return_date });
+    const ids = itineraryMove.parseActivityIds(req.body.activity_ids);
+    if (ids.length === 0) return res.redirect(`/trips/${trip_id}/itinerary?${back}`);
+
+    try {
+        const trip = await loadTripRow(trip_id);
+        const [[{ maxDay }]] = await db.query(
+            "SELECT MAX(day_number) AS maxDay FROM itinerary WHERE trip_id = ?", [trip_id]
+        );
+        const target = itineraryMove.parseMoveTarget(trip, req.body, maxDay);
+        if (target.error) return res.status(400).send(target.error);
+
+        // Only this trip's rows: ids from another trip match nothing.
+        const [result] = await db.query(
+            `UPDATE itinerary SET activity_date = ?, day_number = ? WHERE trip_id = ? AND activity_id IN (?)`,
+            [target.date || null, target.day || null, trip_id, ids]
+        );
+        const where = target.day ? `moved_day=${target.day}` : `moved_date=${target.date}`;
+        res.redirect(`/trips/${trip_id}/itinerary?${back}&moved=${result.affectedRows}&${where}`);
+    } catch (err) {
+        console.error("❌ Failed to move activities:", err);
+        res.status(500).send("❌ Failed to move activities.");
     }
 });
 
