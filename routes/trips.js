@@ -1745,7 +1745,14 @@ router.get('/:trip_id/itinerary/import', async (req, res) => {
         if (tripResult.length === 0) {
             return res.status(404).send("Trip not found.");
         }
-        res.render('pages/itinerary_import', { trip: tripResult[0] });
+        const trip = tripResult[0];
+        const ymd = (value) => { const day = toDay(value); return day === null ? null : dayToYmd(day); };
+        res.render('pages/itinerary_import', {
+            trip,
+            // For a pasted calendar's headings ("Sun 25"), which leave out the month and year.
+            tripStart: ymd(trip.start_date),
+            tripEnd: ymd(trip.end_date)
+        });
     } catch (err) {
         console.error("❌ Failed to load itinerary import page:", err);
         res.status(500).send("❌ Failed to load page.");
