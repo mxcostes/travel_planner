@@ -1,6 +1,7 @@
 const db = require('../config/db');
 const { combineStops } = require('./importDuplicates');
 const { isLodging, lodgingPlace } = require('./lodgingSegments');
+const { parseCoords } = require('./dayMap');
 
 // A typed confirmation number: trimmed, at most the column's 100 characters,
 // and null when blank (so an update keeps the saved one).
@@ -87,6 +88,15 @@ function itemAction(item) {
     return { type: item.include ? 'add' : 'skip' };
 }
 
+// Where a reviewed itinerary item's place is, when a Places suggestion was
+// picked for its location on the review page (placesAutocomplete.js fills
+// itinerary[i][location_lat|location_lng|location_place_id]). Null when none
+// was picked or the location is blank: the day map looks those up later.
+function itemCoords(item) {
+    if (!item || !String(item.location || '').trim()) return null;
+    return parseCoords({ lat: item.location_lat, lng: item.location_lng, place_id: item.location_place_id });
+}
+
 // Shared by the booking-extras review and the pasted-itinerary-plan review:
 // save whichever extracted itinerary/expense items the user checked off.
 // paidByUserId attributes any imported expense to whoever imported it - they
@@ -98,16 +108,31 @@ async function insertSelectedExtras(tripId, body, paidByUserId) {
     for (const item of itinerary) {
         const action = itemAction(item);
         if (action.type === 'skip') continue;
+        const coords = itemCoords(item);
+        const lat = coords ? coords.lat : null;
+        const lng = coords ? coords.lng : null;
+        const placeId = coords ? coords.place_id : null;
+        const loc = item.location || null;
         if (action.type === 'update') {
+            // As on the itinerary's edit form: a picked place replaces the
+            // saved coordinates; otherwise they stay only while the location
+            // text is unchanged. They come before location in SET because
+            // MySQL assigns left to right, so "location <=> ?" sees the old text.
             await db.query(
-                "UPDATE itinerary SET activity_type = ?, activity_name = ?, activity_date = ?, start_time = ?, location = ?, details = ? WHERE activity_id = ? AND trip_id = ?",
-                [item.activity_type, item.activity_name, item.activity_date || null, item.start_time || null, item.location || null, item.details || null, action.id, tripId]
+                `UPDATE itinerary
+                 SET lat = CASE WHEN ? IS NOT NULL THEN ? WHEN location <=> ? THEN lat ELSE NULL END,
+                     lng = CASE WHEN ? IS NOT NULL THEN ? WHEN location <=> ? THEN lng ELSE NULL END,
+                     place_id = CASE WHEN ? IS NOT NULL THEN ? WHEN location <=> ? THEN place_id ELSE NULL END,
+                     activity_type = ?, activity_name = ?, activity_date = ?, start_time = ?, location = ?, details = ?
+                 WHERE activity_id = ? AND trip_id = ?`,
+                [lat, lat, loc, lng, lng, loc, lat, placeId, loc,
+                    item.activity_type, item.activity_name, item.activity_date || null, item.start_time || null, loc, item.details || null, action.id, tripId]
             );
             continue;
         }
         await db.query(
-            "INSERT INTO itinerary (trip_id, activity_type, activity_name, activity_date, start_time, location, details) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            [tripId, item.activity_type, item.activity_name, item.activity_date || null, item.start_time || null, item.location || null, item.details || null]
+            "INSERT INTO itinerary (trip_id, activity_type, activity_name, activity_date, start_time, location, details, lat, lng, place_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [tripId, item.activity_type, item.activity_name, item.activity_date || null, item.start_time || null, loc, item.details || null, lat, lng, placeId]
         );
     }
 
@@ -179,4 +204,4 @@ async function insertSelectedPackingItems(tripId, body, ownerId = null) {
     }
 }
 
-module.exports = { cleanConfirmation, insertBookingFromFields, insertSelectedExtras, insertSelectedPackingItems, insertSelectedStops };
+module.exports = { cleanConfirmation, itemCoords, insertBookingFromFields, insertSelectedExtras, insertSelectedPackingItems, insertSelectedStops };

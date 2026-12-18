@@ -87,7 +87,12 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label small">Location</label>
-                                <input type="text" class="form-control form-control-sm" name="itinerary[<%= i %>][location]" value="<%= seg.location || '' %>">
+                                <%# Places suggestions (public/js/placesAutocomplete.js); picking one fills the hidden fields below, for the day map. %>
+                                <input type="text" class="form-control form-control-sm" name="itinerary[<%= i %>][location]" value="<%= seg.location || '' %>"
+                                    data-places-autocomplete data-place-coords="itinerary[<%= i %>]" placeholder="Search for a place">
+                                <input type="hidden" name="itinerary[<%= i %>][location_lat]">
+                                <input type="hidden" name="itinerary[<%= i %>][location_lng]">
+                                <input type="hidden" name="itinerary[<%= i %>][location_place_id]">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label small">Details</label>
@@ -140,6 +145,10 @@
         </form>
     </div>
     <script src="/js/importCompare.js?v=<%= assetVersion %>"></script>
+    <% if (typeof apiKey !== 'undefined' && apiKey) { %>
+        <script src="https://maps.googleapis.com/maps/api/js?key=<%= apiKey %>&libraries=places"></script>
+    <% } %>
+    <script src="/js/placesAutocomplete.js?v=<%= assetVersion %>"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

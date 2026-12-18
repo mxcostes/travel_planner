@@ -1803,7 +1803,8 @@ router.post('/:trip_id/itinerary/import', aiLimiter, async (req, res) => {
             itinerarySegments: extracted.itinerary_segments,
             expenseItems: extracted.expense_items,
             itineraryMatches,
-            expenseMatches
+            expenseMatches,
+            apiKey: process.env.GOOGLE_API_KEY // Places suggestions on the location fields
         });
     } catch (err) {
         console.error("❌ Failed to extract itinerary plan:", err);
