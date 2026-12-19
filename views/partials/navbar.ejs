@@ -9,7 +9,7 @@
             <ul class="navbar-nav ms-auto">
                 <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
                 <li class="nav-item"><a class="nav-link" href="trip_add">Add Trip</a></li>
-                <li class="nav-item"><a class="nav-link active" href="/trips/<%= trip.trip_id %>/">Trip Dashbaord</a></li>
+                <li class="nav-item"><a class="nav-link active" href="/trips/<%= trip.trip_id %>/">Trip Dashboard</a></li>
                 <% if (typeof hideExpenses === 'undefined' || !hideExpenses) { %>
                     <li class="nav-item"><a class="nav-link active" href="/trips/<%= trip.trip_id %>/budget">Expenses</a></li>
                 <% } %>

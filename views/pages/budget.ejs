@@ -72,7 +72,7 @@
                 </a>
             </div>
             <div class="table-responsive">
-            <table class="table table-striped">
+            <table class="table table-sm table-striped expense-table">
                 <thead>
                     <tr>
                         <th>#</th>
@@ -82,6 +82,7 @@
                         <th>Paid By</th>
                         <th>Date</th>
                         <th>Receipt</th>
+                        <th><span class="visually-hidden">Actions</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -113,7 +114,7 @@
                                         <% } %>
                                         <input type="file" name="receiptFile" class="form-control form-control-sm" accept="image/*,.pdf">
                                     </td>
-                                    <td>
+                                    <td class="expense-actions">
                                         <button type="submit" class="btn btn-sm btn-success">✔</button>
                                         <a href="/trips/<%= trip.trip_id %>/budget" class="btn btn-sm btn-secondary">✖</a>
                                     </td>
@@ -133,7 +134,7 @@
                                         <span class="text-muted">—</span>
                                     <% } %>
                                 </td>
-                                <td>
+                                <td class="expense-actions">
                                     <a href="/trips/<%= trip.trip_id %>/budget?edit=<%= expense.expense_id %>" class="btn btn-sm btn-warning">✏️</a>
                                     <form action="/trips/<%= trip.trip_id %>/budget/delete/<%= expense.expense_id %>" method="POST" class="d-inline">
                                         <button type="submit" class="btn btn-sm btn-danger">🗑️</button>
