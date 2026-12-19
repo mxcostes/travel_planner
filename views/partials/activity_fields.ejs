@@ -1,0 +1,63 @@
+<%# The fields of an itinerary activity, for adding one (no `activity`) and
+    editing one. `idPrefix` keeps the labels' ids apart. Only the name is required. %>
+<% const a = locals.activity || {}; %>
+<% const types = ['Activity', 'Food', 'Travel']; %>
+<%# A type from an import that isn't in the list is kept as an extra option. %>
+<% if (a.activity_type && !types.includes(a.activity_type)) types.push(a.activity_type); %>
+<% const length = view.durationParts(a.duration) || {}; %>
+<% const editing = Boolean(a.activity_id); %>
+<div class="row g-2 mb-3">
+    <div class="col-12">
+        <label class="form-label small mb-1" for="<%= idPrefix %>-name">Name</label>
+        <input type="text" class="form-control" id="<%= idPrefix %>-name" name="activity_name" value="<%= a.activity_name || '' %>" maxlength="255" required>
+    </div>
+    <div class="col-6">
+        <label class="form-label small mb-1" for="<%= idPrefix %>-type">Type</label>
+        <select class="form-select" id="<%= idPrefix %>-type" name="activity_type">
+            <% types.forEach(type => { %>
+                <option value="<%= type %>" <%= type === (a.activity_type || 'Activity') ? 'selected' : '' %>><%= type %></option>
+            <% }) %>
+        </select>
+    </div>
+    <div class="col-6">
+        <% if (unscheduled) { %>
+            <label class="form-label small mb-1" for="<%= idPrefix %>-day">Day</label>
+            <select class="form-select" id="<%= idPrefix %>-day" name="day_number" required>
+                <% for (let d = 1; d <= totalDays + (openEnded ? 1 : 0); d++) { %>
+                    <option value="<%= d %>" <%= d === selectedDay ? 'selected' : '' %>>Day <%= d %></option>
+                <% } %>
+            </select>
+        <% } else { %>
+            <label class="form-label small mb-1" for="<%= idPrefix %>-date">Date</label>
+            <%# Changing the date of a saved activity moves it, which stays within the trip. %>
+            <input type="date" class="form-control" id="<%= idPrefix %>-date" name="activity_date" value="<%= selectedDate %>" required
+                <% if (editing && days.length) { %>min="<%= [days[0].ymd, selectedDate].sort()[0] %>" max="<%= [days[days.length - 1].ymd, selectedDate].sort()[1] %>"<% } %>>
+        <% } %>
+    </div>
+    <div class="col-6">
+        <label class="form-label small mb-1" for="<%= idPrefix %>-time">Start time <span class="text-muted">(optional)</span></label>
+        <input type="time" class="form-control" id="<%= idPrefix %>-time" name="start_time" value="<%= (a.start_time || '').slice(0, 5) %>">
+    </div>
+    <div class="col-6">
+        <span class="form-label small mb-1 d-inline-block">Duration <span class="text-muted">(optional)</span></span>
+        <div class="input-group">
+            <input type="number" class="form-control" name="duration_hours" min="0" max="23" value="<%= length.hours || '' %>" aria-label="Hours">
+            <span class="input-group-text px-2">hr</span>
+            <input type="number" class="form-control" name="duration_minutes" min="0" max="59" value="<%= length.minutes || '' %>" aria-label="Minutes">
+            <span class="input-group-text px-2">min</span>
+        </div>
+    </div>
+    <div class="col-12">
+        <label class="form-label small mb-1" for="<%= idPrefix %>-location">Location <span class="text-muted">(optional)</span></label>
+        <input type="text" class="form-control" id="<%= idPrefix %>-location" name="location" value="<%= a.location || '' %>" maxlength="255"
+            data-places-autocomplete data-place-coords placeholder="Search for a place">
+        <%# Filled by placesAutocomplete.js when a suggestion is picked, for the day map. %>
+        <input type="hidden" name="location_lat">
+        <input type="hidden" name="location_lng">
+        <input type="hidden" name="location_place_id">
+    </div>
+    <div class="col-12">
+        <label class="form-label small mb-1" for="<%= idPrefix %>-details">Details <span class="text-muted">(optional)</span></label>
+        <textarea class="form-control" id="<%= idPrefix %>-details" name="details" rows="3"><%= a.details || '' %></textarea>
+    </div>
+</div>

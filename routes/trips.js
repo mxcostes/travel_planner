@@ -14,7 +14,7 @@ const { findBookingDuplicates, findItineraryDuplicate, findExpenseDuplicate, fin
 const { duplicateDecision, renderDuplicatePrompt, takeUpload } = require('../controllers/duplicateCheck');
 const { computeSettleUp } = require('../controllers/settleUp');
 const { loadTripGaps, gapTouchesDate, toDay, dayToYmd } = require('../controllers/tripGaps');
-const { stayEventsForDay } = require('../controllers/lodgingSegments');
+const { stayEventsForDay, isLodging, ymdOf } = require('../controllers/lodgingSegments');
 const { fitExtractionToTrip } = require('../controllers/bookingDates');
 const destinations = require('../controllers/destinations');
 const { checkTripAccess, checkExpensesAccess } = require('../middleware/tripAccess'); // Import middleware
@@ -24,6 +24,7 @@ const viator = require('../controllers/viator');
 const schedule = require('../controllers/tripSchedule');
 const dayMap = require('../controllers/dayMap');
 const itineraryMove = require('../controllers/itineraryMove');
+const itineraryView = require('../controllers/itineraryView');
 const dayPlan = require('../controllers/dayPlan');
 const travelTimes = require('../controllers/travelTimes');
 require('dotenv').config();
@@ -1068,7 +1069,6 @@ async function renderDayItinerary(req, res, trip) {
         "SELECT * FROM itinerary WHERE trip_id = ? AND day_number = ? ORDER BY start_time IS NULL, start_time ASC",
         [tripId, selectedDay]
     );
-    activities.forEach(activity => { activity.formattedActivityDate = `Day ${activity.day_number}`; });
     const [accommodations] = await db.query("SELECT * FROM accommodations WHERE trip_id = ?", [tripId]);
 
     // The plan is on stand-in dates (see loadTripPlan), so ask about Day N's.
@@ -1079,12 +1079,16 @@ async function renderDayItinerary(req, res, trip) {
         dayDetail.stop.leaveDay = schedule.dayOfVirtualDate(dayDetail.stop.leave);
     }
 
+    const totalDays = Math.max(dayCount, selectedDay);
     res.render('pages/itinerary', {
+        view: itineraryView,
+        days: itineraryView.tripDays(trip, await activityCounts(tripId), { unscheduled: true, totalDays }),
+        timeline: itineraryView.dayTimeline(activities),
+        canUndo: canUndoDelete(req, tripId),
         activityCategories: viator.CATEGORIES, // filter chips on an empty day's activity cards
         user: req.session.user || { username: "Guest" },
         trip,
-        tripDates: [],
-        totalDays: Math.max(dayCount, selectedDay),
+        totalDays,
         openEnded,
         selectedDay,
         edit: parseInt(req.query.edit) || null,
@@ -1113,6 +1117,32 @@ function itineraryDayQuery(src = {}) {
     const day = schedule.parseDayCount(src.day);
     if (day) return `day=${day}`;
     return isYmd(src.date) ? `date=${src.date}` : '';
+}
+
+// How many activities each day has, for the day strip and the whole-trip page.
+async function activityCounts(tripId) {
+    const [rows] = await db.query(
+        `SELECT DATE_FORMAT(activity_date, '%Y-%m-%d') AS ymd, day_number, COUNT(*) AS n
+         FROM itinerary WHERE trip_id = ? GROUP BY ymd, day_number`, [tripId]
+    );
+    return rows;
+}
+
+// Deletes activities (only this trip's) and keeps them in the session, so the
+// "Deleted" note can offer Undo. Only the latest delete can be undone.
+async function deleteActivities(req, tripId, ids) {
+    const [rows] = await db.query(
+        "SELECT *, DATE_FORMAT(activity_date, '%Y-%m-%d') AS activity_date FROM itinerary WHERE trip_id = ? AND activity_id IN (?)",
+        [tripId, ids]
+    );
+    const [result] = await db.query("DELETE FROM itinerary WHERE trip_id = ? AND activity_id IN (?)", [tripId, ids]);
+    if (rows.length) req.session.deletedActivities = { tripId: Number(tripId), rows };
+    return result.affectedRows;
+}
+
+function canUndoDelete(req, tripId) {
+    const saved = req.session.deletedActivities;
+    return Boolean(req.query.deleted && saved && saved.tripId === Number(tripId));
 }
 
 //  Route to render Itinerary Page (Updated with accommodations and formatted trip + activity dates)
@@ -1163,34 +1193,19 @@ router.get('/:trip_id/itinerary', async (req, res) => {
         const selectedDateFormatted = selectedDateObj.toLocaleDateString('en-US', options);
         const selectedDate = selectedDateRaw; // Keep original string for comparison in EJS
 
-        // ✅ Generate trip dates for pagination
-        const tripDates = [];
-        const startDate = new Date(trip.start_date);
-        const endDate = new Date(trip.end_date);
-        const totalDays = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1;
         const edit = parseInt(req.query.edit) || null;
 
-        let currentDate = new Date(trip.start_date);
-        while (currentDate <= endDate) {
-            tripDates.push({
-                rawDate: currentDate.toISOString().split('T')[0],
-                formattedDate: currentDate.toLocaleDateString('en-US', options)
-            });
-            currentDate.setDate(currentDate.getDate() + 1);
-        }
-
         const [activitiesResult] = await db.query(activitiesSql, [trip_id, selectedDate]);
-
-        activitiesResult.forEach(activity => {
-            activity.formattedActivityDate = new Date(activity.activity_date).toLocaleDateString('en-US', options);
-        });
 
         const [accommodationsResult] = await db.query(accommodationsSql, [trip_id]);
 
         const [bookingsResult] = await db.query(bookingsSql, [trip_id, selectedDate, selectedDate, selectedDate, selectedDate]);
         bookingsResult.forEach(booking => {
             booking.formattedStartDate = new Date(booking.start_date).toLocaleDateString('en-US', options);
-            booking.formattedEndDate = new Date(booking.end_date).toLocaleDateString('en-US', options);
+            // No end date is a single-day booking; new Date(null) would read as 1970.
+            booking.formattedEndDate = booking.end_date
+                ? new Date(booking.end_date).toLocaleDateString('en-US', options)
+                : null;
         });
 
         const plan = await destinations.loadTripPlan(db, trip);
@@ -1200,17 +1215,20 @@ router.get('/:trip_id/itinerary', async (req, res) => {
         // Check-in / check-out of the stays booked this day, shown in the day's list.
         const stayEvents = stayEventsForDay(bookingsResult, selectedDate, activitiesResult);
 
+        const days = itineraryView.tripDays(trip, await activityCounts(trip_id));
         res.render('pages/itinerary', {
+            view: itineraryView,
+            days,
+            timeline: itineraryView.dayTimeline(activitiesResult, stayEvents),
+            canUndo: canUndoDelete(req, trip_id),
             activityCategories: viator.CATEGORIES, // filter chips on an empty day's activity cards
             user: req.session.user || { username: "Guest" },
             trip,
-            tripDates,
-            totalDays,
+            totalDays: days.length,
             edit,
             activities: activitiesResult,
             accommodations: accommodationsResult,
             bookings: bookingsResult,
-            stayEvents,
             tripGaps: dayGaps,
             // Where the traveller is that day (and how we know), shown under
             // the day's heading and used for the activity and car links.
@@ -1299,7 +1317,9 @@ router.get('/:trip_id/activities/cards', activityCardsLimiter, async (req, res) 
 // ✍️ Add Activity to Itinerary with Correct Duration
 router.post('/:trip_id/itinerary/add', async (req, res) => {
     const { trip_id } = req.params;
-    const { activity_type, activity_name, start_time, duration, location, details } = req.body;
+    const { activity_type, activity_name, start_time, location, details } = req.body;
+    // Also what the duplicate check compares and, if it asks, sends back here.
+    const duration = req.body.duration = itineraryView.durationFromForm(req.body);
     // Set when a Places suggestion was picked for the location (placesAutocomplete.js).
     const coords = location ? dayMap.parseCoords({ lat: req.body.location_lat, lng: req.body.location_lng, place_id: req.body.location_place_id }) : null;
     const coordValues = coords ? [coords.lat, coords.lng, coords.place_id] : [null, null, null];
@@ -1354,6 +1374,7 @@ router.post('/:trip_id/itinerary/add', async (req, res) => {
 router.post('/:trip_id/itinerary/update/:activity_id', async (req, res) => {
     const { trip_id, activity_id } = req.params;
     const { activity_type, activity_name, start_time, location, details } = req.body;
+    const back = itineraryDayQuery(req.query);
     const coords = location ? dayMap.parseCoords({ lat: req.body.location_lat, lng: req.body.location_lng, place_id: req.body.location_place_id }) : null;
 
     // New coordinates when a Places suggestion was picked; otherwise the saved
@@ -1368,7 +1389,8 @@ router.post('/:trip_id/itinerary/update/:activity_id', async (req, res) => {
           lng = CASE WHEN ? IS NOT NULL THEN ? WHEN location <=> ? THEN lng ELSE NULL END,
           place_id = CASE WHEN ? IS NOT NULL THEN ? WHEN location <=> ? THEN place_id ELSE NULL END,
           time_locked = CASE WHEN start_time <=> ? THEN time_locked ELSE NULL END,
-          activity_type = ?, activity_name = ?, start_time = ?, location = ?, details = ?
+          activity_type = ?, activity_name = ?, start_time = ?, duration = ?, location = ?, details = ?,
+          activity_date = COALESCE(?, activity_date), day_number = COALESCE(?, day_number)
       WHERE trip_id = ? AND activity_id = ?
     `;
     const lat = coords ? coords.lat : null;
@@ -1377,6 +1399,16 @@ router.post('/:trip_id/itinerary/update/:activity_id', async (req, res) => {
     const loc = location || null;
 
     try {
+        // A changed day is checked like a move, and leaves the same note.
+        const sentDay = req.body.activity_date || req.body.day_number;
+        const moving = Boolean(sentDay) && sentDay !== (req.query.day || req.query.date);
+        let target = {};
+        if (moving) {
+            const trip = await loadTripRow(trip_id);
+            const [[{ maxDay }]] = await db.query("SELECT MAX(day_number) AS maxDay FROM itinerary WHERE trip_id = ?", [trip_id]);
+            target = itineraryMove.parseMoveTarget(trip, { to_date: req.body.activity_date, to_day: req.body.day_number }, maxDay);
+            if (target.error) return res.status(400).send(target.error);
+        }
         await db.query(updateSql, [
             lat, lat, loc,
             lng, lng, loc,
@@ -1384,9 +1416,11 @@ router.post('/:trip_id/itinerary/update/:activity_id', async (req, res) => {
             lat, placeId, loc,
             start_time || null,
             // A cleared time saves as no time (TIME rejects '').
-            activity_type, activity_name, start_time || null, location, details, trip_id, activity_id
+            activity_type, activity_name, start_time || null, itineraryView.durationFromForm(req.body), location, details,
+            target.date || null, target.day || null, trip_id, activity_id
         ]);
-        res.redirect(`/trips/${trip_id}/itinerary?${itineraryDayQuery(req.query)}`);
+        const moved = !moving ? '' : `&moved=1&${target.day ? `moved_day=${target.day}` : `moved_date=${target.date}`}`;
+        res.redirect(`/trips/${trip_id}/itinerary?${back}${moved}`);
     } catch (err) {
         console.error("❌ Failed to update activity:", err);
         res.status(500).send("❌ Failed to update activity.");
@@ -1422,8 +1456,8 @@ router.post('/:trip_id/itinerary/delete/:activity_id', async (req, res) => {
     const { trip_id, activity_id } = req.params;
 
     try {
-        await db.query("DELETE FROM itinerary WHERE trip_id = ? AND activity_id = ?", [trip_id, activity_id]);
-        res.redirect(`/trips/${trip_id}/itinerary?${itineraryDayQuery(req.body)}`);
+        const deleted = await deleteActivities(req, trip_id, [activity_id]);
+        res.redirect(`/trips/${trip_id}/itinerary?${itineraryDayQuery(req.body)}&deleted=${deleted}`);
     } catch (err) {
         console.error("❌ Failed to delete activity:", err);
         res.status(500).send("❌ Failed to delete activity.");
@@ -1431,7 +1465,7 @@ router.post('/:trip_id/itinerary/delete/:activity_id', async (req, res) => {
 });
 
 // Delete the checked activities (one, several or the whole day) from the
-// itinerary's selection bar. The page asks for confirmation first.
+// itinerary's selection bar.
 router.post('/:trip_id/itinerary/delete-selected', async (req, res) => {
     const { trip_id } = req.params;
     const back = itineraryDayQuery({ day: req.body.return_day, date: req.body.return_date });
@@ -1439,14 +1473,30 @@ router.post('/:trip_id/itinerary/delete-selected', async (req, res) => {
     if (ids.length === 0) return res.redirect(`/trips/${trip_id}/itinerary?${back}`);
 
     try {
-        // Only this trip's rows: ids from another trip match nothing.
-        const [result] = await db.query(
-            "DELETE FROM itinerary WHERE trip_id = ? AND activity_id IN (?)", [trip_id, ids]
-        );
-        res.redirect(`/trips/${trip_id}/itinerary?${back}&deleted=${result.affectedRows}`);
+        const deleted = await deleteActivities(req, trip_id, ids);
+        res.redirect(`/trips/${trip_id}/itinerary?${back}&deleted=${deleted}`);
     } catch (err) {
         console.error("❌ Failed to delete activities:", err);
         res.status(500).send("❌ Failed to delete activities.");
+    }
+});
+
+// Undo on the "Deleted" note: puts the last deleted activities back as they were.
+router.post('/:trip_id/itinerary/undo-delete', async (req, res) => {
+    const { trip_id } = req.params;
+    const back = itineraryDayQuery({ day: req.body.return_day, date: req.body.return_date });
+    const saved = req.session.deletedActivities;
+
+    try {
+        if (saved && saved.tripId === Number(trip_id)) {
+            // IGNORE: a second click finds them already back.
+            for (const row of saved.rows) await db.query("INSERT IGNORE INTO itinerary SET ?", [row]);
+            delete req.session.deletedActivities;
+        }
+        res.redirect(`/trips/${trip_id}/itinerary?${back}`);
+    } catch (err) {
+        console.error("❌ Failed to restore activities:", err);
+        res.status(500).send("❌ Failed to restore the deleted activities.");
     }
 });
 
@@ -1567,7 +1617,6 @@ router.post('/:trip_id/itinerary/plan', async (req, res) => {
 // Route: Calendar View Itinerary
 router.get('/:trip_id/calendar_itinerary', async (req, res) => {
     const { trip_id } = req.params;
-    const apiKey = process.env.GOOGLE_API_KEY;
 
     const tripSql = "SELECT * FROM trips WHERE trip_id = ?";
     const activitiesSql = "SELECT *, DATE_FORMAT(activity_date, '%Y-%m-%d') AS formatted_activity_date FROM itinerary WHERE trip_id = ? ORDER BY activity_date ASC, day_number ASC, start_time IS NULL, start_time ASC";
@@ -1585,32 +1634,29 @@ router.get('/:trip_id/calendar_itinerary', async (req, res) => {
 
         const [activitiesResult] = await db.query(activitiesSql, [trip_id]);
 
-        // Generate tripDates list: Day 1, Day 2... for an unscheduled trip.
-        const tripDates = [];
-        if (trip.unscheduled) {
-            const maxDay = Math.max(0, ...activitiesResult.map(a => a.day_number || 0));
-            const dayCount = schedule.unscheduledDayCount(trip.trip_length, maxDay);
-            for (let day = 1; day <= dayCount; day++) {
-                tripDates.push({ day, formattedDate: `Day ${day}` });
-            }
-        }
-        let currentDate = new Date(trip.start_date);
-        let endDate = new Date(trip.end_date);
+        const maxDay = Math.max(0, ...activitiesResult.map(a => a.day_number || 0));
+        const days = itineraryView.tripDays(trip, await activityCounts(trip_id), {
+            unscheduled: trip.unscheduled,
+            totalDays: schedule.unscheduledDayCount(trip.trip_length, maxDay)
+        });
 
-        while (!trip.unscheduled && currentDate <= endDate) {
-            tripDates.push({
-                rawDate: currentDate.toISOString().split('T')[0], // Ensures YYYY-MM-DD format
-                formattedDate: currentDate.toLocaleDateString('en-US', options)
-            });
-            currentDate.setDate(currentDate.getDate() + 1);
-        }
+        // Each day's activities, town and stay. An unscheduled trip's plan is
+        // on stand-in dates (see loadTripPlan), and its bookings have no day.
+        const plan = await destinations.loadTripPlan(db, trip);
+        const [bookings] = trip.unscheduled ? [[]] : await db.query("SELECT * FROM bookings WHERE trip_id = ?", [trip_id]);
+        const stays = bookings.filter(isLodging);
+        days.forEach(day => {
+            day.activities = activitiesResult.filter(a => (day.ymd ? a.formatted_activity_date === day.ymd : a.day_number === day.day));
+            day.place = destinations.destinationForDay(plan, day.ymd || schedule.virtualDate(day.day));
+            const stay = day.ymd && stays.find(b => ymdOf(b.start_date) <= day.ymd && day.ymd < ymdOf(b.end_date));
+            day.stay = stay ? stay.vendor_name : null;
+        });
 
         res.render('pages/calendar_itinerary', {
             user: req.session.user || { username: "Guest" },
+            view: itineraryView,
             trip,
-            activities: activitiesResult,
-            tripDates,
-            apiKey
+            days
         });
     } catch (err) {
         console.error("❌ Failed to load calendar itinerary:", err);

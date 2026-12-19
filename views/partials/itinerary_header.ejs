@@ -1,0 +1,15 @@
+<%# Top of the itinerary pages: the trip, and the Day / Whole trip switch.
+    `mode` is 'day' or 'trip'; `dayHref` is where Day goes. %>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-0"><%= trip.trip_name %></h1>
+        <div class="small text-muted">
+            <%= trip.formattedDateRange %>
+            <% if (tripRole !== 'viewer') { %> · <a href="/trips/<%= trip.trip_id %>/edit">Edit trip</a><% } %>
+        </div>
+    </div>
+    <div class="btn-group btn-group-sm" role="group" aria-label="Itinerary view">
+        <a href="<%= dayHref %>" class="btn btn-outline-primary <%= mode === 'day' ? 'active' : '' %>" <%- mode === 'day' ? 'aria-current="page"' : '' %>>Day</a>
+        <a href="/trips/<%= trip.trip_id %>/calendar_itinerary" class="btn btn-outline-primary <%= mode === 'trip' ? 'active' : '' %>" <%- mode === 'trip' ? 'aria-current="page"' : '' %>>Whole trip</a>
+    </div>
+</div>

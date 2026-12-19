@@ -16,588 +16,440 @@
 
 <body>
 
-    <!-- Navigation Bar -->
     <%- include('../partials/navbar') %>
 
-        <!-- Main Content -->
-        <div class="container mt-4">
-            <div class="row">
-                <!-- Trip Overview -->
-                <div class="col-md-3">
-                    <%- include('../partials/trip_tile2') %>
+    <% const canEdit = tripRole !== 'viewer'; %>
+    <% const dayUrl = (query) => `/trips/${trip.trip_id}/itinerary?${query}`; %>
+    <% const today = days.find((d) => d.query === dayQuery); %>
 
-                        <!-- Add Activity Form -->
-                        <div class="card mt-4 p-3">
-                            <h5>Add Activity</h5>
-                            <form id="add-activity-form" method="POST"
-                                action="/trips/<%= trip.trip_id %>/itinerary/add">
-                                <!-- <input type="text" class="form-control mb-2" name="activity_type"
-                                    placeholder="Activity Type" required> -->
-                                <select class="form-select mb-2" name="activity_type" required>
-                                    <option value="">Select Type</option>
-                                    <option value="Travel">Travel</option>
-                                    <option value="Activity">Activity</option>
-                                    <option value="Food">Food</option>
-                                </select>
-                                <input type="text" class="form-control mb-2" name="activity_name"
-                                    placeholder="Activity Name" required>
-                                <% if (unscheduled) { %>
-                                    <%# No dates yet: file it under a day number. %>
-                                    <select class="form-select mb-2" name="day_number" aria-label="Day" required>
-                                        <% for (let d = 1; d <= totalDays + (openEnded ? 1 : 0); d++) { %>
-                                            <option value="<%= d %>" <%= d === selectedDay ? 'selected' : '' %>>Day <%= d %></option>
-                                        <% } %>
-                                    </select>
-                                <% } else { %>
-                                    <input type="date" class="form-control mb-2" name="activity_date" required>
-                                <% } %>
-                                <%# Optional, like on the edit form: an item can have no time. %>
-                                <input type="time" class="form-control mb-2" name="start_time" aria-label="Start time (optional)">
+    <main class="container mt-4 itinerary-page">
+        <%- include('../partials/itinerary_header', { mode: 'day', dayHref: dayUrl(dayQuery) }) %>
 
-                                <!-- Duration (Hours & Minutes) -->
-                                <div class="row mb-2">
-                                    <div class="col">
-                                        <select class="form-select" id="duration_hours" name="duration_hours" >
-                                            <option value="">Hours</option>
-                                            <% for (let i=0; i <=12; i++) { %>
-                                                <option value="<%= i %>">
-                                                    <%= i %> h
-                                                </option>
-                                                <% } %>
-                                        </select>
-                                    </div>
-                                    <div class="col">
-                                        <select class="form-select" id="duration_minutes" name="duration_minutes"
-                                            required>
-                                            <option value="">Minutes</option>
-                                            <% for (let i=0; i <=59; i++) { %>
-                                                <option value="<%= i %>">
-                                                    <%= i %> m
-                                                </option>
-                                                <% } %>
-                                        </select>
-                                    </div>
-                                </div>
+        <%# public/js/dayBar.js keeps this strip's scroll position across day changes. %>
+        <nav class="day-strip mb-3" data-day-bar="<%= trip.trip_id %>" aria-label="Days">
+            <% days.forEach((d) => { %>
+                <a class="day-strip-day <%= d.count ? '' : 'is-empty' %>" href="<%= dayUrl(d.query) %>" <%- d.query === dayQuery ? 'aria-current="date"' : '' %>>
+                    <span class="small"><%= d.top %></span>
+                    <strong><%= d.month ? `${d.month} ${d.number}` : d.number %></strong>
+                    <span class="small"><%= d.count ? `${d.count} ${d.count === 1 ? 'plan' : 'plans'}` : 'Empty' %></span>
+                </a>
+            <% }); %>
+            <% if (unscheduled && openEnded) { %>
+                <a class="day-strip-day is-empty" href="<%= dayUrl(`day=${totalDays + 1}`) %>" title="Plan another day">
+                    <span class="small">Add</span><strong>+</strong><span class="small">Day</span>
+                </a>
+            <% } %>
+        </nav>
 
-                                <input type="text" class="form-control mb-2" name="location" id="locationInput" data-places-autocomplete data-place-coords
-                                    placeholder="Location">
-                                <%# Filled by placesAutocomplete.js when a suggestion is picked, for the day map. %>
-                                <input type="hidden" name="location_lat">
-                                <input type="hidden" name="location_lng">
-                                <input type="hidden" name="location_place_id">
-                                <textarea class="form-control mb-2" name="details" placeholder="Details"></textarea>
-                                <button type="submit" class="btn btn-primary w-100">Add Activity</button>
-                            </form>
-                        </div>
-
-                        <!-- Import from chat -->
-                        <div class="card mt-4 p-3">
-                            <h5>Import Itinerary</h5>
-                            <p class="small text-muted mb-2">Paste a plan drafted in a chat and add its activities here.</p>
-                            <a href="/trips/<%= trip.trip_id %>/itinerary/import" class="btn btn-outline-primary w-100">Import from Chat</a>
-                        </div>
-                </div>
-
-                <!-- Activities Section with Pagination -->
-                <div class="col-md-6">
-                    <h4 class="text-center">
-                        <%= selectedDateFormatted %> Activities
-                        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#itineraryHelpModal" title="How do I add activities?">
-                            <i class="bi bi-question-circle"></i>
-                        </button>
-                            <a href="/trips/<%= trip.trip_id %>/calendar_itinerary"
-                                class="btn btn-light w-100 mt-2">Calendar View</a>
-                    </h4>
-
-                    <!-- Where the traveller is this day (controllers/destinations.js),
-                         with a form to change it by adding a stop. -->
-                    <% const dd = dayDestinationDetail || {}; %>
-                    <% const sourceText = {
-                        stop: 'from your stops',
-                        lodging: 'from your lodging booking',
-                        arrival: 'from your transport booking',
-                        activities: "from this day's activities",
-                        nearby: 'guessed from nearby days',
-                        trip: "the trip's main destination"
-                    }[dd.source]; %>
-                    <% const canEditStops = tripRole !== 'viewer'; %>
-                    <%# An unscheduled trip's stops are by day: the forms send *_day fields instead of *_date. %>
-                    <% const stopStartsToday = dd.stop && (unscheduled ? dd.stop.arriveDay === selectedDay : dd.stop.arrive === selectedDate); %>
-                    <% const stopRange = dd.stop && (unscheduled
-                        ? `Day ${dd.stop.arriveDay} to ${dd.stop.leaveDay ? 'Day ' + dd.stop.leaveDay : 'next stop'}`
-                        : `${dd.stop.arrive} to ${dd.stop.leave || 'next stop'}`); %>
-                    <div id="day-destination" class="text-center mb-2">
-                        <span class="fw-semibold">📍 <%= dd.place || 'Destination not set' %></span>
-                        <% if (sourceText) { %><span class="small text-muted"> · <%= sourceText %></span><% } %>
-                        <% if (canEditStops) { %>
-                            <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" data-bs-toggle="collapse"
-                                data-bs-target="#day-destination-form" aria-expanded="false" aria-controls="day-destination-form">
-                                <%= dd.place ? 'Change' : 'Set' %>
-                            </button>
-                        <% } %>
-                        <% if (canEditStops && stopStartsToday) { %>
-                            <form method="POST" action="/trips/<%= trip.trip_id %>/stops/delete/<%= dd.stop.id %>" class="d-inline">
-                                <% if (unscheduled) { %>
-                                    <input type="hidden" name="return_day" value="<%= selectedDay %>">
-                                <% } else { %>
-                                    <input type="hidden" name="return_date" value="<%= selectedDate %>">
-                                <% } %>
-                                <button type="submit" class="btn btn-link btn-sm p-0 ms-1 align-baseline text-danger"
-                                    title="Removes the stop starting this day (<%= stopRange %>)">Remove stop</button>
-                            </form>
-                        <% } %>
-                    </div>
+    <% const dd = dayDestinationDetail || {}; %>
+    <% const sourceText = {
+        stop: 'from your stops',
+        lodging: 'from your lodging booking',
+        arrival: 'from your transport booking',
+        activities: "from this day's activities",
+        nearby: 'guessed from nearby days',
+        trip: "the trip's main destination"
+    }[dd.source]; %>
+    <% const canEditStops = tripRole !== 'viewer'; %>
+    <%# An unscheduled trip's stops are by day: the forms send *_day fields instead of *_date. %>
+    <% const stopStartsToday = dd.stop && (unscheduled ? dd.stop.arriveDay === selectedDay : dd.stop.arrive === selectedDate); %>
+    <% const stopRange = dd.stop && (unscheduled
+        ? `Day ${dd.stop.arriveDay} to ${dd.stop.leaveDay ? 'Day ' + dd.stop.leaveDay : 'next stop'}`
+        : `${dd.stop.arrive} to ${dd.stop.leave || 'next stop'}`); %>
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+            <div>
+                <h2 class="h4 mb-0"><%= today ? today.label : selectedDateFormatted %></h2>
+                <div id="day-destination">
+                    <i class="bi bi-geo-alt" aria-hidden="true"></i> <%= dd.place || 'Destination not set' %>
+                    <% if (sourceText) { %><span class="small text-muted"> · <%= sourceText %></span><% } %>
                     <% if (canEditStops) { %>
-                        <div class="collapse mb-3" id="day-destination-form">
-                            <form method="POST" action="/trips/<%= trip.trip_id %>/stops/add" class="card card-body">
-                                <% if (unscheduled) { %>
-                                    <input type="hidden" name="arrive_day" value="<%= selectedDay %>">
-                                    <input type="hidden" name="return_day" value="<%= selectedDay %>">
-                                <% } else { %>
-                                    <input type="hidden" name="arrive_date" value="<%= selectedDate %>">
-                                    <input type="hidden" name="return_date" value="<%= selectedDate %>">
-                                <% } %>
-                                <label for="day_destination_place" class="form-label small mb-1">Where are you on <%= selectedDateFormatted %>?</label>
-                                <input type="text" class="form-control form-control-sm mb-2" id="day_destination_place" name="place" data-stop-place
-                                    placeholder="City or town" maxlength="255" required>
-                                <div class="small mb-2">
-                                    <div class="form-check form-check-inline">
-                                        <input class="form-check-input" type="radio" name="scope" id="scope_day" value="day" checked>
-                                        <label class="form-check-label" for="scope_day">Just this day</label>
-                                    </div>
-                                    <div class="form-check form-check-inline">
-                                        <input class="form-check-input" type="radio" name="scope" id="scope_onward" value="onward">
-                                        <label class="form-check-label" for="scope_onward">From this day on</label>
-                                    </div>
-                                    <div class="form-check form-check-inline">
-                                        <input class="form-check-input" type="radio" name="scope" id="scope_until" value="until">
-                                        <label class="form-check-label" for="scope_until">Until</label>
-                                    </div>
-                                    <% if (unscheduled) { %>
-                                        <%# The day they leave, in the morning - like the leave date. %>
-                                        <select class="form-select form-select-sm d-inline-block w-auto" name="leave_day" aria-label="Leave day">
-                                            <option value="">Day…</option>
-                                            <% for (let d = selectedDay + 1; d <= totalDays + 1; d++) { %>
-                                                <option value="<%= d %>">Day <%= d %></option>
-                                            <% } %>
-                                        </select>
-                                    <% } else { %>
-                                        <input type="date" class="form-control form-control-sm d-inline-block w-auto" name="leave_date"
-                                            aria-label="Leave date" min="<%= selectedDate %>">
-                                    <% } %>
-                                </div>
-                                <button type="submit" class="btn btn-sm btn-primary">Save</button>
-                                <p class="small text-muted mt-2 mb-0">Saved as a stop - see them all on <a href="/trips/<%= trip.trip_id %>/edit#stops">Edit Trip</a>.</p>
-                            </form>
-                        </div>
+                        <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" data-bs-toggle="collapse"
+                            data-bs-target="#day-destination-form" aria-expanded="false" aria-controls="day-destination-form"><%= dd.place ? 'Change' : 'Set' %></button>
                     <% } %>
-
-                    <!-- Pagination -->
-                    <div class="d-flex justify-content-center">
-                        <%# public/js/dayBar.js keeps this bar's scroll position across day changes. %>
-                        <div class="pagination-container" data-day-bar="<%= trip.trip_id %>">
-                            <ul class="pagination flex-nowrap">
-                                <% if (unscheduled) { %>
-                                    <% for (let d = 1; d <= totalDays; d++) { %>
-                                        <li class="page-item <%= d === selectedDay ? 'active' : '' %>">
-                                            <a class="page-link" href="/trips/<%= trip.trip_id %>/itinerary?day=<%= d %>">Day <%= d %></a>
-                                        </li>
-                                    <% } %>
-                                    <% if (openEnded) { %>
-                                        <li class="page-item">
-                                            <a class="page-link" href="/trips/<%= trip.trip_id %>/itinerary?day=<%= totalDays + 1 %>" title="Plan another day">+ Day</a>
-                                        </li>
-                                    <% } %>
-                                <% } else { %>
-                                <% for (let i=0; i < totalDays; i++) { const date=new Date(trip.start_date);
-                                    date.setDate(date.getDate() + i); const
-                                    formattedDate=date.toLocaleDateString('en-US', { weekday: 'short' , month: 'short' ,
-                                    day: 'numeric' }); const
-                                    dateParam=`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2, '0'
-                                    )}-${String(date.getDate()).padStart(2, '0' )}`; %>
-                                    <li class="page-item <%= dateParam === selectedDate ? 'active' : '' %>">
-                                        <a class="page-link"
-                                            href="/trips/<%= trip.trip_id %>/itinerary?date=<%= dateParam %>">
-                                            <%= formattedDate %>
-                                        </a>
-                                    </li>
-                                    <% } %>
-                                <% } %>
-                            </ul>
-                        </div>
-                    </div>
-
-                    <!-- Day map (public/js/dayMap.js): the day's located items, numbered in
-                         order, with the route between them. Loads only when opened. -->
-                    <div class="text-center mb-2">
-                        <button type="button" class="btn btn-sm btn-outline-primary" id="day-map-toggle"
-                            data-bs-toggle="collapse" data-bs-target="#day-map-panel" aria-expanded="false" aria-controls="day-map-panel">
-                            <i class="bi bi-map"></i> Map this day
-                        </button>
-                        <% if (tripRole !== 'viewer') { %>
-                            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#day-plan-modal">
-                                <i class="bi bi-clock"></i> Plan this day
-                            </button>
-                        <% } %>
-                    </div>
-                    <div class="collapse mb-3" id="day-map-panel" data-trip-id="<%= trip.trip_id %>" data-can-edit="<%= tripRole !== 'viewer' ? '1' : '' %>"
-                        data-date="<%= unscheduled ? '' : selectedDate %>" data-day="<%= unscheduled ? selectedDay : '' %>">
-                        <div class="card">
-                            <div class="d-flex justify-content-between align-items-center px-2 py-1 border-bottom">
-                                <span class="small text-muted" id="day-map-status">Loading map…</span>
-                                <div class="btn-group btn-group-sm" role="group" aria-label="Travel mode">
-                                    <input type="radio" class="btn-check" name="day-map-mode" id="day-map-walk" value="WALKING" checked>
-                                    <label class="btn btn-outline-secondary" for="day-map-walk" title="Walking">🚶</label>
-                                    <input type="radio" class="btn-check" name="day-map-mode" id="day-map-transit" value="TRANSIT">
-                                    <label class="btn btn-outline-secondary" for="day-map-transit" title="Transit">🚇</label>
-                                    <input type="radio" class="btn-check" name="day-map-mode" id="day-map-drive" value="DRIVING">
-                                    <label class="btn btn-outline-secondary" for="day-map-drive" title="Driving">🚗</label>
-                                </div>
-                            </div>
-                            <div id="day-map" class="day-map"></div>
-                            <ol id="day-map-legs" class="day-map-legs small mb-0"></ol>
-                            <!-- Explore (public/js/dayExplore.js): Places near the map's view,
-                                 as pins and cards that can be added to this day. -->
-                            <div class="day-explore border-top p-2" id="day-explore">
-                                <div class="d-flex flex-wrap gap-1 mb-2" role="group" aria-label="Explore nearby">
-                                    <span class="small fw-semibold me-1 align-self-center">Explore nearby:</span>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-explore="restaurant">🍝 Food</button>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-explore="cafe">☕ Cafés</button>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-explore="tourist_attraction">📸 Sights</button>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-explore="museum">🏛️ Museums</button>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-explore="park">🌳 Parks</button>
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" data-explore="bar">🍸 Nightlife</button>
-                                </div>
-                                <form class="input-group input-group-sm mb-2" id="day-explore-search">
-                                    <input type="search" class="form-control" id="day-explore-keyword" maxlength="80"
-                                        placeholder="Or search, e.g. gelato, rooftop bar" aria-label="Search nearby">
-                                    <button type="submit" class="btn btn-outline-primary">Search this area</button>
-                                </form>
-                                <p class="small text-muted mb-1" id="day-explore-status" aria-live="polite"></p>
-                                <div class="list-group list-group-flush day-explore-results" id="day-explore-results"></div>
-                            </div>
-                        </div>
-                    </div>
-                    <script type="application/json" id="day-map-data"><%- dayMapJson %></script>
-
-                    <% if (typeof moveNotice !== 'undefined' && moveNotice) { %>
-                        <div class="alert alert-success alert-dismissible py-2 small mb-2" role="status">
-                            Moved <%= moveNotice.count %> <%= moveNotice.noun %> to
-                            <a href="/trips/<%= trip.trip_id %>/itinerary?<%= moveNotice.query %>" class="alert-link"><%= moveNotice.label %></a>.
-                            <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    <% } %>
-
-                    <% if (typeof deleteNotice !== 'undefined' && deleteNotice) { %>
-                        <div class="alert alert-secondary alert-dismissible py-2 small mb-2" role="status">
-                            Deleted <%= deleteNotice.count %> <%= deleteNotice.noun %>.
-                            <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    <% } %>
-
-                    <%# Move or delete (public/js/itinerary.js): tick activities, or Select all for the
-                        whole day, then pick a day and Move, or Delete. The checkboxes join this form by
-                        form=; Delete posts it to delete-selected instead, skipping the day picker. %>
-                    <% const canEditItinerary = tripRole !== 'viewer'; %>
-                    <% if (canEditItinerary && activities.length > 0) { %>
-                        <form id="move-activities-form" method="POST" action="/trips/<%= trip.trip_id %>/itinerary/move"
-                            class="move-bar d-flex flex-wrap align-items-center gap-2 mb-2">
-                            <% if (unscheduled) { %>
-                                <input type="hidden" name="return_day" value="<%= selectedDay %>">
-                            <% } else { %>
-                                <input type="hidden" name="return_date" value="<%= selectedDate %>">
-                            <% } %>
-                            <div class="form-check mb-0">
-                                <input class="form-check-input" type="checkbox" id="move-select-all">
-                                <label class="form-check-label small" for="move-select-all">Select all</label>
-                            </div>
-                            <span class="small text-muted" id="move-count" aria-live="polite">Tick activities to move or delete them</span>
-                            <div class="input-group input-group-sm w-auto ms-auto">
-                                <% if (unscheduled) { %>
-                                    <select class="form-select" name="to_day" id="move-to" aria-label="Move to day" required>
-                                        <option value="">Move to…</option>
-                                        <% for (let d = 1; d <= totalDays + (openEnded ? 1 : 0); d++) { if (d === selectedDay) continue; %>
-                                            <option value="<%= d %>">Day <%= d %><%= d > totalDays ? ' (new)' : '' %></option>
-                                        <% } %>
-                                    </select>
-                                <% } else { %>
-                                    <select class="form-select" name="to_date" id="move-to" aria-label="Move to date" required>
-                                        <option value="">Move to…</option>
-                                        <% for (let i = 0; i < totalDays; i++) {
-                                            const md = new Date(trip.start_date); md.setDate(md.getDate() + i);
-                                            const mv = `${md.getFullYear()}-${String(md.getMonth() + 1).padStart(2, '0')}-${String(md.getDate()).padStart(2, '0')}`;
-                                            if (mv === selectedDate) continue; %>
-                                            <option value="<%= mv %>"><%= md.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) %></option>
-                                        <% } %>
-                                    </select>
-                                <% } %>
-                                <button type="submit" class="btn btn-outline-primary" id="move-submit" disabled>Move</button>
-                            </div>
-                            <button type="submit" class="btn btn-sm btn-outline-danger" id="delete-selected" disabled
-                                formaction="/trips/<%= trip.trip_id %>/itinerary/delete-selected" formnovalidate
-                                title="Delete the ticked activities">
-                                <i class="bi bi-trash"></i> Delete
-                            </button>
+                    <% if (canEditStops && stopStartsToday) { %>
+                        <form method="POST" action="/trips/<%= trip.trip_id %>/stops/delete/<%= dd.stop.id %>" class="d-inline">
+                            <input type="hidden" name="<%= unscheduled ? 'return_day' : 'return_date' %>" value="<%= unscheduled ? selectedDay : selectedDate %>">
+                            <button type="submit" class="btn btn-link btn-sm p-0 ms-1 align-baseline text-danger"
+                                title="Removes the stop starting this day (<%= stopRange %>)">Remove stop</button>
                         </form>
                     <% } %>
-
-                    <!-- Activities List -->
-                    <div class="list-group overflow-auto" style="height: 400px;" data-keep-scroll="itinerary-day">
-                        <% const activitiesLink = dayDestination && affiliates.activities(dayDestination); %>
-                        <% const activityCards = affiliates.activityCardsEnabled() && dayDestination; %>
-                        <%# Check-in / check-out from the day's stay bookings (lodgingSegments.stayEventsForDay); not itinerary rows, so they follow the booking's dates. %>
-                        <% const dayStays = typeof stayEvents !== 'undefined' ? stayEvents : []; %>
-                        <% dayStays.forEach(function(stay) { %>
-                            <div class="list-group-item list-group-item-light d-flex justify-content-between align-items-center stay-event">
-                                <div>
-                                    <strong>Lodging</strong> - <strong><%= stay.name %></strong>
-                                    <span class="badge text-bg-secondary fw-normal ms-1">from booking</span>
-                                    <p class="mb-0"><%= stay.time || (stay.kind === 'check-in' ? 'Check-in time not set' : 'Check-out time not set') %><% if (stay.location) { %> | <%= stay.location %><% } %></p>
-                                </div>
-                                <div class="d-flex flex-column">
-                                    <% if (stay.location) { %>
-                                        <a href="https://www.google.com/maps/search/?api=1&query=<%= encodeURIComponent(stay.location) %>"
-                                            target="_blank" class="btn btn-sm btn-success w-100 mb-1">📍</a>
-                                    <% } %>
-                                    <a href="/trips/<%= trip.trip_id %>/bookings#booking-<%= stay.booking_id %>" class="btn btn-sm btn-outline-primary" title="Open the booking">Booking</a>
-                                </div>
-                            </div>
-                        <% }); %>
-                        <% if (activities.length === 0 && (activitiesLink || activityCards)) { %>
-                            <div class="list-group-item">
-                                <strong>Nothing planned for <%= selectedDateFormatted %></strong>
-                                <p class="mb-2">Find things to do in <%= dayDestination %>.</p>
-                                <% if (activityCards) { %>
-                                    <%- include('../partials/activity_filters', { categories: typeof activityCategories !== 'undefined' ? activityCategories : [], compact: true }) %>
-                                <% } %>
-                                <%# Compact Viator cards replace the link below when they load. %>
-                                <div <% if (activityCards) { %>data-activity-cards data-trip-id="<%= trip.trip_id %>" data-destination="<%= dayDestination %>" data-count="3" data-layout="compact"<% } %>>
-                                    <% if (activitiesLink) { %>
-                                        <a href="<%= activitiesLink %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-sm btn-primary">Browse activities</a>
-                                        <p class="small text-muted mt-2 mb-0">Affiliate link - we may earn a commission at no cost to you.</p>
-                                    <% } %>
-                                </div>
-                            </div>
-                        <% } %>
-                        <% const pinNumbers = Object.fromEntries(mapStops.map((stop) => [stop.id, stop.number])); %>
-                        <% activities.forEach((activity)=> {
-                            const isEditing = edit === activity.activity_id;
-                            %>
-                            <% if (isEditing) { %>
-                                <form method="POST" data-keep-in-view
-                                    action="/trips/<%= trip.trip_id %>/itinerary/update/<%= activity.activity_id %>?<%= dayQuery %>">
-                                    <div class="list-group-item">
-                                        <%# Preselect the saved type; one from an import that isn't in the list is kept as an extra option. %>
-                                        <% const activityTypes = ['Travel', 'Activity', 'Food']; %>
-                                        <% if (activity.activity_type && !activityTypes.includes(activity.activity_type)) activityTypes.push(activity.activity_type); %>
-                                        <select class="form-select mb-2" name="activity_type" required>
-                                            <% activityTypes.forEach(type => { %>
-                                                <option value="<%= type %>" <%= type === activity.activity_type ? 'selected' : '' %>><%= type %></option>
-                                            <% }) %>
-                                        </select>
-                                        <input type="text" name="activity_name" value="<%= activity.activity_name %>"
-                                            class="form-control mb-2" required />
-                                        <%# Optional: an item can be saved without a time. %>
-                                        <input type="time" name="start_time" value="<%= activity.start_time %>"
-                                            class="form-control mb-2" aria-label="Start time (optional)" />
-                                        <input type="text" name="location" value="<%= activity.location %>"
-                                            class="form-control mb-2" data-places-autocomplete data-place-coords />
-                                        <input type="hidden" name="location_lat">
-                                        <input type="hidden" name="location_lng">
-                                        <input type="hidden" name="location_place_id">
-                                        <textarea name="details"
-                                            class="form-control mb-2"><%= activity.details %></textarea>
-                                        <button type="submit" class="btn btn-success btn-sm">Save</button>
-                                        <a href="/trips/<%= trip.trip_id %>/itinerary?<%= dayQuery %>"
-                                            class="btn btn-secondary btn-sm">Cancel</a>
-                                    </div>
-                                </form>
-                                <% } else { %>
-                                    <% const pin = pinNumbers[activity.activity_id]; %>
-                                    <div class="list-group-item d-flex justify-content-between align-items-center" data-activity-row="<%= activity.activity_id %>">
-                                        <% if (canEditItinerary) { %>
-                                            <input class="form-check-input move-check flex-shrink-0 me-2" type="checkbox"
-                                                form="move-activities-form" name="activity_ids" value="<%= activity.activity_id %>"
-                                                aria-label="Select <%= activity.activity_name %>">
-                                        <% } %>
-                                        <%# The number on its map pin; public/js/dayMap.js opens the map there. %>
-                                        <% if (pin) { %>
-                                            <button type="button" class="map-pin-number flex-shrink-0 me-2" data-map-pin="<%= activity.activity_id %>"
-                                                title="Pin <%= pin %> - show on the map" aria-label="Pin <%= pin %>: show <%= activity.activity_name %> on the map"><%= pin %></button>
-                                        <% } else { %>
-                                            <span class="map-pin-number is-off flex-shrink-0 me-2" title="No location, so it isn't on the map">–</span>
-                                        <% } %>
-                                        <div class="flex-grow-1">
-                                            <strong>
-                                                <%= activity.activity_type %>
-                                            </strong>
-                                            -
-                                            <strong>
-                                                <%= activity.activity_name %>
-                                            </strong> - <%= activity.formattedActivityDate %>
-                                                <p>
-                                                    <%= [activity.start_time, activity.location].filter(Boolean).join(' | ') %>
-                                                </p>
-                                                <% if (activity.duration) { %>
-                                                    <p>Duration: <%= activity.duration %>
-                                                    </p>
-                                                    <% } %>
-                                        </div>
-                                        <div class="d-flex flex-column">
-                                            <% if (activity.details) { %>
-                                                <button type="button" class="btn btn-outline-info mb-2 details-btn"
-                                                    data-bs-toggle="popover" data-bs-trigger="click"
-                                                    data-bs-placement="right" title="Activity Details"
-                                                    data-bs-content="<%= activity.details %>">
-                                                    <i class="bi bi-info-circle"></i>
-                                                </button>
-                                                <% } %>
-                                                    <% if (activity.location) { %>
-                                                        <a href="https://www.google.com/maps/search/?api=1&query=<%= encodeURIComponent(activity.location) %>"
-                                                            target="_blank"
-                                                            class="btn btn-sm btn-success w-100 mb-1">📍</a>
-                                                        <% } %>
-                                                            <a href="/trips/<%= trip.trip_id %>/itinerary?edit=<%= activity.activity_id %>&<%= dayQuery %>"
-                                                                class="btn btn-warning btn-sm mb-1">✏️</a>
-                                                            <form method="POST"
-                                                                action="/trips/<%= trip.trip_id %>/itinerary/delete/<%= activity.activity_id %>"
-                                                                style="display:inline;">
-                                                                <% if (unscheduled) { %>
-                                                                    <input type="hidden" name="day" value="<%= selectedDay %>">
-                                                                <% } else { %>
-                                                                    <input type="hidden" name="date" value="<%= selectedDate %>">
-                                                                <% } %>
-                                                                <button class="btn btn-danger btn-sm"
-                                                                    type="submit">🗑️</button>
-                                                            </form>
-                                        </div>
-                                    </div>
-                                    <% } %>
-                                        <% }) %>
-                    </div>
                 </div>
-
-                <!-- Accommodations & Bookings Section -->
-                <div class="col-md-3">
-                    <div class="card p-3">
-                        <h5><a href="/trips/<%= trip.trip_id %>/bookings" class="text-reset text-decoration-none">Accommodations & Bookings</a></h5>
-
-                        <% if (tripGaps.length) { %>
-                            <div data-trip-gaps-container class="mb-2">
-                                <%- include('../partials/trip_gaps', { trip, tripGaps }) %>
-                            </div>
-                        <% } %>
-
-                        <% if (accommodations.length===0 && bookings.length===0) { %>
-                            <p><%= unscheduled ? 'Bookings show on their dates once the trip has dates.' : 'No accommodations or bookings for this date.' %></p>
-                            <% } %>
-
-                                <% accommodations.forEach(acc=> { %>
-                                    <div class="card bg-dark text-light mb-2 p-2">
-                                        <strong>
-                                            <%= acc.name %>
-                                        </strong>
-                                        <p>
-                                            <%= acc.start_date %> - <%= acc.end_date %>
-                                        </p>
-                                    </div>
-                                    <% }); %>
-
-                                        <% bookings.forEach(booking=> { %>
-                                            <div class="card bg-primary text-light mb-2 p-2">
-                                                <strong>
-                                                    <a href="/trips/<%= trip.trip_id %>/bookings#booking-<%= booking.booking_id %>" class="text-light"><%= booking.vendor_name %></a>
-                                                </strong> - <%= booking.accommodation_type %>
-                                                    <p>
-                                                        <%= booking.formattedStartDate %> - <%= booking.formattedEndDate
-                                                                %>
-                                                    </p>
-                                                    <% if (booking.booking_link) { %>
-                                                        <a href="<%= booking.booking_link %>"
-                                                            class="btn btn-sm btn-light" target="_blank">View
-                                                            Booking</a>
-                                                        <% } %>
-                                                            <% if (booking.file_name) { %>
-                                                                <a href="/trips/<%= trip.trip_id %>/bookings/download/<%= booking.booking_id %>"
-                                                                    class="btn btn-sm btn-success">Download</a>
-                                                                <% } %>
-                                            </div>
-                                            <% }); %>
-                        <a href="/trips/<%= trip.trip_id %>/bookings" class="small mt-1">View all bookings &rarr;</a>
-                    </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <%# Phones show the list or the map; wider screens show both. %>
+                <div class="btn-group btn-group-sm d-lg-none" role="group" aria-label="Show">
+                    <button type="button" class="btn btn-outline-secondary active" data-day-show="list" aria-pressed="true">List</button>
+                    <button type="button" class="btn btn-outline-secondary" data-day-show="map" aria-pressed="false">Map</button>
                 </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary d-none d-lg-inline-block" id="day-map-toggle"
+                    data-bs-toggle="collapse" data-bs-target="#day-map-panel" aria-expanded="false" aria-controls="day-map-panel">
+                    <i class="bi bi-map" aria-hidden="true"></i> <span data-label>Show map</span>
+                </button>
+                <% if (canEdit) { %>
+                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#day-plan-modal">
+                        <i class="bi bi-clock" aria-hidden="true"></i> Plan this day
+                    </button>
+                    <div class="dropdown day-add">
+                        <button type="button" class="btn btn-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bi bi-plus-lg" aria-hidden="true"></i> Add
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#add-activity-modal">
+                                <i class="bi bi-pencil-square me-2" aria-hidden="true"></i>New activity</button></li>
+                            <li><button type="button" class="dropdown-item" data-day-explore>
+                                <i class="bi bi-search me-2" aria-hidden="true"></i>Find a place nearby</button></li>
+                            <li><a class="dropdown-item" href="/trips/<%= trip.trip_id %>/itinerary/import">
+                                <i class="bi bi-clipboard-plus me-2" aria-hidden="true"></i>Paste a plan from a chat or notes</a></li>
+                        </ul>
+                    </div>
+                <% } %>
             </div>
         </div>
-        <div class="drive-time-widget p-3 bg-light shadow rounded">
-            <h5>Estimate Travel Time</h5>
-            <select class="form-select mb-2" id="travelModeEstimate" aria-label="Travel mode">
-                <option value="driving" selected>Driving</option>
-                <option value="walking">Walking</option>
-            </select>
-            <input type="text" class="form-control mb-2" id="startEstimate" data-places-autocomplete placeholder="Start Location">
-            <input type="text" class="form-control mb-2" id="endEstimate" data-places-autocomplete placeholder="End Location">
-            <button id="estimateTimeBtn" class="btn btn-primary w-100 mb-2" data-trip-id="<%= trip.trip_id %>">Estimate Time</button>
-            <!-- Drive Time Result Wrapper -->
-            <div id="driveTimeResultWrapper" style="display: none;">
-                <span id="driveTimeResult" class="form-control text-center mb-2" readonly></span>
+        <% if (canEditStops) { %>
+            <div class="collapse mb-3" id="day-destination-form">
+                <form method="POST" action="/trips/<%= trip.trip_id %>/stops/add" class="card card-body">
+                    <% if (unscheduled) { %>
+                        <input type="hidden" name="arrive_day" value="<%= selectedDay %>">
+                        <input type="hidden" name="return_day" value="<%= selectedDay %>">
+                    <% } else { %>
+                        <input type="hidden" name="arrive_date" value="<%= selectedDate %>">
+                        <input type="hidden" name="return_date" value="<%= selectedDate %>">
+                    <% } %>
+                    <label for="day_destination_place" class="form-label small mb-1">Where are you on <%= selectedDateFormatted %>?</label>
+                    <input type="text" class="form-control form-control-sm mb-2" id="day_destination_place" name="place" data-stop-place
+                        placeholder="City or town" maxlength="255" required>
+                    <div class="small mb-2">
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="scope" id="scope_day" value="day" checked>
+                            <label class="form-check-label" for="scope_day">Just this day</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="scope" id="scope_onward" value="onward">
+                            <label class="form-check-label" for="scope_onward">From this day on</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" type="radio" name="scope" id="scope_until" value="until">
+                            <label class="form-check-label" for="scope_until">Until</label>
+                        </div>
+                        <% if (unscheduled) { %>
+                            <%# The day they leave, in the morning - like the leave date. %>
+                            <select class="form-select form-select-sm d-inline-block w-auto" name="leave_day" aria-label="Leave day">
+                                <option value="">Day…</option>
+                                <% for (let d = selectedDay + 1; d <= totalDays + 1; d++) { %>
+                                    <option value="<%= d %>">Day <%= d %></option>
+                                <% } %>
+                            </select>
+                        <% } else { %>
+                            <input type="date" class="form-control form-control-sm d-inline-block w-auto" name="leave_date"
+                                aria-label="Leave date" min="<%= selectedDate %>">
+                        <% } %>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                    <p class="small text-muted mt-2 mb-0">Saved as a stop - see them all on <a href="/trips/<%= trip.trip_id %>/edit#stops">Edit Trip</a>.</p>
+                </form>
             </div>
-            <button id="useEstimateBtn" class="btn btn-success w-100">Use Estimate</button>
-            <% const carLink = dayDestination && affiliates.carRental(dayDestination); %>
+        <% } %>
+
+        <div class="row g-3" id="day-columns">
+            <div class="col-lg-7" id="day-list">
+                <% if (typeof moveNotice !== 'undefined' && moveNotice) { %>
+                    <div class="alert alert-success alert-dismissible py-2 small mb-2" role="status">
+                        Moved <%= moveNotice.count %> <%= moveNotice.noun %> to
+                        <a href="/trips/<%= trip.trip_id %>/itinerary?<%= moveNotice.query %>" class="alert-link"><%= moveNotice.label %></a>.
+                        <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                <% } %>
+                <% if (typeof deleteNotice !== 'undefined' && deleteNotice) { %>
+                    <div class="alert alert-secondary alert-dismissible py-2 small mb-2" role="status">
+                        Deleted <%= deleteNotice.count %> <%= deleteNotice.noun %>.
+                        <% if (canUndo) { %>
+                            <form method="POST" action="/trips/<%= trip.trip_id %>/itinerary/undo-delete" class="d-inline">
+                                <input type="hidden" name="<%= unscheduled ? 'return_day' : 'return_date' %>" value="<%= unscheduled ? selectedDay : selectedDate %>">
+                                <button type="submit" class="btn btn-link btn-sm p-0 align-baseline alert-link">Undo</button>
+                            </form>
+                        <% } %>
+                        <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                <% } %>
+
+                <%# Move or delete (public/js/itinerary.js): shown once an activity is ticked. The
+                    checkboxes join this form by form=; Delete posts it to delete-selected
+                    instead, skipping the day picker. %>
+                <% if (canEdit && activities.length > 0) { %>
+            <form id="move-activities-form" method="POST" action="/trips/<%= trip.trip_id %>/itinerary/move"
+                class="move-bar p-2 mb-2" hidden>
+                <% if (unscheduled) { %>
+                    <input type="hidden" name="return_day" value="<%= selectedDay %>">
+                <% } else { %>
+                    <input type="hidden" name="return_date" value="<%= selectedDate %>">
+                <% } %>
+                <div class="form-check mb-0">
+                    <input class="form-check-input" type="checkbox" id="move-select-all">
+                    <label class="form-check-label small" for="move-select-all">Select all</label>
+                </div>
+                <span class="small text-muted" id="move-count" aria-live="polite"></span>
+                <div class="input-group input-group-sm w-auto ms-auto">
+                    <% if (unscheduled) { %>
+                        <select class="form-select" name="to_day" id="move-to" aria-label="Move to day" required>
+                            <option value="">Move to…</option>
+                            <% for (let d = 1; d <= totalDays + (openEnded ? 1 : 0); d++) { if (d === selectedDay) continue; %>
+                                <option value="<%= d %>">Day <%= d %><%= d > totalDays ? ' (new)' : '' %></option>
+                            <% } %>
+                        </select>
+                    <% } else { %>
+                        <select class="form-select" name="to_date" id="move-to" aria-label="Move to date" required>
+                            <option value="">Move to…</option>
+                            <% for (let i = 0; i < totalDays; i++) {
+                                const md = new Date(trip.start_date); md.setDate(md.getDate() + i);
+                                const mv = `${md.getFullYear()}-${String(md.getMonth() + 1).padStart(2, '0')}-${String(md.getDate()).padStart(2, '0')}`;
+                                if (mv === selectedDate) continue; %>
+                                <option value="<%= mv %>"><%= md.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) %></option>
+                            <% } %>
+                        </select>
+                    <% } %>
+                    <button type="submit" class="btn btn-outline-primary" id="move-submit" disabled>Move</button>
+                </div>
+                <button type="submit" class="btn btn-sm btn-outline-danger" id="delete-selected"
+                    formaction="/trips/<%= trip.trip_id %>/itinerary/delete-selected" formnovalidate
+                    title="Delete the ticked activities">
+                    <i class="bi bi-trash"></i> Delete
+                </button>
+            </form>
+                <% } %>
+
+                <div class="list-group day-timeline">
+                    <% const activitiesLink = dayDestination && affiliates.activities(dayDestination); %>
+                    <% const activityCards = affiliates.activityCardsEnabled() && dayDestination; %>
+                    <% const pinNumbers = Object.fromEntries(mapStops.map((stop) => [stop.id, stop.number])); %>
+                    <% timeline.forEach(({ activity, stay }) => { %>
+                        <% if (stay) { %>
+                            <%# From the day's stay bookings (lodgingSegments.stayEventsForDay); not itinerary rows, so they follow the booking's dates. %>
+                            <div class="list-group-item list-group-item-light day-row">
+                                <div class="day-row-time"><%= view.clockTime(stay.time) || 'No time' %></div>
+                                <span class="day-row-icon"><i class="bi bi-house-door" aria-hidden="true"></i></span>
+                                <div class="day-row-body">
+                                    <div class="fw-semibold"><%= stay.name %></div>
+                                    <div class="small text-muted">From your booking<% if (stay.location) { %> · <%= stay.location %><% } %></div>
+                                </div>
+                                <a href="/trips/<%= trip.trip_id %>/bookings#booking-<%= stay.booking_id %>" class="btn btn-sm btn-link flex-shrink-0">View booking</a>
+                            </div>
+                        <% } else if (canEdit && edit === activity.activity_id) { %>
+                            <form method="POST" data-keep-in-view class="list-group-item"
+                                action="/trips/<%= trip.trip_id %>/itinerary/update/<%= activity.activity_id %>?<%= dayQuery %>">
+                                <%- include('../partials/activity_fields', { activity, idPrefix: 'edit-activity' }) %>
+                                <button type="submit" class="btn btn-primary btn-sm">Save</button>
+                                <a href="<%= dayUrl(dayQuery) %>" class="btn btn-outline-secondary btn-sm">Cancel</a>
+                            </form>
+                        <% } else { %>
+                            <% const id = activity.activity_id; const pin = pinNumbers[id]; %>
+                            <% const time = view.clockTime(activity.start_time); %>
+                            <% const facts = [activity.activity_type, view.durationText(activity.duration), activity.location].filter(Boolean).join(' · '); %>
+                            <div class="list-group-item day-row" data-activity-row="<%= id %>">
+                                <% if (canEdit) { %>
+                                    <input class="form-check-input move-check flex-shrink-0 mt-1" type="checkbox"
+                                        form="move-activities-form" name="activity_ids" value="<%= id %>"
+                                        aria-label="Select <%= activity.activity_name %>">
+                                <% } %>
+                                <div class="day-row-time <%= time ? '' : 'text-muted' %>"><%= time || 'No time' %></div>
+                                <%# The number on its map pin; public/js/dayMap.js opens the map there. %>
+                                <% if (pin) { %>
+                                    <button type="button" class="map-pin-number flex-shrink-0" data-map-pin="<%= id %>"
+                                        title="Pin <%= pin %> - show on the map" aria-label="Pin <%= pin %>: show <%= activity.activity_name %> on the map"><%= pin %></button>
+                                <% } else { %>
+                                    <span class="map-pin-number is-off flex-shrink-0" title="No location, so it isn't on the map">–</span>
+                                <% } %>
+                                <div class="day-row-body">
+                                    <% if (activity.details) { %>
+                                        <button type="button" class="day-row-name collapsed" data-bs-toggle="collapse" data-bs-target="#details-<%= id %>"
+                                            aria-expanded="false" aria-controls="details-<%= id %>"><%= activity.activity_name %> <i class="bi bi-chevron-down small" aria-hidden="true"></i></button>
+                                    <% } else { %>
+                                        <div class="fw-semibold"><%= activity.activity_name %></div>
+                                    <% } %>
+                                    <div class="small text-muted"><%= facts %></div>
+                                    <% if (activity.details) { %>
+                                        <div class="collapse" id="details-<%= id %>"><div class="day-row-details small pt-2"><%= activity.details %></div></div>
+                                    <% } %>
+                                    <%# Travel to the next stop, filled in from the map's route (public/js/dayMap.js). %>
+                                    <div class="day-row-leg small text-muted" data-leg-after="<%= id %>" hidden></div>
+                                </div>
+                                <% if (canEdit || activity.location) { %>
+                                    <div class="dropdown flex-shrink-0">
+                                        <button type="button" class="btn btn-sm btn-link text-secondary" data-bs-toggle="dropdown" aria-expanded="false"
+                                            aria-label="Actions for <%= activity.activity_name %>"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            <% if (canEdit) { %>
+                                                <li><a class="dropdown-item" href="<%= dayUrl(`edit=${id}&${dayQuery}`) %>">Edit</a></li>
+                                            <% } %>
+                                            <% if (activity.location) { %>
+                                                <li><a class="dropdown-item" target="_blank" rel="noopener"
+                                                    href="https://www.google.com/maps/search/?api=1&query=<%= encodeURIComponent(activity.location) %>">Open in Google Maps</a></li>
+                                            <% } %>
+                                            <% if (canEdit) { %>
+                                                <li>
+                                                    <form method="POST" action="/trips/<%= trip.trip_id %>/itinerary/delete/<%= id %>">
+                                                        <input type="hidden" name="<%= unscheduled ? 'day' : 'date' %>" value="<%= unscheduled ? selectedDay : selectedDate %>">
+                                                        <button type="submit" class="dropdown-item text-danger">Delete</button>
+                                                    </form>
+                                                </li>
+                                            <% } %>
+                                        </ul>
+                                    </div>
+                                <% } %>
+                            </div>
+                        <% } %>
+                    <% }); %>
+                    <% if (activities.length === 0 && !activitiesLink && !activityCards) { %>
+                        <div class="list-group-item text-muted">Nothing planned for <%= selectedDateFormatted %> yet.</div>
+                    <% } %>
+            <% if (activities.length === 0 && (activitiesLink || activityCards)) { %>
+                <div class="list-group-item">
+                    <strong>Nothing planned for <%= selectedDateFormatted %></strong>
+                    <p class="mb-2">Find things to do in <%= dayDestination %>.</p>
+                    <% if (activityCards) { %>
+                        <%- include('../partials/activity_filters', { categories: typeof activityCategories !== 'undefined' ? activityCategories : [], compact: true }) %>
+                    <% } %>
+                    <%# Compact Viator cards replace the link below when they load. %>
+                    <div <% if (activityCards) { %>data-activity-cards data-trip-id="<%= trip.trip_id %>" data-destination="<%= dayDestination %>" data-count="3" data-layout="compact"<% } %>>
+                        <% if (activitiesLink) { %>
+                            <a href="<%= activitiesLink %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-sm btn-primary">Browse activities</a>
+                            <p class="small text-muted mt-2 mb-0">Affiliate link - we may earn a commission at no cost to you.</p>
+                        <% } %>
+                    </div>
+                </div>
+            <% } %>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+            <div class="collapse mb-3" id="day-map-panel" data-trip-id="<%= trip.trip_id %>" data-can-edit="<%= tripRole !== 'viewer' ? '1' : '' %>"
+                data-date="<%= unscheduled ? '' : selectedDate %>" data-day="<%= unscheduled ? selectedDay : '' %>">
+                <div class="card">
+                    <div class="d-flex justify-content-between align-items-center px-2 py-1 border-bottom">
+                        <span class="small text-muted" id="day-map-status">Loading map…</span>
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Travel mode">
+                            <input type="radio" class="btn-check" name="day-map-mode" id="day-map-walk" value="WALKING" checked>
+                            <label class="btn btn-outline-secondary" for="day-map-walk" title="Walking">🚶</label>
+                            <input type="radio" class="btn-check" name="day-map-mode" id="day-map-transit" value="TRANSIT">
+                            <label class="btn btn-outline-secondary" for="day-map-transit" title="Transit">🚇</label>
+                            <input type="radio" class="btn-check" name="day-map-mode" id="day-map-drive" value="DRIVING">
+                            <label class="btn btn-outline-secondary" for="day-map-drive" title="Driving">🚗</label>
+                        </div>
+                    </div>
+                    <div id="day-map" class="day-map"></div>
+                    <ol id="day-map-legs" class="day-map-legs small mb-0"></ol>
+                    <!-- Explore (public/js/dayExplore.js): Places near the map's view,
+                         as pins and cards that can be added to this day. -->
+                    <div class="day-explore border-top p-2" id="day-explore">
+                        <div class="d-flex flex-wrap gap-1 mb-2" role="group" aria-label="Explore nearby">
+                            <span class="small fw-semibold me-1 align-self-center">Explore nearby:</span>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-explore="restaurant">🍝 Food</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-explore="cafe">☕ Cafés</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-explore="tourist_attraction">📸 Sights</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-explore="museum">🏛️ Museums</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-explore="park">🌳 Parks</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-explore="bar">🍸 Nightlife</button>
+                        </div>
+                        <form class="input-group input-group-sm mb-2" id="day-explore-search">
+                            <input type="search" class="form-control" id="day-explore-keyword" maxlength="80"
+                                placeholder="Or search, e.g. gelato, rooftop bar" aria-label="Search nearby">
+                            <button type="submit" class="btn btn-outline-primary">Search this area</button>
+                        </form>
+                        <p class="small text-muted mb-1" id="day-explore-status" aria-live="polite"></p>
+                        <div class="list-group list-group-flush day-explore-results" id="day-explore-results"></div>
+                    </div>
+                </div>
+            </div>
+            <script type="application/json" id="day-map-data"><%- dayMapJson %></script>
+            <div class="card p-3">
+                <h2 class="h5"><a href="/trips/<%= trip.trip_id %>/bookings" class="text-reset text-decoration-none">Bookings</a></h2>
+
+                <% if (tripGaps.length) { %>
+                    <div data-trip-gaps-container class="mb-2">
+                        <%- include('../partials/trip_gaps', { trip, tripGaps }) %>
+                    </div>
+                <% } %>
+
+                <% if (accommodations.length===0 && bookings.length===0) { %>
+                    <p><%= unscheduled ? 'Bookings show on their dates once the trip has dates.' : 'No accommodations or bookings for this date.' %></p>
+                    <% } %>
+
+                        <% accommodations.forEach(acc=> { %>
+                            <div class="border rounded mb-2 p-2">
+                                <strong>
+                                    <%= acc.name %>
+                                </strong>
+                                <p class="small text-muted mb-1">
+                                    <%= acc.start_date %> - <%= acc.end_date %>
+                                </p>
+                            </div>
+                            <% }); %>
+
+                                <% bookings.forEach(booking=> { %>
+                                    <div class="border rounded mb-2 p-2">
+                                        <strong>
+                                            <a href="/trips/<%= trip.trip_id %>/bookings#booking-<%= booking.booking_id %>"><%= booking.vendor_name %></a>
+                                        </strong> - <%= booking.accommodation_type %>
+                                            <p class="small text-muted mb-1">
+                                                <%= booking.formattedStartDate %><% if (booking.formattedEndDate) { %> - <%= booking.formattedEndDate %><% } %>
+                                            </p>
+                                            <% if (booking.booking_link) { %>
+                                                <a href="<%= booking.booking_link %>"
+                                                    class="btn btn-sm btn-outline-secondary" target="_blank">View
+                                                    Booking</a>
+                                                <% } %>
+                                                    <% if (booking.file_name) { %>
+                                                        <a href="/trips/<%= trip.trip_id %>/bookings/download/<%= booking.booking_id %>"
+                                                            class="btn btn-sm btn-outline-secondary">Download</a>
+                                                        <% } %>
+                                    </div>
+                                    <% }); %>
+                <a href="/trips/<%= trip.trip_id %>/bookings" class="small mt-1">View all bookings &rarr;</a>
+                <% const carLink = dayDestination && affiliates.carRental(dayDestination); %>
             <% if (carLink) { %>
-                <a href="<%= carLink %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-outline-secondary btn-sm w-100 mt-2">Need a rental car?</a>
+                <hr class="my-2">
+                <a href="<%= carLink %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-outline-secondary btn-sm">Need a rental car?</a>
                 <p class="small text-muted mt-1 mb-0">Affiliate link - we may earn a commission.</p>
             <% } %>
         </div>
+            </div>
+        </div>
+    </main>
 
-        <% if (tripRole !== 'viewer') { %>
-            <%- include('../partials/day_plan') %>
-        <% } %>
-
-        <!-- Scripts -->
-        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-        <script src="/js/stopPlaceField.js?v=<%= assetVersion %>"></script>
-        <% if (affiliates.activityCardsEnabled()) { %>
-            <script src="/js/activityCards.js?v=<%= assetVersion %>"></script>
-        <% } %>
-        <script src="/js/placesAutocomplete.js?v=<%= assetVersion %>"></script>
-        <script src="/js/dayBar.js?v=<%= assetVersion %>"></script>
-        <script src="/js/itinerary.js?v=<%= assetVersion %>"></script>
-        <script src="/js/dayMap.js?v=<%= assetVersion %>"></script>
-        <script src="/js/dayExplore.js?v=<%= assetVersion %>"></script>
-        <% if (tripRole !== 'viewer') { %>
-            <script src="/js/planSchedule.js?v=<%= assetVersion %>"></script>
-            <script src="/js/dayPlan.js?v=<%= assetVersion %>"></script>
-        <% } %>
-        <script src="/js/popovers.js?v=<%= assetVersion %>"></script>
-        
-        
-        
-
-        <!-- Help Modal -->
-        <div class="modal fade" id="itineraryHelpModal" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
+    <% if (canEdit) { %>
+        <div class="modal fade" id="add-activity-modal" tabindex="-1" aria-labelledby="add-activity-title" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down">
+                <form class="modal-content" id="add-activity-form" method="POST" action="/trips/<%= trip.trip_id %>/itinerary/add">
                     <div class="modal-header">
-                        <h5 class="modal-title">Adding to your itinerary</h5>
+                        <h2 class="modal-title h5" id="add-activity-title">Add activity</h2>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
-                        <h6>Add Activity</h6>
-                        <p>Use this form to add one activity at a time: pick a type, give it a name, date and
-                            start time, and optionally a duration, location and details.</p>
-                        <h6>Import from Chat</h6>
-                        <p class="mb-0">Already have a day-by-day plan from somewhere else - a planning chat,
-                            notes, an email? Click "Import from Chat" and paste the whole thing in. Claude will
-                            split it into individual activities, which you can review, edit or uncheck before
-                            anything is added to the itinerary.</p>
+                        <%- include('../partials/activity_fields', { activity: null, idPrefix: 'add-activity' }) %>
                     </div>
                     <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Got it</button>
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Add activity</button>
                     </div>
-                </div>
+                </form>
             </div>
         </div>
+        <%- include('../partials/day_plan') %>
+    <% } %>
 
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/stopPlaceField.js?v=<%= assetVersion %>"></script>
+    <% if (affiliates.activityCardsEnabled()) { %>
+        <script src="/js/activityCards.js?v=<%= assetVersion %>"></script>
+    <% } %>
+    <script src="/js/placesAutocomplete.js?v=<%= assetVersion %>"></script>
+    <script src="/js/dayBar.js?v=<%= assetVersion %>"></script>
+    <script src="/js/itinerary.js?v=<%= assetVersion %>"></script>
+    <script src="/js/dayMap.js?v=<%= assetVersion %>"></script>
+    <script src="/js/dayExplore.js?v=<%= assetVersion %>"></script>
+    <% if (canEdit) { %>
+        <script src="/js/planSchedule.js?v=<%= assetVersion %>"></script>
+        <script src="/js/dayPlan.js?v=<%= assetVersion %>"></script>
+    <% } %>
 </body>
 
 </html>

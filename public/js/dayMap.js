@@ -1,8 +1,9 @@
 // Itinerary page: the day map. Pins the day's items that have a location,
 // numbered in the day's order (controllers/dayMap.js mapStops) to match the
 // numbers in the day's list - click either to find the other - and draws the
-// route between them with the time each leg takes. Nothing loads until the
-// map is opened. Items with a location but no saved coordinates are looked up
+// route between them with the time each leg takes, which the list shows too.
+// Wide screens open it beside the list unless it was closed; phones load
+// nothing until Map is picked. Items with a location but no saved coordinates are looked up
 // with Places once and, for editors, saved back so the next visit skips it.
 // Needs the Maps JS API (libraries=places); without it the panel says so.
 (function () {
@@ -13,6 +14,7 @@
     var OPEN_KEY = 'kosmos.dayMapOpen';
     var MODE_KEY = 'kosmos.dayMapMode';
     var MAX_WAYPOINTS = 25;
+    var wide = window.matchMedia('(min-width: 992px)'); // list and map side by side
 
     var data;
     try { data = JSON.parse(dataEl.textContent) || {}; } catch (e) { data = {}; }
@@ -54,8 +56,27 @@
         legsEl.appendChild(li);
     }
 
+    // "14:30" -> "2:30 PM", like the list.
+    function clock(time) {
+        var parts = time.split(':');
+        var hours = Number(parts[0]);
+        return (hours % 12 || 12) + ':' + parts[1] + (hours < 12 ? ' AM' : ' PM');
+    }
+
     function stopLabel(stop) {
-        return (stop.time ? stop.time + ' ' : '') + stop.name;
+        return (stop.time ? clock(stop.time) + ' ' : '') + stop.name;
+    }
+
+    // The time to the next stop, under the stop's row in the day's list.
+    function clearListLegs() {
+        document.querySelectorAll('[data-leg-after]').forEach(function (slot) { slot.hidden = true; });
+    }
+
+    function showListLeg(from, to, leg, mode) {
+        var slot = document.querySelector('[data-leg-after="' + from.id + '"]');
+        if (!slot) return;
+        slot.textContent = '↓ ' + leg.duration.text + ' ' + modeWord(mode) + ' to ' + to.name;
+        slot.hidden = false;
     }
 
     // ---- Finding positions ---------------------------------------------
@@ -194,7 +215,10 @@
             find.type = 'button';
             find.className = 'btn btn-link btn-sm p-0 me-3';
             find.textContent = 'Show in list';
-            find.addEventListener('click', function () { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); });
+            find.addEventListener('click', function () {
+                if (!wide.matches) panel.dispatchEvent(new CustomEvent('daymap:list')); // itinerary.js swaps back
+                row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            });
             box.appendChild(find);
         }
         var link = document.createElement('a');
@@ -213,16 +237,12 @@
 
     function rowOf(stop) { return document.querySelector('[data-activity-row="' + stop.id + '"]'); }
 
-    // Highlights the open pin's activities, and brings the first into view
-    // within the list's own scroll box, leaving the page (and map) where it is.
+    // Highlights the open pin's activities.
     function markRows(group) {
         document.querySelectorAll('[data-activity-row].is-on-map').forEach(function (row) { row.classList.remove('is-on-map'); });
-        group.forEach(function (stop, i) {
+        group.forEach(function (stop) {
             var row = rowOf(stop);
-            if (!row) return;
-            row.classList.add('is-on-map');
-            var list = row.closest('[data-keep-scroll]');
-            if (i === 0 && list) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - 8;
+            if (row) row.classList.add('is-on-map');
         });
     }
 
@@ -241,7 +261,7 @@
         if (!badge) return;
         wantedPin = badge.getAttribute('data-map-pin');
         if (!panel.classList.contains('show')) bootstrap.Collapse.getOrCreateInstance(panel, { toggle: false }).show();
-        panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        mapEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         showWantedPin();
     });
     function showWantedPin() {
@@ -316,6 +336,7 @@
     function drawRoute() {
         clearRoute();
         clearLegs();
+        clearListLegs();
         if (located.length < 2) return;
         var run = ++routeRun;
         var mode = currentMode();
@@ -358,6 +379,7 @@
                 d.result.routes[0].legs.forEach(function (leg, k) {
                     totalSeconds += leg.duration.value;
                     addLeg(legText(d.chunk[k], d.chunk[k + 1], leg, mode));
+                    showListLeg(d.chunk[k], d.chunk[k + 1], leg, mode);
                 });
             });
             setStatus(summary(totalSeconds));
@@ -442,18 +464,21 @@
         });
     });
 
-    // Open or closed, remembered across days, so paging through a trip keeps the map up.
+    // Open or closed, remembered across days on wide screens. Until someone
+    // chooses, it opens for a day with something to show.
+    function rememberOpen(value) {
+        if (!wide.matches) return;
+        try { localStorage.setItem(OPEN_KEY, value); } catch (e) { /* ignore */ }
+    }
     panel.addEventListener('shown.bs.collapse', function () {
-        try { localStorage.setItem(OPEN_KEY, '1'); } catch (e) { /* ignore */ }
+        rememberOpen('1');
         start();
     });
-    panel.addEventListener('hidden.bs.collapse', function () {
-        try { localStorage.removeItem(OPEN_KEY); } catch (e) { /* ignore */ }
-    });
+    panel.addEventListener('hidden.bs.collapse', function () { rememberOpen('0'); });
 
-    var wasOpen = false;
-    try { wasOpen = localStorage.getItem(OPEN_KEY) === '1'; } catch (e) { /* ignore */ }
-    if (wasOpen) {
+    var choice = null;
+    try { choice = localStorage.getItem(OPEN_KEY); } catch (e) { /* ignore */ }
+    if (wide.matches && (choice === '1' || (choice === null && stops.length > 0))) {
         panel.classList.add('show');
         var toggle = document.getElementById('day-map-toggle');
         if (toggle) toggle.setAttribute('aria-expanded', 'true');

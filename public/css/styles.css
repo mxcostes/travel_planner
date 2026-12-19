@@ -92,34 +92,6 @@ body {
     margin-top: 10px;
 }
 
-.pagination-container {
-    max-width: 90%;  /* Prevent it from stretching too wide */
-    overflow-x: auto; /* Enable horizontal scrolling */
-    white-space: nowrap; /* Prevent wrapping */
-    padding-bottom: 5px; /* Add slight spacing for better UX */
-}
-
-.pagination {
-    display: flex;
-    flex-wrap: nowrap; /* Ensure buttons stay in one line */
-    overflow-x: auto; /* Allow scrolling */
-    scrollbar-width: thin; /* Firefox */
-    scrollbar-color: #ccc transparent; /* Customize scrollbar */
-}
-
-.pagination::-webkit-scrollbar {
-    height: 6px; /* Small scrollbar height */
-}
-
-.pagination::-webkit-scrollbar-thumb {
-    background-color: #ccc; /* Light grey scrollbar */
-    border-radius: 4px;
-}
-
-.pagination::-webkit-scrollbar-track {
-    background: transparent;
-}
-
 .packing-list-items {
     max-height: 60vh;
     overflow-y: auto;
@@ -138,25 +110,6 @@ body {
 
 .packing-list-items::-webkit-scrollbar-track {
     background: transparent;
-}
-
-.drive-time-widget {
-    position: fixed;
-    bottom: 0;
-    right: 0;
-    margin: 1rem;
-    width: 320px;
-    z-index: 1050;
-}
-
-/* Below tablet width the floating widget covers too much of the screen
-   to stay fixed in a corner, so it drops into the normal page flow. */
-@media (max-width: 767.98px) {
-    .drive-time-widget {
-        position: static;
-        width: 100%;
-        margin: 1rem 0;
-    }
 }
 
 /* .pac-container {
@@ -331,10 +284,6 @@ a.activity-card:not(.card):hover { background-color: rgba(0, 0, 0, .03); }
 .activity-filters-compact .btn { --bs-btn-padding-y: .1rem; --bs-btn-padding-x: .45rem; --bs-btn-font-size: .75rem; }
 .activity-cards-loading { opacity: .5; transition: opacity .15s ease; }
 
-/* Activity details popovers show the text as typed (public/js/popovers.js). */
-.popover-plain-text .popover-body {
-    white-space: pre-line;
-}
 /* Activities page: collapsible stop sections (<details class="activity-stop">). */
 .activity-stop-summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .activity-stop-summary::-webkit-details-marker { display: none; }
@@ -384,7 +333,7 @@ button.map-pin-number:focus-visible {
     color: #6c757d;
 }
 
-.list-group-item.is-on-map {
+.day-row.is-on-map {
     background: #fdecea;
     box-shadow: inset 4px 0 0 #d93025;
 }
@@ -494,4 +443,163 @@ button.map-pin-number:focus-visible {
 /* Places suggestions above a Bootstrap modal (1055). */
 .pac-container {
     z-index: 1060 !important;
+}
+
+/* ---------- Itinerary pages ---------- */
+
+/* The trip's days, one scrolling row (public/js/dayBar.js). */
+.day-strip {
+    display: flex;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding: 2px 2px 0.35rem;
+    scrollbar-width: thin;
+}
+
+.day-strip-day {
+    flex: 1 0 4.75rem;
+    max-width: 8rem;
+    padding: 0.35rem 0.25rem;
+    border: 1px solid #dee2e6;
+    border-radius: 0.5rem;
+    background: #fff;
+    color: #212529;
+    text-align: center;
+    text-decoration: none;
+    line-height: 1.35;
+    white-space: nowrap;
+}
+
+.day-strip-day strong {
+    display: block;
+}
+
+.day-strip-day.is-empty {
+    border-style: dashed;
+    background: transparent;
+    color: #5c636a;
+}
+
+.day-strip-day:hover {
+    border-color: #0d6efd;
+}
+
+.day-strip-day[aria-current] {
+    border: 1px solid #0d6efd;
+    background: #0d6efd;
+    color: #fff;
+}
+
+/* A day's activities, check-ins and check-outs. */
+.day-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+}
+
+.day-row-time {
+    flex: 0 0 4.5rem;
+    font-size: 0.9rem;
+    line-height: 1.75rem;
+    white-space: nowrap;
+}
+
+.day-row-icon {
+    flex: 0 0 1.75rem;
+    text-align: center;
+    line-height: 1.75rem;
+}
+
+.day-row-body {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.day-row-name {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-weight: 600;
+    text-align: start;
+}
+
+.day-row-name:hover {
+    text-decoration: underline;
+}
+
+.day-row-name:not(.collapsed) .bi {
+    display: inline-block;
+    transform: rotate(180deg);
+}
+
+.day-row-details {
+    white-space: pre-line;
+}
+
+.day-row-leg {
+    margin-top: 0.35rem;
+}
+
+.move-bar:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    border: 1px solid #b6d4fe;
+    border-radius: 0.5rem;
+    background: #e7f1ff;
+}
+
+/* Phones: the list or the map, and Add always within reach. */
+@media (max-width: 991.98px) {
+    #day-columns.show-map #day-list {
+        display: none;
+    }
+
+    .day-add {
+        position: fixed;
+        right: 1rem;
+        bottom: 1rem;
+        z-index: 1030;
+    }
+
+    .itinerary-page {
+        padding-bottom: 5rem;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .day-row {
+        flex-wrap: wrap;
+        padding-left: 0.6rem;
+        padding-right: 0.25rem;
+        gap: 0.5rem;
+    }
+
+    /* The time sits above the name, which gets the row's full width. */
+    .day-row-time {
+        flex: 0 0 100%;
+        order: -1;
+        line-height: 1.25;
+        font-weight: 600;
+    }
+}
+
+/* Whole-trip page. */
+.trip-day-row {
+    display: block;
+    padding: 0.25rem 0;
+    color: inherit;
+    text-decoration: none;
+}
+
+.trip-day-row:hover .trip-day-name {
+    text-decoration: underline;
 }
