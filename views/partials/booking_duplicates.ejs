@@ -4,8 +4,7 @@
   choice of which to keep. Goes inside the review form; the radios post
   replace_booking_id. public/js/importCompare.js wires the buttons.
 
-  locals: duplicates, showTrip (bool), discardHref (left out where the page has
-  its own Discard button)
+  locals: duplicates, showTrip (bool). The page has the Discard button.
 %>
 <% if (duplicates && duplicates.length) { %>
     <% const top = duplicates[0]; %>
@@ -68,11 +67,6 @@
                 <label class="form-check-label" for="dup-choice-new">It's a different booking: save it separately</label>
             </div>
 
-            <% if (typeof discardHref !== 'undefined' && discardHref) { %>
-                <div class="mt-3">
-                    <a href="<%= discardHref %>" class="btn btn-sm <%= top.identical ? 'btn-primary' : 'btn-outline-secondary' %>">Keep the saved one, discard this</a>
-                </div>
-            <% } %>
         </div>
     </div>
 <% } %>

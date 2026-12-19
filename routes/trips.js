@@ -1744,8 +1744,12 @@ router.post('/:trip_id/bookings/extract', aiLimiter, uploadMemory.single('bookin
         const [savedBookings] = await db.query("SELECT * FROM bookings WHERE trip_id = ?", [trip_id]);
         const duplicates = findBookingDuplicates(extracted.booking || {}, savedBookings);
 
+        const ymd = (value) => { const day = toDay(value); return day === null ? null : dayToYmd(day); };
         res.render('pages/booking_review', {
             trip,
+            tripStartDate: ymd(trip.start_date),
+            tripEndDate: ymd(trip.end_date),
+            view: itineraryView,
             duplicates,
             booking: extracted.booking || {},
             yearAdjusted: extracted.yearAdjusted || 0,

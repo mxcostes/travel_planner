@@ -20,11 +20,6 @@
 
     <% const top = duplicates[0]; %>
     <% const pickedTrip = top ? top.booking.trip_id : (yearAdjustedTrip || datesTrip || {}).trip_id; %>
-    <% const extras = JSON.parse(extractedData); %>
-    <% const plural = (list, one, many) => (list && list.length ? `${list.length} ${list.length === 1 ? one : many}` : null); %>
-    <% const extrasText = [plural(extras.itinerary_segments, 'activity', 'activities'), plural(extras.expense_items, 'expense', 'expenses')].filter(Boolean).join(' and '); %>
-    <% const dayText = (ymd) => { const text = view.dateText(ymd); return text && `${text}, ${ymd.slice(0, 4)}`; }; %>
-    <% const missing = [['accommodation_type', 'type'], ['vendor_name', 'name'], ['start_date', 'start date']].filter(([name]) => !booking[name]).map(([, label]) => label); %>
 
     <main class="container mt-4 import-review">
         <h1 class="h4 mb-1">Review booking from email</h1>
@@ -33,8 +28,8 @@
             <%= pendingImport.sender_email || 'an unknown sender' %>. Nothing is saved until you press Save.
         </p>
 
-        <%# The summary, trip picker and Save button's words: public/js/emailImportReview.js. %>
-        <form action="/email-import/<%= pendingImport.import_id %>/confirm" method="POST" id="importConfirmForm">
+        <%# The summary, trip picker and Save button's words: public/js/bookingReview.js. %>
+        <form action="/email-import/<%= pendingImport.import_id %>/confirm" method="POST" id="booking-review-form">
             <%- include('../partials/booking_duplicates', { duplicates: duplicates, showTrip: true }) %>
 
             <% if (yearAdjusted && yearAdjustedTrip) { %>
@@ -45,75 +40,7 @@
                 </div>
             <% } %>
 
-            <section class="mb-4">
-                <h2 class="h6">Booking</h2>
-                <div class="list-group">
-                    <div class="list-group-item">
-                        <div class="d-flex align-items-start gap-2">
-                            <div class="flex-grow-1 import-review-text">
-                                <div class="fw-semibold" data-show="name"><%= booking.vendor_name || 'No name' %></div>
-                                <div class="small text-muted" data-show="when"><%= [booking.accommodation_type, [dayText(booking.start_date), booking.end_date !== booking.start_date && dayText(booking.end_date)].filter(Boolean).join(' to ')].filter(Boolean).join(' · ') %></div>
-                                <div class="small text-muted" data-show="where"><%= booking.location || [booking.start_location, booking.end_location].filter(Boolean).join(' to ') %></div>
-                                <div class="small text-muted" data-show="code"><%= booking.confirmation_number ? `Confirmation ${booking.confirmation_number}` : '' %></div>
-                                <% if (missing.length) { %>
-                                    <div class="small text-warning-emphasis">The email didn't give its <%= missing.join(' or ') %>. Add it below.</div>
-                                <% } %>
-                            </div>
-                            <button type="button" class="btn btn-sm btn-link flex-shrink-0 py-0" data-bs-toggle="collapse" data-bs-target="#booking-fields"
-                                aria-expanded="<%= missing.length ? 'true' : 'false' %>" aria-controls="booking-fields">Edit</button>
-                        </div>
-                        <div class="collapse <%= missing.length ? 'show' : '' %>" id="booking-fields">
-                            <div class="row g-2 pt-3">
-                                <div class="col-12 col-md-8">
-                                    <label for="vendor_name" class="form-label small mb-1">Name</label>
-                                    <input type="text" class="form-control form-control-sm" id="vendor_name" name="vendor_name" value="<%= booking.vendor_name || '' %>" required>
-                                </div>
-                                <div class="col-12 col-md-4">
-                                    <label for="accommodation_type" class="form-label small mb-1">Type</label>
-                                    <select class="form-select form-select-sm" id="accommodation_type" name="accommodation_type" required>
-                                        <option value="">Select type</option>
-                                        <% ['Transportation', 'Lodging', 'Activity', 'Food'].forEach(function(type) { %>
-                                            <option value="<%= type %>" <%= booking.accommodation_type === type ? 'selected' : '' %>><%= type %></option>
-                                        <% }); %>
-                                    </select>
-                                </div>
-                                <div class="col-6">
-                                    <label for="start_date" class="form-label small mb-1">Start date</label>
-                                    <input type="date" class="form-control form-control-sm" id="start_date" name="start_date" value="<%= booking.start_date || '' %>" required>
-                                </div>
-                                <div class="col-6">
-                                    <label for="end_date" class="form-label small mb-1">End date</label>
-                                    <input type="date" class="form-control form-control-sm" id="end_date" name="end_date" value="<%= booking.end_date || '' %>">
-                                </div>
-                                <div class="col-12">
-                                    <label for="location" class="form-label small mb-1">Location</label>
-                                    <input type="text" class="form-control form-control-sm" id="location" data-places-autocomplete name="location" placeholder="Where you stay, eat or meet" value="<%= booking.location || '' %>">
-                                </div>
-                                <div class="col-12 col-md-6">
-                                    <label for="start_location" class="form-label small mb-1">From (transport)</label>
-                                    <input type="text" class="form-control form-control-sm" id="start_location" data-places-autocomplete name="start_location" placeholder="Where it leaves from" value="<%= booking.start_location || '' %>">
-                                </div>
-                                <div class="col-12 col-md-6">
-                                    <label for="end_location" class="form-label small mb-1">To (transport)</label>
-                                    <input type="text" class="form-control form-control-sm" id="end_location" data-places-autocomplete name="end_location" placeholder="Where it arrives" value="<%= booking.end_location || '' %>">
-                                </div>
-                                <div class="col-12 col-md-5">
-                                    <label for="confirmation_number" class="form-label small mb-1">Confirmation number</label>
-                                    <input type="text" class="form-control form-control-sm" id="confirmation_number" name="confirmation_number" maxlength="100"
-                                        placeholder="e.g. AB3X9Q" autocomplete="off" value="<%= booking.confirmation_number || '' %>">
-                                </div>
-                                <div class="col-12 col-md-7">
-                                    <label for="booking_link" class="form-label small mb-1">Booking link</label>
-                                    <input type="url" class="form-control form-control-sm" id="booking_link" name="booking_link" placeholder="https://example.com/booking" value="<%= booking.booking_link || '' %>">
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <% if (extrasText) { %>
-                    <p class="small text-muted mt-2 mb-0">The email also has <%= extrasText %>. You'll choose which to add next.</p>
-                <% } %>
-            </section>
+            <%- include('../partials/booking_summary', { booking, extractedData, source: 'email' }) %>
 
             <%# Hidden while updating a saved booking, which stays on its trip. %>
             <section class="mb-4" data-trip-section>
@@ -163,7 +90,7 @@
                 <%# Nothing new in it: discarding is the likely choice. %>
                 <% const nothingNew = top && top.identical; %>
                 <button type="submit" class="btn <%= nothingNew ? 'btn-outline-primary' : 'btn-primary' %> flex-grow-1 text-truncate" data-save>Save booking</button>
-                <button type="submit" form="discardImportForm" class="btn <%= nothingNew ? 'btn-primary' : 'btn-outline-danger' %>">Discard</button>
+                <button type="submit" form="discardImportForm" class="btn <%= nothingNew ? 'btn-primary' : 'btn-outline-danger' %>" data-discard <%= nothingNew ? 'data-nothing-new' : '' %>>Discard</button>
                 <a href="/email-import" class="btn btn-outline-secondary">Back</a>
             </div>
         </form>
@@ -176,7 +103,7 @@
     <% } %>
     <script src="/js/placesAutocomplete.js?v=<%= assetVersion %>"></script>
     <script src="/js/reviewForm.js?v=<%= assetVersion %>"></script>
-    <script src="/js/emailImportReview.js?v=<%= assetVersion %>"></script>
+    <script src="/js/bookingReview.js?v=<%= assetVersion %>"></script>
     <script src="/js/importCompare.js?v=<%= assetVersion %>"></script>
 </body>
 </html>

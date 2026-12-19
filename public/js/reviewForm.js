@@ -1,4 +1,4 @@
-// Shared by the import review pages (importReview.js, emailImportReview.js),
+// Shared by the import review pages (importReview.js, bookingReview.js),
 // whose fields are folded away behind Edit.
 (function () {
     window.ReviewForm = {
