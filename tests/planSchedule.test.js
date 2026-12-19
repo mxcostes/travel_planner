@@ -187,6 +187,47 @@ test('the search used for long days stays close to the exact answer', () => {
     }
 });
 
+const before = (id, duration = 60) => ({ ...flex(id, duration), before: true });
+
+test('a stop put before a locked one is counted back from it', () => {
+    // 20 min travel and a 10 min buffer: done by 12:30, so it starts at 11:30.
+    const r = ps.layout([before('a'), lock('b', '13:00')], opts());
+    assert.deepEqual(times(r), ['11:30', '13:00']);
+    assert.equal(r.rows[0].free, at('11:30') - at('09:30'));
+    assert.equal(r.rows[1].free, 0);
+    assert.deepEqual(r.warnings, []);
+});
+
+test('a stop put before a locked 9:00 starts ahead of the day', () => {
+    const r = ps.layout([before('a', 30), lock('b', '09:00')], opts());
+    assert.deepEqual(times(r), ['08:00', '09:00']);
+    assert.equal(ps.toTime(r.rows[0].leaveBy), '07:30');
+    assert.deepEqual(r.warnings, [{ type: 'dayStart', id: 'a', minutes: 60 }]);
+});
+
+test('several put before a locked one are counted back in a row', () => {
+    const r = ps.layout([before('a', 30), before('b', 30), lock('c', '09:00')], opts());
+    assert.deepEqual(times(r), ['07:00', '08:00', '09:00']);
+});
+
+test('stops not put there by hand still follow on from the day start', () => {
+    const r = ps.layout([flex('a', 30), before('b', 30), lock('c', '13:00')], opts());
+    assert.deepEqual(times(r), ['09:30', '12:00', '13:00']);
+    assert.deepEqual(times(ps.layout([flex('a'), lock('b', '13:00')], opts())), ['09:30', '13:00']);
+});
+
+test('no room after a locked stop: it follows on, and the next is late', () => {
+    const r = ps.layout([lock('a', '09:00'), before('b', 90), lock('c', '11:00')], opts());
+    assert.equal(ps.toTime(r.rows[1].start), '10:30');
+    assert.equal(r.warnings[0].type, 'late');
+});
+
+test('counting back needs the travel, and stops at midnight', () => {
+    const partly = (from, to) => (to === 'b' ? null : 20);
+    assert.deepEqual(times(ps.layout([before('a'), lock('b', '09:00')], opts({ travel: partly }))), ['09:30', '09:00']);
+    assert.equal(ps.toTime(ps.layout([before('a', 180), lock('b', '02:00')], opts()).rows[0].start), '09:30');
+});
+
 test('toTime has nothing past midnight', () => {
     assert.equal(ps.toTime(1439), '23:59');
     assert.equal(ps.toTime(1440), null);

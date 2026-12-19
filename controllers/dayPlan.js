@@ -1,4 +1,4 @@
-// "Plan this day": what the pop-out (public/js/dayPlan.js) is given, and the
+// "Reorder and plan": what the planner (public/js/dayPlan.js) is given, and the
 // checks on what it sends back. The scheduling itself is in
 // public/js/planSchedule.js. Pure, so it can be tested without a database.
 

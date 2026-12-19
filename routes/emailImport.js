@@ -9,6 +9,7 @@ const { extractBookingFromPdf, extractBookingFromText } = require('../controller
 const { insertBookingFromFields } = require('../controllers/bookingSave');
 const { fitExtractionToTrips } = require('../controllers/bookingDates');
 const { findBookingDuplicates } = require('../controllers/importDuplicates');
+const itineraryView = require('../controllers/itineraryView');
 
 // Bookings on every trip the user can add to, with the trip's name, for
 // spotting a forwarded email that updates something already saved.
@@ -161,7 +162,7 @@ router.get('/email-import/:import_id/review', async (req, res) => {
         const [trips] = await db.query(
             `SELECT t.trip_id, t.trip_name, t.start_date, t.end_date FROM trips t
              JOIN trip_users s ON t.trip_id = s.trip_id
-             WHERE s.user_id = ? ORDER BY t.start_date ASC`,
+             WHERE s.user_id = ? AND s.role <> 'viewer' ORDER BY t.start_date ASC`,
             [userId]
         );
 
@@ -175,12 +176,15 @@ router.get('/email-import/:import_id/review', async (req, res) => {
         const toISODate = (d) => (d instanceof Date ? d.toISOString().split('T')[0] : d);
         const bookingStart = booking.start_date;
         const bookingEnd = booking.end_date || bookingStart;
-        const noMatchingTrip = !!bookingStart && !trips.some((trip) => {
+        const coveringTrips = !bookingStart ? [] : trips.filter((trip) => {
             const tripStart = toISODate(trip.start_date);
             const tripEnd = toISODate(trip.end_date);
             if (!tripStart || !tripEnd) return false;
             return tripStart <= bookingEnd && tripEnd >= bookingStart;
         });
+        const noMatchingTrip = !!bookingStart && coveringTrips.length === 0;
+        // The only trip on those dates is picked to begin with.
+        const datesTrip = !yearAdjustedTrip && coveringTrips.length === 1 ? coveringTrips[0] : null;
 
         const duplicates = findBookingDuplicates(booking, await loadEditableBookings(userId));
 
@@ -193,6 +197,8 @@ router.get('/email-import/:import_id/review', async (req, res) => {
             noMatchingTrip,
             yearAdjusted: extracted.yearAdjusted || 0,
             yearAdjustedTrip,
+            datesTrip,
+            view: itineraryView,
             apiKey: process.env.GOOGLE_API_KEY
         });
     } catch (err) {

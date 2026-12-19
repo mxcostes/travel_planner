@@ -161,10 +161,20 @@
         return Object.keys(groups).map(function (key) { return groups[key]; });
     }
 
-    function addMarkers() {
-        var info = new google.maps.InfoWindow();
+    var info = null;
+    var markers = [];
+
+    // `fit` also moves the map to show them all.
+    function addMarkers(fit) {
+        if (!info) {
+            info = new google.maps.InfoWindow();
+            info.addListener('closeclick', function () { markRows([]); });
+        }
+        info.close();
+        markRows([]);
+        markers.forEach(function (marker) { marker.setMap(null); });
+        markers = [];
         var bounds = new google.maps.LatLngBounds();
-        info.addListener('closeclick', function () { markRows([]); });
         groupByPlace().forEach(function (group) {
             var position = { lat: Number(group[0].lat), lng: Number(group[0].lng) };
             var marker = new google.maps.Marker({
@@ -184,11 +194,13 @@
                 markRows(group);
             }
             marker.addListener('click', show);
+            markers.push(marker);
             group.forEach(function (stop) {
                 openPin[stop.id] = function () { map.panTo(position); show(); };
             });
             bounds.extend(position);
         });
+        if (!fit) return;
         if (located.length === 1) {
             map.setCenter(bounds.getCenter());
             map.setZoom(15);
@@ -216,7 +228,7 @@
             find.className = 'btn btn-link btn-sm p-0 me-3';
             find.textContent = 'Show in list';
             find.addEventListener('click', function () {
-                if (!wide.matches) panel.dispatchEvent(new CustomEvent('daymap:list')); // itinerary.js swaps back
+                if (row.offsetParent === null) panel.dispatchEvent(new CustomEvent('daymap:list')); // itinerary.js swaps back
                 row.scrollIntoView({ block: 'center', behavior: 'smooth' });
             });
             box.appendChild(find);
@@ -235,7 +247,12 @@
 
     // ---- The day's list ------------------------------------------------------
 
-    function rowOf(stop) { return document.querySelector('[data-activity-row="' + stop.id + '"]'); }
+    // While the day is being planned its list is hidden and the plan has a
+    // card for each activity instead, so the one showing comes first.
+    function rowOf(stop) {
+        var found = Array.prototype.slice.call(document.querySelectorAll('[data-activity-row="' + stop.id + '"]'));
+        return found.filter(function (row) { return row.offsetParent !== null; })[0] || found[found.length - 1] || null;
+    }
 
     // Highlights the open pin's activities.
     function markRows(group) {
@@ -442,7 +459,8 @@
                 centerOnDestination();
                 return;
             }
-            addMarkers();
+            pinned = true;
+            addMarkers(true);
             markNotFound();
             setStatus(summary());
             drawRoute();
@@ -450,16 +468,53 @@
         });
     }
 
+    // ---- Following the plan ------------------------------------------------
+
+    // public/js/dayPlan.js says what order it has the activities in, before
+    // anything is saved: renumber the pins now, and ask for the route once the
+    // moving stops, since each one is a request to Google.
+    var pinned = false;
+    var routeTimer = null;
+    var planMode = null;
+    function setMode(mode) {
+        var radio = document.querySelector('input[name="day-map-mode"][value="' + mode + '"]');
+        if (radio) radio.checked = true;
+    }
+    panel.addEventListener('dayplan:order', function (e) {
+        var plan = e.detail;
+        var before = stops.map(function (s) { return s.id; }).join() + currentMode();
+        stops.sort(function (a, b) { return plan.ids.indexOf(a.id) - plan.ids.indexOf(b.id); });
+        stops.forEach(function (stop, i) {
+            stop.number = i + 1;
+            stop.time = plan.times[stop.id] || null;
+        });
+        // The way of travelling picked in the plan, until it's closed.
+        if (plan.mode !== planMode) setMode(plan.mode || savedMode || 'WALKING');
+        planMode = plan.mode;
+        if (!pinned) return; // the first drawing uses this order
+
+        located = stops.filter(function (s) { return s.lat != null && s.lng != null; });
+        addMarkers(plan.fit);
+        if (stops.map(function (s) { return s.id; }).join() + currentMode() === before) return;
+        routeRun++; // a route still being looked up is for the old order
+        clearRoute();
+        clearLegs();
+        setStatus('Finding the route…');
+        clearTimeout(routeTimer);
+        routeTimer = setTimeout(function () {
+            if (located.length > 1) drawRoute();
+            else setStatus(summary());
+        }, 600);
+    });
+
     // Travel mode, remembered across days.
     var savedMode = null;
     try { savedMode = localStorage.getItem(MODE_KEY); } catch (e) { /* private mode */ }
-    if (savedMode) {
-        var radio = document.querySelector('input[name="day-map-mode"][value="' + savedMode + '"]');
-        if (radio) radio.checked = true;
-    }
+    if (savedMode) setMode(savedMode);
     document.querySelectorAll('input[name="day-map-mode"]').forEach(function (radio) {
         radio.addEventListener('change', function () {
-            try { localStorage.setItem(MODE_KEY, currentMode()); } catch (e) { /* ignore */ }
+            savedMode = currentMode();
+            try { localStorage.setItem(MODE_KEY, savedMode); } catch (e) { /* ignore */ }
             if (map && located.length > 1) drawRoute();
         });
     });

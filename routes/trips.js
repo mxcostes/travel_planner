@@ -1381,7 +1381,7 @@ router.post('/:trip_id/itinerary/update/:activity_id', async (req, res) => {
     // ones stay only while the location text is unchanged. The coordinate
     // columns come before location in SET because MySQL assigns left to right,
     // so "location <=> ?" still compares against the old text. time_locked is
-    // the same: a time typed here is one the user chose, so "Plan this day"
+    // the same: a time typed here is one the user chose, so "Reorder and plan"
     // treats it as locked again; an unchanged time keeps what it was.
     const updateSql = `
       UPDATE itinerary
@@ -1551,7 +1551,7 @@ router.post('/:trip_id/estimate-drive-time', mapsLimiter, async (req, res) => {
     }
 });
 
-// Travel times for "Plan this day" (public/js/dayPlan.js): minutes for each
+// Travel times for "Reorder and plan" (public/js/dayPlan.js): minutes for each
 // pair asked for, between the trip's activities and the day's starting
 // point. Places come from the saved activities, not the request. Editors only
 // (viewers are stopped by the router.param guard), like saving the plan.
@@ -1576,7 +1576,7 @@ router.post('/:trip_id/itinerary/travel-times', mapsLimiter, async (req, res) =>
     }
 });
 
-// Apply "Plan this day": start times, changed durations and locks for every
+// Save "Reorder and plan": start times, changed durations and locks for every
 // activity of one day, all or nothing. Refused when the day no longer is what
 // the plan was made from (edited in another tab, or by someone else).
 router.post('/:trip_id/itinerary/plan', async (req, res) => {

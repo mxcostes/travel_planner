@@ -1,5 +1,5 @@
 // Travel times from Google's Distance Matrix, for the itinerary's "Estimate
-// Travel Time" box (estimate) and "Plan this day" (lookUp). Runs on the
+// Travel Time" box (estimate) and "Reorder and plan" (lookUp). Runs on the
 // server only, so the key never reaches the page or the logs.
 
 const axios = require('axios');

@@ -46,10 +46,7 @@
 
     // ---- Summaries ---------------------------------------------------------
 
-    function dateText(ymd) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return '';
-        return new Date(ymd + 'T00:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
-    }
+    var dateText = window.ReviewForm.dateText;
 
     function clock(time) {
         var m = /^(\d{2}):(\d{2})/.exec(time);
@@ -112,14 +109,7 @@
         if (item && e.target.hasAttribute('data-field')) summarise(item);
     });
 
-    // The browser can't point at a field that is folded away: open it first.
-    form.addEventListener('invalid', function (e) {
-        var fold = e.target.closest('.collapse:not(.show)');
-        if (!fold) return;
-        e.preventDefault();
-        fold.addEventListener('shown.bs.collapse', function () { e.target.reportValidity(); }, { once: true });
-        bootstrap.Collapse.getOrCreateInstance(fold, { toggle: false }).show();
-    }, true);
+    window.ReviewForm.openFoldsOnError(form);
 
     // Coming back with the Back button, the browser restores what was typed.
     window.addEventListener('pageshow', function (e) {

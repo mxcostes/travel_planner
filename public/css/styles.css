@@ -333,7 +333,8 @@ button.map-pin-number:focus-visible {
     color: #6c757d;
 }
 
-.day-row.is-on-map {
+.day-row.is-on-map,
+.day-plan-card.is-on-map {
     background: #fdecea;
     box-shadow: inset 4px 0 0 #d93025;
 }
@@ -367,7 +368,48 @@ button.map-pin-number:focus-visible {
     background: #fff8e1;
 }
 
-/* "Plan this day" pop-out (public/js/dayPlan.js). */
+/* Reorder and plan (public/js/dayPlan.js): in the place of the day's list, with
+   the map kept in view beside it, or above it on a phone. */
+.is-planning .not-planning,
+.is-planning #day-destination .btn,
+.is-planning #day-destination-form,
+.is-planning #day-explore {
+    display: none !important;
+}
+
+#day-plan:focus {
+    outline: none;
+}
+
+.is-planning #day-map-column {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    align-self: flex-start;
+}
+
+@media (max-width: 991.98px) {
+    .is-planning #day-map-column {
+        order: -1;
+    }
+
+    .is-planning .day-map {
+        height: 32vh;
+    }
+
+    .is-planning .day-map-legs {
+        display: none;
+    }
+
+    .is-planning #day-map-panel {
+        margin-bottom: 0 !important;
+    }
+}
+
+.day-plan-settings summary {
+    color: #495057;
+}
+
 .day-plan-leg {
     display: flex;
     flex-wrap: wrap;
@@ -428,16 +470,6 @@ button.map-pin-number:focus-visible {
 
 .day-plan-item.drop-after {
     box-shadow: 0 2px 0 #0d6efd;
-}
-
-@media (max-width: 575.98px) {
-    .day-plan-card .card-body {
-        flex-wrap: wrap;
-    }
-
-    .day-plan-text {
-        flex-basis: 55%;
-    }
 }
 
 /* Places suggestions above a Bootstrap modal (1055). */
@@ -567,7 +599,7 @@ button.map-pin-number:focus-visible {
 
 /* Phones: the list or the map, and Add always within reach. */
 @media (max-width: 991.98px) {
-    #day-columns.show-map #day-list {
+    .itinerary-page:not(.is-planning) #day-columns.show-map #day-list {
         display: none;
     }
 
@@ -578,7 +610,7 @@ button.map-pin-number:focus-visible {
         z-index: 1030;
     }
 
-    .itinerary-page {
+    .itinerary-page:not(.is-planning) {
         padding-bottom: 5rem;
     }
 }
@@ -612,7 +644,7 @@ button.map-pin-number:focus-visible {
     text-decoration: underline;
 }
 
-/* Import review: compact rows (public/js/importReview.js), with Save in view. */
+/* Import review pages: compact rows (public/js/importReview.js). */
 .import-review {
     max-width: 800px;
 }
@@ -626,7 +658,8 @@ button.map-pin-number:focus-visible {
     opacity: 0.6;
 }
 
-.import-review-bar {
+/* Save stays in view under a long form or plan. */
+.save-bar {
     position: sticky;
     bottom: 0;
     z-index: 5;

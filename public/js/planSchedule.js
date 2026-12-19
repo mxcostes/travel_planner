@@ -1,4 +1,4 @@
-// The scheduling behind "Plan this day" (public/js/dayPlan.js): what time
+// The scheduling behind "Reorder and plan" (public/js/dayPlan.js): what time
 // each stop starts for a given order, and the best order for the flexible
 // stops. Plain functions with no page or network, so tests/planSchedule.test.js
 // can run them in Node.
@@ -38,8 +38,10 @@
      *   tight   - on time, but `minutes` short of the buffer
      *   overlap - two locked stops run at the same time for `minutes`
      *   dayEnd  - a stop ends `minutes` after the day does
+     *   dayStart - a stop counted back (see countBack) starts `minutes` before the day does
      */
     function layout(stops, opts) {
+        var counted = countBack(stops, opts);
         var rows = [];
         var warnings = [];
         var overlapping = {};
@@ -85,7 +87,10 @@
                     }
                 }
             } else if (arrive !== null) {
-                row.start = arrive + buffer;
+                row.start = stop.id in counted ? counted[stop.id] : arrive + buffer;
+                row.free = Math.max(0, row.start - (arrive + buffer));
+                if (row.start < arrive + buffer && !prev) row.leaveBy = row.start - travel - buffer;
+                if (row.start < opts.dayStart) warnings.push({ type: 'dayStart', id: stop.id, minutes: opts.dayStart - row.start });
             }
 
             if (row.start !== null) {
@@ -99,6 +104,52 @@
             rows.push(row);
         });
         return { rows: rows, warnings: warnings };
+    }
+
+    /**
+     * Start times worked out backwards from the locked stop that follows, by
+     * id: the latest that still leave the visit, the travel and the buffer.
+     * For stops marked `before`, right up to a locked one: they were put there
+     * to come before it. When the day's first locked stop can't be reached on
+     * time that way, all that comes before it starts earlier than the day
+     * does. The rest follow on from the stop before them.
+     */
+    function countBack(stops, opts) {
+        var starts = {};
+        var prev = null; // the locked stop before this run
+        var run = [];
+        stops.forEach(function (stop) {
+            if (!isLocked(stop)) {
+                run.push(stop);
+                return;
+            }
+            if (run.length && run[run.length - 1].before) settle(prev, run, stop);
+            prev = stop;
+            run = [];
+        });
+        return starts;
+
+        function settle(prev, run, next) {
+            var from = prev ? prev.id : START;
+            var first = leg(opts, from, run[0].id);
+            if (first === null) return;
+            var earliest = (prev ? prev.start + prev.duration : opts.dayStart) + first + bufferAfter(opts, from);
+            var latest = [];
+            for (var i = run.length - 1, at = next.start, to = next.id; i >= 0; i--) {
+                var travel = leg(opts, run[i].id, to);
+                if (travel === null) return;
+                at -= bufferAfter(opts, run[i].id) + travel + run[i].duration;
+                to = run[i].id;
+                latest[i] = at;
+            }
+            if (latest[0] < earliest) {
+                // Nothing to give after a locked stop, nor before midnight.
+                if (prev || latest[0] - first - bufferAfter(opts, from) < 0) return;
+                run.forEach(function (stop, i) { starts[stop.id] = latest[i]; });
+                return;
+            }
+            for (var j = run.length - 1; j >= 0 && run[j].before; j--) starts[run[j].id] = latest[j];
+        }
     }
 
     /**
