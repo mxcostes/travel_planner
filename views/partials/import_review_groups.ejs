@@ -1,0 +1,26 @@
+<%# What an import found, in groups of compact rows with their fields behind Edit
+    (itineraryView.importSections). Goes in #import-review-form; ticks, counts and
+    summaries are public/js/importReview.js. locals: sections, view %>
+<% const groups = [
+    { title: 'Needs a look', note: 'These would change something you saved, or have a date to fix.', items: sections.attention, look: true },
+    { title: 'Stops', note: "Where you sleep along the way. They set each day's town and help spot missing stays and transport.", items: sections.stops },
+    ...sections.days.map((day) => ({ title: day.label, day: true, items: day.items })),
+    { title: 'Expenses', items: sections.expenses },
+    { title: 'Already saved', note: 'Nothing new here, so these are left out.', items: sections.saved }
+].filter((group) => group.items.length); %>
+<% groups.forEach((group, g) => { %>
+    <section class="mb-4" data-review-group>
+        <div class="d-flex align-items-center gap-2 mb-2">
+            <input class="form-check-input mt-0 ms-3 flex-shrink-0" type="checkbox" id="group-<%= g %>" data-tick-all aria-label="Select all: <%= group.title %>">
+            <h2 class="h6 mb-0"><label for="group-<%= g %>">
+                <% if (group.look) { %><i class="bi bi-exclamation-triangle text-warning-emphasis" aria-hidden="true"></i> <% } %><%= group.title %>
+            </label></h2>
+        </div>
+        <% if (group.note) { %><p class="small text-muted mb-2"><%= group.note %></p><% } %>
+        <div class="list-group">
+            <% group.items.forEach((item) => { %>
+                <%- include('import_review_item', { item, undated: !group.day }) %>
+            <% }); %>
+        </div>
+    </section>
+<% }); %>

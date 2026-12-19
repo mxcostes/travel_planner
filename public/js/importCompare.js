@@ -1,6 +1,5 @@
-// Import review pages: the "already saved?" comparison
-// (views/partials/booking_duplicates.ejs) and the per-item keep/update/skip
-// choices (views/partials/import_item_choice.ejs).
+// Booking review pages: the "already saved?" comparison
+// (views/partials/booking_duplicates.ejs).
 (function () {
     // "Keep saved" on a compared row swaps that form field between the saved
     // value and this document's value.
@@ -31,16 +30,4 @@
         radio.addEventListener('change', syncTrip);
     });
     syncTrip();
-
-    // Itinerary/expense items: grey out the fields of an item being skipped.
-    document.querySelectorAll('[data-item-choice]').forEach(function (group) {
-        var card = group.closest('.card');
-        function sync() {
-            var picked = group.querySelector('input:checked');
-            var skipping = picked && picked.value === 'skip';
-            if (card) card.classList.toggle('opacity-50', !!skipping);
-        }
-        group.addEventListener('change', sync);
-        sync();
-    });
 })();

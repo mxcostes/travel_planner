@@ -106,7 +106,7 @@ function dateText(ymd, long = false) {
 }
 
 /**
- * The import review page's sections, from what Claude found and what it
+ * The import review pages' sections, from what Claude found and what it
  * matches of the trip's own (controllers/importDuplicates.js).
  *   attention  would change something saved, or has a date that needs fixing
  *   stops, days ([{ ymd, label, items }], in date order), expenses
@@ -137,4 +137,12 @@ function importSections({ stops = [], stopMatches = [], itinerary = [], itinerar
     return sections;
 }
 
-module.exports = { clockTime, durationParts, durationText, durationFromForm, tripDays, dayTimeline, dateText, importSections };
+/** { stops: 2, activities: 1 } -> "2 stops and 1 activity". */
+function foundText({ stops = 0, activities = 0, expenses = 0 } = {}) {
+    const parts = [[stops, 'stop', 'stops'], [activities, 'activity', 'activities'], [expenses, 'expense', 'expenses']]
+        .filter(([n]) => n)
+        .map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+    return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts.join('');
+}
+
+module.exports = { clockTime, durationParts, durationText, durationFromForm, tripDays, dayTimeline, dateText, importSections, foundText };

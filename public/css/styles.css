@@ -333,6 +333,28 @@ button.map-pin-number:focus-visible {
     color: #6c757d;
 }
 
+/* A booking's icon, like its pin on the map. */
+.booking-pin {
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: 2px solid #0d6efd;
+    border-radius: 50%;
+    background: #fff;
+    font-size: 0.875rem;
+    line-height: 1;
+}
+
+.booking-pin:hover,
+.booking-pin:focus-visible {
+    background: #e7f1ff;
+}
+
+.booking-pin.is-off {
+    border-color: #adb5bd;
+    opacity: 0.6;
+}
+
 .day-row.is-on-map,
 .day-plan-card.is-on-map {
     background: #fdecea;

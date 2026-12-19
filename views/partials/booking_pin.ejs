@@ -1,0 +1,4 @@
+<%# A booking's icon, as on its map pin; pressing it opens the map there
+    (public/js/dayMap.js). locals: pin, from dayMap.mapBookings %>
+<button type="button" class="booking-pin flex-shrink-0" data-map-pin="<%= pin.id %>"
+    title="<%= pin.type %> - show on the map" aria-label="Show <%= pin.name %> on the map"><%= pin.icon %></button>

@@ -3,7 +3,8 @@
 // numbers in the day's list - click either to find the other - and draws the
 // route between them with the time each leg takes, which the list shows too.
 // Wide screens open it beside the list unless it was closed; phones load
-// nothing until Map is picked. Items with a location but no saved coordinates are looked up
+// nothing until Map is picked. The day's stay, activity and food bookings get
+// round pins with an icon, outside the route. Items with a location but no saved coordinates are looked up
 // with Places once and, for editors, saved back so the next visit skips it.
 // Needs the Maps JS API (libraries=places); without it the panel says so.
 (function () {
@@ -19,6 +20,7 @@
     var data;
     try { data = JSON.parse(dataEl.textContent) || {}; } catch (e) { data = {}; }
     var stops = Array.isArray(data.stops) ? data.stops : [];
+    var bookings = Array.isArray(data.bookings) ? data.bookings : [];
     var tripId = panel.getAttribute('data-trip-id');
     var canEdit = panel.getAttribute('data-can-edit') === '1';
 
@@ -96,7 +98,7 @@
     }
 
     function findNear(service) {
-        var placed = stops.filter(function (s) { return s.lat != null && s.lng != null; })[0];
+        var placed = stops.concat(bookings).filter(function (s) { return s.lat != null && s.lng != null; })[0];
         if (placed) return Promise.resolve({ lat: Number(placed.lat), lng: Number(placed.lng) });
         if (!data.destination) return Promise.resolve(null);
         return lookUp(service, { location: data.destination }, null).then(function (found) {
@@ -106,7 +108,8 @@
 
     function saveBack(stop) {
         if (!canEdit || !stop.id) return;
-        fetch('/trips/' + encodeURIComponent(tripId) + '/itinerary/' + encodeURIComponent(stop.id) + '/coords', {
+        var what = stop.bookingId ? '/bookings/' + encodeURIComponent(stop.bookingId) : '/itinerary/' + encodeURIComponent(stop.id);
+        fetch('/trips/' + encodeURIComponent(tripId) + what + '/coords', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ lat: stop.lat, lng: stop.lng, place_id: stop.placeId, location: stop.location })
@@ -115,7 +118,7 @@
 
     function locateAll() {
         var service = new google.maps.places.PlacesService(map);
-        var needed = stops.filter(function (s) { return (s.lat == null || s.lng == null) && s.location; });
+        var needed = stops.concat(bookings).filter(function (s) { return (s.lat == null || s.lng == null) && s.location; });
         if (!needed.length) return Promise.resolve();
         return findNear(service).then(function (near) {
             return Promise.all(needed.map(function (stop) {
@@ -150,11 +153,11 @@
 
     var openPin = {};       // activity id -> shows its pin's details
 
-    // Two stops at one spot would hide each other's pin, so they share one
-    // ("2, 3") whose details show each of them.
-    function groupByPlace() {
+    // Two stops (or two bookings) at one spot would hide each other's pin, so
+    // they share one ("2, 3") whose details show each of them.
+    function groupByPlace(items) {
         var groups = {};
-        located.forEach(function (stop) {
+        items.forEach(function (stop) {
             var key = Number(stop.lat).toFixed(5) + ',' + Number(stop.lng).toFixed(5);
             (groups[key] = groups[key] || []).push(stop);
         });
@@ -175,7 +178,9 @@
         markers.forEach(function (marker) { marker.setMap(null); });
         markers = [];
         var bounds = new google.maps.LatLngBounds();
-        groupByPlace().forEach(function (group) {
+        drawBookings();
+        bookings.filter(isPlaced).forEach(function (b) { bounds.extend({ lat: Number(b.lat), lng: Number(b.lng) }); });
+        groupByPlace(located).forEach(function (group) {
             var position = { lat: Number(group[0].lat), lng: Number(group[0].lng) };
             var marker = new google.maps.Marker({
                 map: map,
@@ -201,12 +206,83 @@
             bounds.extend(position);
         });
         if (!fit) return;
-        if (located.length === 1) {
+        if (located.length + bookings.filter(isPlaced).length === 1) {
             map.setCenter(bounds.getCenter());
             map.setZoom(15);
         } else {
             map.fitBounds(bounds, 40);
         }
+    }
+
+    function isPlaced(item) { return item.lat != null && item.lng != null; }
+
+    // A booking's pin is a circle centred on its spot, so a numbered pin for
+    // the same place, which stands on its point, still shows above it.
+    var bookingsDrawn = false;
+    function drawBookings() {
+        if (bookingsDrawn) return;
+        bookingsDrawn = true;
+        groupByPlace(bookings.filter(isPlaced)).forEach(function (group) {
+            var position = { lat: Number(group[0].lat), lng: Number(group[0].lng) };
+            var marker = new google.maps.Marker({
+                map: map,
+                position: position,
+                icon: {
+                    path: google.maps.SymbolPath.CIRCLE, scale: 14,
+                    fillColor: '#fff', fillOpacity: 1, strokeColor: '#0d6efd', strokeWeight: 2
+                },
+                label: { text: group[0].icon, fontSize: '15px' },
+                title: group.map(function (b) { return b.type + ': ' + b.name; }).join('\n'),
+                zIndex: 0 // under the day's numbered pins
+            });
+            function show() {
+                var content = document.createElement('div');
+                group.forEach(function (b) { content.appendChild(bookingDetails(b, position)); });
+                info.setContent(content);
+                info.open({ map: map, anchor: marker });
+                markRows([]);
+            }
+            marker.addListener('click', show);
+            group.forEach(function (b) {
+                openPin[b.id] = function () { map.panTo(position); show(); };
+            });
+        });
+    }
+
+    function line(text) {
+        var div = document.createElement('div');
+        div.className = 'small text-muted';
+        div.textContent = text;
+        return div;
+    }
+
+    function bookingDetails(booking, position) {
+        var box = document.createElement('div');
+        box.className = 'day-map-details';
+        var title = document.createElement('strong');
+        title.textContent = booking.icon + ' ' + booking.name;
+        box.appendChild(title);
+        if (booking.when) box.appendChild(line(booking.when));
+        box.appendChild(line(booking.location));
+        var view = document.createElement('a');
+        view.className = 'small me-3';
+        view.textContent = 'View booking';
+        view.href = '/trips/' + encodeURIComponent(tripId) + '/bookings#booking-' + encodeURIComponent(booking.bookingId);
+        box.appendChild(view);
+        box.appendChild(googleMapsLink(booking, position));
+        return box;
+    }
+
+    function googleMapsLink(stop, position) {
+        var link = document.createElement('a');
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.className = 'small';
+        link.textContent = 'Open in Google Maps';
+        link.href = 'https://www.google.com/maps/search/?api=1&query=' +
+            encodeURIComponent(stop.location || (position.lat + ',' + position.lng)) +
+            (stop.placeId ? '&query_place_id=' + encodeURIComponent(stop.placeId) : '');
+        return link;
     }
 
     function details(stop, position) {
@@ -215,12 +291,7 @@
         var title = document.createElement('strong');
         title.textContent = stop.number + '. ' + stopLabel(stop);
         box.appendChild(title);
-        if (stop.location) {
-            var where = document.createElement('div');
-            where.className = 'small text-muted';
-            where.textContent = stop.location;
-            box.appendChild(where);
-        }
+        if (stop.location) box.appendChild(line(stop.location));
         var row = rowOf(stop);
         if (row) {
             var find = document.createElement('button');
@@ -233,15 +304,7 @@
             });
             box.appendChild(find);
         }
-        var link = document.createElement('a');
-        link.target = '_blank';
-        link.rel = 'noopener';
-        link.className = 'small';
-        link.textContent = 'Open in Google Maps';
-        link.href = 'https://www.google.com/maps/search/?api=1&query=' +
-            encodeURIComponent(stop.location || (position.lat + ',' + position.lng)) +
-            (stop.placeId ? '&query_place_id=' + encodeURIComponent(stop.placeId) : '');
-        box.appendChild(link);
+        box.appendChild(googleMapsLink(stop, position));
         return box;
     }
 
@@ -264,11 +327,12 @@
     }
 
     function markNotFound() {
-        stops.forEach(function (stop) {
-            var badge = document.querySelector('[data-map-pin="' + stop.id + '"]');
-            if (!badge || openPin[stop.id]) return;
-            badge.classList.add('is-off');
-            badge.title = 'Its location couldn\'t be found on the map';
+        stops.concat(bookings).forEach(function (stop) {
+            if (openPin[stop.id]) return;
+            document.querySelectorAll('[data-map-pin="' + stop.id + '"]').forEach(function (badge) {
+                badge.classList.add('is-off');
+                badge.title = 'Its location couldn\'t be found on the map';
+            });
         });
     }
 
@@ -404,8 +468,10 @@
     }
 
     function summary(travelSeconds) {
-        var missing = stops.filter(function (s) { return s.lat == null || s.lng == null; });
-        var text = located.length + (located.length === 1 ? ' stop' : ' stops');
+        var missing = stops.concat(bookings).filter(function (s) { return !isPlaced(s); });
+        var text = !stops.length ? 'No activities on the map yet' : located.length + (located.length === 1 ? ' stop' : ' stops');
+        var booked = bookings.filter(isPlaced).length;
+        if (booked) text += ' · ' + booked + (booked === 1 ? ' booking' : ' bookings');
         if (travelSeconds) {
             var mins = Math.round(travelSeconds / 60);
             text += ' · ' + (mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min' : mins + ' min') + ' travelling';
@@ -444,7 +510,7 @@
         panel.dayMap = { map: map, stops: stops };
         panel.dispatchEvent(new CustomEvent('daymap:ready', { detail: panel.dayMap }));
 
-        if (stops.length === 0) {
+        if (stops.length + bookings.length === 0) {
             setStatus('Add a location to this day\'s activities to see them here.');
             centerOnDestination();
             return;
@@ -453,7 +519,7 @@
         setStatus('Finding places…');
         locateAll().then(function () {
             located = stops.filter(function (s) { return s.lat != null && s.lng != null; });
-            if (located.length === 0) {
+            if (located.length === 0 && !bookings.some(isPlaced)) {
                 markNotFound();
                 setStatus('Couldn\'t find this day\'s locations on the map.');
                 centerOnDestination();
@@ -533,7 +599,7 @@
 
     var choice = null;
     try { choice = localStorage.getItem(OPEN_KEY); } catch (e) { /* ignore */ }
-    if (wide.matches && (choice === '1' || (choice === null && stops.length > 0))) {
+    if (wide.matches && (choice === '1' || (choice === null && stops.length + bookings.length > 0))) {
         panel.classList.add('show');
         var toggle = document.getElementById('day-map-toggle');
         if (toggle) toggle.setAttribute('aria-expanded', 'true');

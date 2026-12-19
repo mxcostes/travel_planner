@@ -2,6 +2,8 @@
 // (public/js/dayMap.js). Kept apart from routes/trips.js so it can be tested
 // without a database.
 
+const { lodgingPlace } = require('./lodgingSegments');
+
 const PLACE_ID_MAX = 255;
 
 function toCoordinate(value, limit) {
@@ -64,6 +66,38 @@ function mapStops(activities = []) {
         });
 }
 
+// What a booking's pin shows. Transport has no one place, so it has no pin.
+const BOOKING_ICONS = { lodging: '🛏️', activity: '🎟️', food: '🍽️' };
+
+/** Where a booking's pin goes, as text, or null when it doesn't get one. */
+function bookingPlace(booking) {
+    const type = String((booking && booking.accommodation_type) || '').trim().toLowerCase();
+    return BOOKING_ICONS[type] ? lodgingPlace(booking) : null;
+}
+
+/**
+ * The day's stay, activity and food bookings that have a location, for their
+ * pins. `id` is 'booking-<booking_id>', which no activity's id can be.
+ */
+function mapBookings(bookings = []) {
+    return bookings.filter(bookingPlace).map((b) => {
+        const location = bookingPlace(b);
+        const coords = b.located_for === location ? parseCoords(b) : null;
+        return {
+            id: `booking-${b.booking_id}`,
+            bookingId: b.booking_id,
+            icon: BOOKING_ICONS[b.accommodation_type.trim().toLowerCase()],
+            type: b.accommodation_type,
+            name: b.vendor_name,
+            when: [b.formattedStartDate, b.formattedEndDate].filter(Boolean).join(' - '),
+            location,
+            lat: coords ? coords.lat : null,
+            lng: coords ? coords.lng : null,
+            placeId: coords ? coords.place_id : null
+        };
+    });
+}
+
 /** JSON safe to put inside a <script type="application/json"> element. */
 function jsonForScript(value) {
     return JSON.stringify(value)
@@ -74,4 +108,4 @@ function jsonForScript(value) {
         .replace(/\u2029/g, '\\u2029');
 }
 
-module.exports = { parseCoords, shortTime, mapStops, jsonForScript };
+module.exports = { parseCoords, shortTime, mapStops, bookingPlace, mapBookings, jsonForScript };

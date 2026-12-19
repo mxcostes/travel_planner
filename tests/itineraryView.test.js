@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { clockTime, durationText, durationFromForm, tripDays, dayTimeline, dateText, importSections } = require('../controllers/itineraryView');
+const { clockTime, durationText, durationFromForm, tripDays, dayTimeline, dateText, importSections, foundText } = require('../controllers/itineraryView');
 
 test('times read as a 12-hour clock', () => {
     assert.equal(clockTime('09:00:00'), '9:00 AM');
@@ -83,4 +83,10 @@ test('imported items are sorted into what needs a look, days and already saved',
     assert.deepEqual(at(s.saved), ['itinerary:7']);
     assert.deepEqual(at(s.stops), ['stops:0']);
     assert.deepEqual(s.expenses, []);
+});
+
+test('what was found reads as a list', () => {
+    assert.equal(foundText({ stops: 2, activities: 4, expenses: 1 }), '2 stops, 4 activities and 1 expense');
+    assert.equal(foundText({ activities: 1 }), '1 activity');
+    assert.equal(foundText(), '');
 });

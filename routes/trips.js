@@ -1104,6 +1104,7 @@ async function renderDayItinerary(req, res, trip) {
         dayQuery: `day=${selectedDay}`,
         moveNotice: itineraryMove.moveNotice(req.query),
         deleteNotice: itineraryMove.deleteNotice(req.query),
+        mapBookings: [],
         mapStops: dayMap.mapStops(activities), // numbers the list like the map's pins
         dayMapJson: dayMap.jsonForScript({ stops: dayMap.mapStops(activities), destination: dayDetail.place || null }),
         dayPlanJson: dayMap.jsonForScript(dayPlan.planData(activities)),
@@ -1243,7 +1244,8 @@ router.get('/:trip_id/itinerary', async (req, res) => {
             moveNotice: itineraryMove.moveNotice(req.query),
             deleteNotice: itineraryMove.deleteNotice(req.query),
             mapStops: dayMap.mapStops(activitiesResult), // numbers the list like the map's pins
-            dayMapJson: dayMap.jsonForScript({ stops: dayMap.mapStops(activitiesResult), destination: dayDetail.place || null }),
+            mapBookings: dayMap.mapBookings(bookingsResult),
+            dayMapJson: dayMap.jsonForScript({ stops: dayMap.mapStops(activitiesResult), bookings: dayMap.mapBookings(bookingsResult), destination: dayDetail.place || null }),
             dayPlanJson: dayMap.jsonForScript(dayPlan.planData(activitiesResult, dayPlan.startingPoints(bookingsResult, selectedDate))),
             apiKey: process.env.GOOGLE_API_KEY
         });
@@ -1798,6 +1800,7 @@ router.get('/:trip_id/bookings/:booking_id/review-extras', async (req, res) => {
             return res.status(404).send("Booking not found.");
         }
 
+        const trip = tripResult[0];
         const extracted = bookingResult[0].extracted_data || {};
         const itinerarySegments = extracted.itinerary_segments || [];
         const expenseItems = extracted.expense_items || [];
@@ -1808,19 +1811,54 @@ router.get('/:trip_id/bookings/:booking_id/review-extras', async (req, res) => {
 
         const { itineraryMatches, expenseMatches } = await matchExtrasToTrip(trip_id, itinerarySegments, expenseItems);
 
+        // Point out dates outside the trip, which the itinerary wouldn't show.
+        const ymd = (value) => { const day = toDay(value); return day === null ? null : dayToYmd(day); };
+        const startDate = ymd(trip.start_date);
+        const endDate = ymd(trip.end_date);
+        const itinerary = itinerarySegments.map(seg => ({
+            ...seg,
+            outsideTrip: Boolean(startDate && endDate && isYmd(seg.activity_date) && (seg.activity_date < startDate || seg.activity_date > endDate))
+        }));
+
         res.render('pages/booking_extras_review', {
-            trip: tripResult[0],
+            trip,
+            tripStartDate: startDate,
+            tripEndDate: endDate,
             bookingId: booking_id,
+            bookingName: bookingResult[0].vendor_name,
             replaced: req.query.replaced === '1',
-            itinerarySegments,
-            expenseItems,
-            itineraryMatches,
-            expenseMatches,
+            view: itineraryView,
+            found: { activities: itinerary.length, expenses: expenseItems.length },
+            sections: itineraryView.importSections({ itinerary, itineraryMatches, expenses: expenseItems, expenseMatches }),
             apiKey: process.env.GOOGLE_API_KEY
         });
     } catch (err) {
         console.error("❌ Failed to load extras review:", err);
         res.status(500).send("❌ Failed to load extracted itinerary/expense items.");
+    }
+});
+
+// The day map looked up where a booking is: keep it, so the next visit doesn't
+// look it up again. Refused when the booking's address is no longer the text
+// that was looked up. Editors only (viewers are stopped by the router.param guard).
+router.post('/:trip_id/bookings/:booking_id/coords', async (req, res) => {
+    const { trip_id, booking_id } = req.params;
+    const coords = dayMap.parseCoords(req.body || {});
+    if (!/^\d+$/.test(booking_id) || !coords) {
+        return res.status(400).json({ error: 'Missing coordinates.' });
+    }
+    try {
+        const [[booking]] = await db.query("SELECT * FROM bookings WHERE trip_id = ? AND booking_id = ?", [trip_id, booking_id]);
+        const place = dayMap.bookingPlace(booking);
+        if (!place || place !== req.body.location) return res.json({ saved: false });
+        await db.query(
+            "UPDATE bookings SET lat = ?, lng = ?, place_id = ?, located_for = ? WHERE trip_id = ? AND booking_id = ?",
+            [coords.lat, coords.lng, coords.place_id, place, trip_id, booking_id]
+        );
+        res.json({ saved: true });
+    } catch (err) {
+        console.error("❌ Failed to save booking coordinates:", err);
+        res.status(500).json({ error: 'Failed to save coordinates.' });
     }
 });
 

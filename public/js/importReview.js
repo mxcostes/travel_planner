@@ -1,4 +1,4 @@
-// Itinerary import review: what's ticked, how many that makes, and one-line
+// Reviewing what a pasted plan or a booking's document gave: what's ticked, how many that makes, and one-line
 // summaries that follow the fields behind Edit
 // (views/partials/import_review_item.ejs). Without it the form still saves
 // what its boxes and radios say.

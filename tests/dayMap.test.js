@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseCoords, shortTime, mapStops, jsonForScript } = require('../controllers/dayMap');
+const { parseCoords, shortTime, mapStops, bookingPlace, mapBookings, jsonForScript } = require('../controllers/dayMap');
 
 test('parseCoords keeps valid coordinates and a place id', () => {
     assert.deepEqual(
@@ -47,4 +47,27 @@ test('jsonForScript cannot close the script element', () => {
     const out = jsonForScript({ name: '</script><script>alert(1)</script>' });
     assert.ok(!out.includes('<'));
     assert.deepEqual(JSON.parse(out), { name: '</script><script>alert(1)</script>' });
+});
+
+test('mapBookings gives stays, activities and food with a place an icon, and transport none', () => {
+    const pins = mapBookings([
+        { booking_id: 1, accommodation_type: 'Transportation', vendor_name: 'TAP', start_location: 'Boston', end_location: 'Lisbon' },
+        { booking_id: 2, accommodation_type: 'Lodging', vendor_name: 'Casa', start_location: 'Rua da Saudade 14', formattedStartDate: 'Mar 13', formattedEndDate: 'Mar 17' },
+        { booking_id: 3, accommodation_type: 'Activity', vendor_name: 'Tour', location: 'Sintra' },
+        { booking_id: 4, accommodation_type: 'Food', vendor_name: 'Taberna', location: ' Rua 20 ' },
+        { booking_id: 5, accommodation_type: 'Food', vendor_name: 'Nowhere', location: '' }
+    ]);
+    assert.deepEqual(pins.map((p) => [p.id, p.icon, p.location, p.when]), [
+        ['booking-2', '🛏️', 'Rua da Saudade 14', 'Mar 13 - Mar 17'],
+        ['booking-3', '🎟️', 'Sintra', ''],
+        ['booking-4', '🍽️', 'Rua 20', '']
+    ]);
+    assert.equal(bookingPlace(undefined), null);
+});
+
+test('mapBookings drops saved coordinates once the address has changed', () => {
+    const booking = { booking_id: 1, accommodation_type: 'Food', vendor_name: 'T', location: 'New street', lat: '38.7', lng: '-9.1', place_id: 'p', located_for: 'Old street' };
+    assert.equal(mapBookings([booking])[0].lat, null);
+    const [pin] = mapBookings([{ ...booking, located_for: 'New street' }]);
+    assert.deepEqual([pin.lat, pin.lng, pin.placeId], [38.7, -9.1, 'p']);
 });

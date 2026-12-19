@@ -87,6 +87,19 @@ const COLUMNS = [
             SET confirmation_number = LEFT(JSON_UNQUOTE(JSON_EXTRACT(extracted_data, '$.booking.confirmation_number')), 100)
             WHERE confirmation_number IS NULL
               AND JSON_TYPE(JSON_EXTRACT(extracted_data, '$.booking.confirmation_number')) = 'STRING'`
+    },
+    // Where a booking is, for its pin on the day map: looked up once by the map
+    // (public/js/dayMap.js) and saved back. located_for is the address that was
+    // looked up; once the booking's address is different the rest is out of
+    // date and it is looked up again (see controllers/dayMap.js mapBookings).
+    {
+        table: 'bookings',
+        column: 'located_for',
+        alter: `ALTER TABLE bookings
+            ADD COLUMN lat decimal(9,6) DEFAULT NULL,
+            ADD COLUMN lng decimal(9,6) DEFAULT NULL,
+            ADD COLUMN place_id varchar(255) DEFAULT NULL,
+            ADD COLUMN located_for varchar(255) DEFAULT NULL`
     }
 ];
 

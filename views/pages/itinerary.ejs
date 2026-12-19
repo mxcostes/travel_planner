@@ -227,12 +227,17 @@
                     <% const activitiesLink = dayDestination && affiliates.activities(dayDestination); %>
                     <% const activityCards = affiliates.activityCardsEnabled() && dayDestination; %>
                     <% const pinNumbers = Object.fromEntries(mapStops.map((stop) => [stop.id, stop.number])); %>
+                    <% const bookingPins = Object.fromEntries(mapBookings.map((pin) => [pin.bookingId, pin])); %>
                     <% timeline.forEach(({ activity, stay }) => { %>
                         <% if (stay) { %>
                             <%# From the day's stay bookings (lodgingSegments.stayEventsForDay); not itinerary rows, so they follow the booking's dates. %>
                             <div class="list-group-item list-group-item-light day-row">
                                 <div class="day-row-time"><%= view.clockTime(stay.time) || 'No time' %></div>
-                                <span class="day-row-icon"><i class="bi bi-house-door" aria-hidden="true"></i></span>
+                                <% if (bookingPins[stay.booking_id]) { %>
+                                    <%- include('../partials/booking_pin', { pin: bookingPins[stay.booking_id] }) %>
+                                <% } else { %>
+                                    <span class="day-row-icon"><i class="bi bi-house-door" aria-hidden="true"></i></span>
+                                <% } %>
                                 <div class="day-row-body">
                                     <div class="fw-semibold"><%= stay.name %></div>
                                     <div class="small text-muted">From your booking<% if (stay.location) { %> · <%= stay.location %><% } %></div>
@@ -393,6 +398,9 @@
 
                                 <% bookings.forEach(booking=> { %>
                                     <div class="border rounded mb-2 p-2">
+                                        <% if (bookingPins[booking.booking_id]) { %>
+                                            <%- include('../partials/booking_pin', { pin: bookingPins[booking.booking_id] }) %>
+                                        <% } %>
                                         <strong>
                                             <a href="/trips/<%= trip.trip_id %>/bookings#booking-<%= booking.booking_id %>"><%= booking.vendor_name %></a>
                                         </strong> - <%= booking.accommodation_type %>
