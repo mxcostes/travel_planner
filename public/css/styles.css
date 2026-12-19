@@ -501,14 +501,6 @@ button.booking-pin:focus-visible {
     z-index: 1060 !important;
 }
 
-/* Expenses table: the edit/delete (or save/cancel) buttons stay in view at the
-   right edge even when the table is wider than its column and scrolls. */
-.expense-table .expense-actions {
-    position: sticky;
-    right: 0;
-    white-space: nowrap;
-}
-
 /* ---------- Itinerary pages ---------- */
 
 /* The trip's days, one scrolling row (public/js/dayBar.js). */
@@ -566,6 +558,11 @@ button.booking-pin:focus-visible {
 .day-row-time {
     flex: 0 0 4.5rem;
     font-size: 0.9rem;
+    line-height: 1.75rem;
+    white-space: nowrap;
+}
+
+.expense-amount {
     line-height: 1.75rem;
     white-space: nowrap;
 }

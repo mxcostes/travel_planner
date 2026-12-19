@@ -1,5 +1,4 @@
-// Bookings page: which places a booking's form asks for, the Add menu, and
-// checking before a delete.
+// Bookings page: which places a booking's form asks for, and the Add menu.
 (function () {
     // Transport asks for from/to, others for one location. A field that holds
     // something always shows, so nothing is saved out of sight.
@@ -25,12 +24,5 @@
     if (scan) scan.addEventListener('click', function () {
         document.getElementById('scan-booking').scrollIntoView({ block: 'center' });
         document.getElementById('scan-booking-file').click();
-    });
-
-    // A deleted booking can't be brought back.
-    document.querySelectorAll('[data-delete-booking]').forEach(function (form) {
-        form.addEventListener('submit', function (e) {
-            if (!window.confirm('Delete "' + form.getAttribute('data-delete-booking') + '"? This can\'t be undone.')) e.preventDefault();
-        });
     });
 })();

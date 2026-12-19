@@ -1,0 +1,51 @@
+<%# An expense's fields, for adding one (no `expense`) and editing one.
+    `idPrefix` keeps ids apart. locals: expense, date, idPrefix, tripMembers, user %>
+<% const e = locals.expense || {}; %>
+<% const categories = ['Transportation', 'Lodging', 'Food', 'Activities', 'Miscellaneous']; %>
+<% if (e.category && !categories.includes(e.category)) categories.push(e.category); %>
+<% const payer = locals.expense ? e.paid_by_user_id : user.id; %>
+<div class="row g-2">
+    <div class="col-12 col-md-7">
+        <label for="<%= idPrefix %>description" class="form-label small mb-1">Description <span class="text-muted">(optional)</span></label>
+        <input type="text" class="form-control" id="<%= idPrefix %>description" name="description" value="<%= e.description || '' %>">
+    </div>
+    <div class="col-12 col-md-5">
+        <label for="<%= idPrefix %>category" class="form-label small mb-1">Category</label>
+        <select class="form-select" id="<%= idPrefix %>category" name="category" required>
+            <option value="">Select category</option>
+            <% categories.forEach((category) => { %>
+                <option value="<%= category %>" <%= e.category === category ? 'selected' : '' %>><%= category %></option>
+            <% }); %>
+        </select>
+    </div>
+    <div class="col-7 col-md-4">
+        <label for="<%= idPrefix %>amount" class="form-label small mb-1">Amount</label>
+        <input type="number" class="form-control" id="<%= idPrefix %>amount" name="amount" step="0.01" inputmode="decimal" value="<%= e.amount == null ? '' : Number(e.amount).toFixed(2) %>" required>
+    </div>
+    <div class="col-5 col-md-3">
+        <label for="<%= idPrefix %>currency" class="form-label small mb-1">Currency</label>
+        <input type="text" class="form-control text-uppercase" id="<%= idPrefix %>currency" name="currency" value="<%= e.currency || 'USD' %>" maxlength="3" list="currencyOptions">
+    </div>
+    <div class="col-12 col-md-5">
+        <label for="<%= idPrefix %>date" class="form-label small mb-1">Date</label>
+        <input type="date" class="form-control" id="<%= idPrefix %>date" name="expense_date" value="<%= locals.date || '' %>" required>
+    </div>
+    <div class="col-12 col-md-5">
+        <label for="<%= idPrefix %>paid-by" class="form-label small mb-1">Paid by</label>
+        <select class="form-select" id="<%= idPrefix %>paid-by" name="paid_by_user_id">
+            <%# Keep who it says now, so saving another field never changes it. %>
+            <% if (!payer) { %>
+                <option value="" selected>Not set</option>
+            <% } else if (!tripMembers.some((member) => member.user_id === payer)) { %>
+                <option value="<%= payer %>" selected><%= e.paid_by_username || 'Someone else' %> (not on the trip)</option>
+            <% } %>
+            <% tripMembers.forEach((member) => { %>
+                <option value="<%= member.user_id %>" <%= member.user_id === payer ? 'selected' : '' %>><%= member.username %></option>
+            <% }); %>
+        </select>
+    </div>
+    <div class="col-12 col-md-7">
+        <label for="<%= idPrefix %>receipt" class="form-label small mb-1"><%= e.receipt_file ? 'Replace the receipt' : 'Receipt' %> <span class="text-muted">(optional)</span></label>
+        <input type="file" class="form-control" id="<%= idPrefix %>receipt" name="receiptFile" accept="image/*,.pdf">
+    </div>
+</div>

@@ -26,6 +26,7 @@ const dayMap = require('../controllers/dayMap');
 const itineraryMove = require('../controllers/itineraryMove');
 const itineraryView = require('../controllers/itineraryView');
 const { bookingRows } = require('../controllers/bookingsView');
+const { money, expenseRows, expenseTotals } = require('../controllers/expensesView');
 const dayPlan = require('../controllers/dayPlan');
 const travelTimes = require('../controllers/travelTimes');
 require('dotenv').config();
@@ -576,7 +577,7 @@ router.get('/:trip_id/budget', checkExpensesAccess(), async (req, res) => {
         FROM expenses e
         LEFT JOIN users u ON e.paid_by_user_id = u.user_id
         WHERE e.trip_id = ?
-        ORDER BY e.expense_date DESC
+        ORDER BY e.expense_date DESC, e.expense_id DESC
     `;
     const sqlTripMembers = `
         SELECT users.user_id, users.username, trip_users.role, trip_users.hide_expenses
@@ -600,24 +601,6 @@ router.get('/:trip_id/budget', checkExpensesAccess(), async (req, res) => {
         const [expenses] = await db.query(sqlExpenses, [trip_id]);
         const [tripMembers] = await db.query(sqlTripMembers, [trip_id]);
 
-        // Grouped by currency too - summing across currencies would produce a
-        // meaningless total, so each breakdown entry keeps its totals separate.
-        const summary = { byCategory: {}, byDate: {} };
-        expenses.forEach(expense => {
-            expense.formattedDate = new Date(expense.expense_date).toLocaleDateString('en-US', options);
-
-            const expenseAmount = parseFloat(expense.amount) || 0.00;
-            const currency = expense.currency || 'USD';
-
-            if (!summary.byCategory[expense.category]) summary.byCategory[expense.category] = {};
-            summary.byCategory[expense.category][currency] =
-                (summary.byCategory[expense.category][currency] || 0) + expenseAmount;
-
-            if (!summary.byDate[expense.formattedDate]) summary.byDate[expense.formattedDate] = {};
-            summary.byDate[expense.formattedDate][currency] =
-                (summary.byDate[expense.formattedDate][currency] || 0) + expenseAmount;
-        });
-
         // Members who opted out of expenses altogether aren't part of the
         // split pool - they can't even see this page (see checkExpensesAccess).
         const splitMembers = tripMembers.filter(m => m.role === 'owner' || !m.hide_expenses);
@@ -626,12 +609,12 @@ router.get('/:trip_id/budget', checkExpensesAccess(), async (req, res) => {
         res.render('pages/budget', {
             user: req.session.user || { username: "Guest" },
             trip,
-            expenses,
-            expenseSummary: summary,
+            rows: expenseRows(expenses),
+            totals: expenseTotals(expenses),
+            money,
             tripMembers,
             settleUp,
-            apiKey: process.env.GOOGLE_API_KEY,
-            edit: req.query.edit // ✅ Pass edit param to the template
+            edit: parseInt(req.query.edit) || null
         });
     } catch (err) {
         console.error("❌ Database Error:", err);
