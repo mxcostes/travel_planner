@@ -108,6 +108,17 @@ test('days with no stops or one stop', () => {
     assert.deepEqual(ps.autoOrder([sky], opts()).order, ['sky']);
 });
 
+test('a stop locked at a typed time goes before the first one that starts later', () => {
+    const { rows } = ps.layout([flex('a'), flex('b'), lock('c', '17:00'), flex('d')], opts()); // 9:30, 11:00, 17:00, 18:30
+    assert.equal(ps.placeFor(rows, 'a', at('19:00')), 4);
+    assert.equal(ps.placeFor(rows, 'a', at('12:00')), 2);
+    assert.equal(ps.placeFor(rows, 'd', at('10:00')), 1);
+    assert.equal(ps.placeFor(rows, 'b', at('11:30')), 2, 'its own old time is not counted');
+    // Times nobody knows yet are passed over.
+    const blank = ps.layout([flex('a'), lock('b', '15:00')], opts({ travel: () => null })).rows;
+    assert.equal(ps.placeFor(blank, 'x', at('14:00')), 1);
+});
+
 function randomDay(seed, flexCount, locks) {
     let s = seed;
     const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647;

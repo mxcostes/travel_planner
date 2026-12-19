@@ -101,6 +101,18 @@
         return { rows: rows, warnings: warnings };
     }
 
+    /**
+     * Where a stop locked at `start` goes among the rows of a layout: before
+     * the first other one that starts later. Counted in the rows as they are,
+     * the stop's own included.
+     */
+    function placeFor(rows, id, start) {
+        for (var i = 0; i < rows.length; i++) {
+            if (rows[i].id !== id && rows[i].start !== null && rows[i].start > start) return i;
+        }
+        return rows.length;
+    }
+
     // The stretches of day between locked stops: from one place, free at a
     // time, until the next locked stop (or nothing, at the end of the day).
     function gapsBetween(locked, opts) {
@@ -388,7 +400,7 @@
     }
 
     var api = {
-        START: START, EXACT_MAX: EXACT_MAX, layout: layout, autoOrder: autoOrder,
+        START: START, EXACT_MAX: EXACT_MAX, layout: layout, placeFor: placeFor, autoOrder: autoOrder,
         toMinutes: toMinutes, toTime: toTime, searchOrder: search, gapsBetween: gapsBetween, gapCost: gapCost
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -39,6 +39,7 @@
     var waiting = {};    // legs being looked up
     var busy = false;    // Auto order or Apply running
     var rows = {};       // the last layout, by id
+    var drawing = false; // redrawing the list, which takes the focus off its boxes
     var session = 0;     // answers for a pop-out since closed are ignored
 
     function make(tag, className, text) {
@@ -193,6 +194,15 @@
         order.splice(Math.max(0, Math.min(to, order.length)), 0, id);
     }
 
+    // Locks a stop at a time typed in, and puts it where that time comes in
+    // the day. Clearing the time unlocks it.
+    function setTime(id, start) {
+        var stop = stops[id];
+        stop.locked = start !== null;
+        stop.start = start;
+        if (stop.locked) move(id, PS.placeFor(order.map(function (other) { return rows[other]; }), id, start));
+    }
+
     function setBusy(on, text) {
         busy = on;
         statusEl.textContent = text || '';
@@ -230,11 +240,14 @@
             unfit = result.unfit;
             setBusy(false);
             refresh();
-            if (!unfit.length) statusEl.textContent = 'Ordered by travel time.';
+            var locked = ids.filter(function (id) { return stops[id].locked; }).length;
+            if (locked === ids.length) statusEl.textContent = 'Every activity is locked, so none could move.';
+            else if (!unfit.length) statusEl.textContent = 'Ordered by travel time' + (locked ? ' around ' + locked + ' locked.' : '.');
         });
     }
 
     function apply() {
+        if (applyBtn.disabled) return; // a time just typed still needs its travel looked up
         var items = order.map(function (id) { return { id: id, start: PS.toTime(rows[id].start) }; })
             .concat(unfit.map(function (u) { return { id: u.id, start: null }; }))
             .map(function (item) {
@@ -350,6 +363,34 @@
         return b;
     }
 
+    // The start time, which can be typed over. Taken on Enter or on leaving the
+    // box: a time box reports a change after every digit.
+    function drawTime(id, time) {
+        var stop = stops[id];
+        var input = make('input', 'form-control form-control-sm day-plan-time fw-semibold');
+        input.type = 'time';
+        input.value = time || '';
+        input.disabled = busy;
+        input.dataset.focus = 'time-' + id;
+        input.setAttribute('aria-label', 'Start time of ' + stop.name);
+        input.title = stop.locked ? 'Locked at this time; clear it to unlock' : 'Type a time to lock it there';
+        function take(focus) {
+            if (drawing || input.value === (time || '') && !input.validity.badInput) return;
+            // A half-typed time puts the old one back.
+            if (!input.validity.badInput) setTime(id, PS.toMinutes(input.value));
+            refresh(focus);
+        }
+        input.addEventListener('blur', function (e) {
+            var next = e.relatedTarget && e.relatedTarget.dataset.focus;
+            if (pressing) held = function () { take(next); };
+            else take(next);
+        });
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') take('time-' + id);
+        });
+        return input;
+    }
+
     function drawCard(id, index) {
         var stop = stops[id];
         var row = index === null ? null : rows[id];
@@ -371,7 +412,7 @@
         handle.addEventListener('dragend', endDrag);
         body.appendChild(handle);
 
-        body.appendChild(make('div', 'day-plan-time fw-semibold' + (time ? '' : ' text-muted'), time || '--:--'));
+        body.appendChild(drawTime(id, time));
 
         var text = make('div', 'flex-grow-1 day-plan-text');
         text.appendChild(make('div', 'fw-semibold', stop.name));
@@ -410,7 +451,9 @@
                     refresh();
                 }, !stop.locked && time === null);
             lock.setAttribute('aria-pressed', String(stop.locked));
-            if (stop.locked) lock.className = 'btn btn-sm btn-secondary';
+            lock.classList.add('day-plan-lock');
+            lock.appendChild(make('span', 'ms-1', stop.locked ? 'Locked' : 'Lock'));
+            if (stop.locked) lock.classList.replace('btn-outline-secondary', 'btn-secondary');
             buttons.appendChild(lock);
             buttons.appendChild(button('Move ' + stop.name + ' up', 'arrow-up', 'up-' + id, function () {
                 move(id, index - 1);
@@ -434,6 +477,7 @@
         rows = {};
         plan.rows.forEach(function (row) { rows[row.id] = row; });
 
+        drawing = true;
         listEl.textContent = '';
         order.forEach(function (id, i) {
             var item = make('li', 'day-plan-item');
@@ -447,6 +491,7 @@
 
         unfitEl.hidden = !unfit.length;
         unfitList.textContent = '';
+        drawing = false;
         unfit.forEach(function (u) {
             var item = make('li', 'mb-2');
             item.appendChild(drawCard(u.id, null));
@@ -470,6 +515,31 @@
         }
     }
 
+    // Leaving a time box by pressing a button: redrawing right away could move
+    // the button from under the pointer and lose the click, so the new time is
+    // held until the click arrives, and taken just before it.
+    var pressing = false;
+    var held = null;
+    function takeHeld() {
+        var take = held;
+        held = null;
+        if (take) take();
+    }
+    document.addEventListener('pointerdown', function () { pressing = true; }, true);
+    ['pointerup', 'pointercancel'].forEach(function (type) {
+        document.addEventListener(type, function () {
+            pressing = false;
+            // No click follows a press released elsewhere. A drag takes it in endDrag.
+            if (type === 'pointerup') setTimeout(takeHeld, 0);
+        }, true);
+    });
+    modal.addEventListener('click', function (e) {
+        if (!held) return;
+        takeHeld();
+        // A button on a card was redrawn, and may mean something else by now.
+        if (!modal.contains(e.target)) e.stopPropagation();
+    }, true);
+
     // ---- Dragging -----------------------------------------------------------
 
     var dragging = null;
@@ -480,6 +550,7 @@
         dragging = null;
         clearMarks();
         modal.querySelectorAll('.is-dragging').forEach(function (n) { n.classList.remove('is-dragging'); });
+        takeHeld();
     }
     // Where a drop at this height goes: before the first card whose middle is below it.
     function dropIndex(y) {
@@ -517,6 +588,7 @@
 
     function open() {
         session++;
+        held = null;
         var saved = savedSettings();
         typed = Object.assign({}, saved.typed);
         fetched = {};

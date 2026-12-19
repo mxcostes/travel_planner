@@ -448,9 +448,13 @@ button.map-pin-number:focus-visible {
     cursor: grab;
 }
 
-.day-plan-time {
-    width: 3.25rem;
+.form-control.day-plan-time {
+    width: 7.25rem;
     flex-shrink: 0;
+}
+
+.day-plan-lock {
+    min-width: 5.5rem;
 }
 
 .day-plan-text {
