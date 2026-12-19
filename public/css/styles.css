@@ -68,6 +68,17 @@ body {
     text-align: center;
 }
 
+/* A stop's place in the trip's order. */
+.stop-number {
+    width: 1.75rem;
+    border-radius: 50%;
+    background: #e7f1ff;
+    color: #0a58ca;
+    font-weight: 600;
+    line-height: 1.75rem;
+    text-align: center;
+}
+
 .trip-part-text {
     flex: 1 1 0;
     min-width: 0;

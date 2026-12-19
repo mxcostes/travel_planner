@@ -82,6 +82,14 @@
         inputs.forEach(function (input) {
             var autocomplete = new google.maps.places.Autocomplete(input);
             if (input.hasAttribute('data-place-coords')) keepCoords(input, autocomplete);
+            // <input data-place-address>: a picked place fills in its full address.
+            else if (input.hasAttribute('data-place-address')) {
+                autocomplete.setFields(['formatted_address']);
+                autocomplete.addListener('place_changed', function () {
+                    var address = (autocomplete.getPlace() || {}).formatted_address;
+                    if (address) input.value = input.dataset.typed = address;
+                });
+            }
         });
     }
 

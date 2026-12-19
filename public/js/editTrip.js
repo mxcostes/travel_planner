@@ -1,26 +1,20 @@
-// Edit trip: Places suggestions on the start/end fields, and submit the full
-// address of a picked suggestion rather than what was typed.
+// Edit trip: the trip's details and its stops save separately, and saving a
+// stop reloads the page, so ask before that loses changed details.
 (function () {
-    function init() {
-        if (!window.google || !google.maps || !google.maps.places) return;
-        ['start', 'end'].forEach(function (which) {
-            var autocomplete = new google.maps.places.Autocomplete(document.getElementById(which + '_location'));
-            autocomplete.addListener('place_changed', function () {
-                var place = autocomplete.getPlace();
-                if (place.formatted_address) {
-                    document.getElementById(which + '_location_hidden').value = place.formatted_address;
-                }
-            });
+    var details = document.getElementById('edit-trip-form');
+
+    function changed() {
+        return Array.prototype.some.call(details.elements, function (field) {
+            if (field.disabled || !field.name) return false;
+            return field.type === 'checkbox' ? field.checked !== field.defaultChecked : field.value !== field.defaultValue;
         });
     }
 
-    if (document.readyState === 'complete') init();
-    else window.addEventListener('load', init);
-
-    document.getElementById('edit-trip-form').addEventListener('submit', function () {
-        ['start', 'end'].forEach(function (which) {
-            var hidden = document.getElementById(which + '_location_hidden').value;
-            if (hidden) document.getElementById(which + '_location').value = hidden;
-        });
-    });
+    // Before the other scripts' own submit handlers, so "no" stops them too.
+    document.getElementById('stops').addEventListener('submit', function (e) {
+        if (!changed()) return;
+        if (window.confirm('Your changes to the trip details aren\'t saved yet and will be lost. Continue anyway?')) return;
+        e.preventDefault();
+        e.stopPropagation();
+    }, true);
 })();

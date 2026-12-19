@@ -1,0 +1,31 @@
+<%# A stop's fields, for adding one (no `stop`) and editing one. A trip with no
+    dates has stops by day, where leaving is the morning they move on.
+    locals: stop, idPrefix, unscheduled, tripLength, startYmd, endYmd %>
+<% const s = locals.stop || {}; %>
+<div class="row g-2">
+    <div class="col-12">
+        <label for="<%= idPrefix %>place" class="form-label small mb-1">Place</label>
+        <input type="text" class="form-control" id="<%= idPrefix %>place" name="place" data-stop-place value="<%= s.place || '' %>" placeholder="City or town" maxlength="255" required>
+    </div>
+    <% if (unscheduled) { %>
+        <div class="col-6">
+            <label for="<%= idPrefix %>arrive" class="form-label small mb-1">Arrive on day</label>
+            <input type="number" class="form-control" id="<%= idPrefix %>arrive" name="arrive_day" value="<%= s.arrive_day || '' %>"
+                min="1" max="<%= tripLength || 365 %>" step="1" inputmode="numeric" placeholder="e.g. 1">
+        </div>
+        <div class="col-6">
+            <label for="<%= idPrefix %>leave" class="form-label small mb-1">Leave on day <span class="text-muted">(optional)</span></label>
+            <input type="number" class="form-control" id="<%= idPrefix %>leave" name="leave_day" value="<%= s.leave_day || '' %>"
+                min="2" max="<%= (tripLength || 364) + 1 %>" step="1" inputmode="numeric">
+        </div>
+    <% } else { %>
+        <div class="col-6">
+            <label for="<%= idPrefix %>arrive" class="form-label small mb-1">Arrive</label>
+            <input type="date" class="form-control" id="<%= idPrefix %>arrive" name="arrive_date" value="<%= s.arrive_date || '' %>" min="<%= startYmd %>" max="<%= endYmd %>">
+        </div>
+        <div class="col-6">
+            <label for="<%= idPrefix %>leave" class="form-label small mb-1">Leave <span class="text-muted">(optional)</span></label>
+            <input type="date" class="form-control" id="<%= idPrefix %>leave" name="leave_date" value="<%= s.leave_date || '' %>" min="<%= startYmd %>" max="<%= endYmd %>">
+        </div>
+    <% } %>
+</div>

@@ -159,8 +159,11 @@ router.get('/:trip_id/edit', checkTripAccess("editor"), async (req, res) => {
         const trip = tripResult[0];
         const stops = await loadStops(trip_id);
         const ymd = (value) => { const day = toDay(value); return day === null ? '' : dayToYmd(day); };
+        const options = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' };
+        schedule.describeTripDates(trip, (d) => new Date(d).toLocaleDateString('en-US', options));
 
         res.render('pages/edit_trip', {
+            view: itineraryView,
             user: req.session.user || { username: "Guest" },
             trip,
             stops,
