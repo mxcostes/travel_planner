@@ -4,132 +4,155 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Trip Builder - Kosmos</title>
+    <title><%= trip.trip_name %> - Kosmos</title>
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" href="/images/favicon-32.png">
     <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
-    <link rel="stylesheet" href="/css/styles.css?v=<%= assetVersion %>"> <!-- Link to custom styles -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="/css/styles.css?v=<%= assetVersion %>">
 </head>
 
 <body>
 
-    <!-- Navigation Bar -->
     <%- include('../partials/navbar') %>
 
-        <!-- Trip Dashboard Container -->
-        <div class="container mt-4">
-            <div class="row">
-                <!-- Trip Overview (Left Side) -->
-                <div class="col-md-3">
-                    <%- include('../partials/trip_tile2') %>
-                </div>
+    <% const base = `/trips/${trip.trip_id}`; const isOwner = tripRole === 'owner'; %>
+    <% const parts = [
+        { href: `${base}/itinerary`, icon: 'bi-calendar3', name: 'Itinerary', line: lines.itinerary },
+        { href: `${base}/bookings`, icon: 'bi-ticket-perforated', name: 'Bookings', line: lines.bookings },
+        !hideExpenses && { href: `${base}/budget`, icon: 'bi-receipt', name: 'Expenses', line: lines.expenses },
+        { href: `${base}/packing_list`, icon: 'bi-bag-check', name: 'Packing list', line: lines.packing },
+        { href: `${base}/activities`, icon: 'bi-compass', name: 'Activities', line: towns.length ? `Find things to do in ${towns.slice(0, 3).join(', ')}${towns.length > 3 ? ' and more' : ''}` : 'Find things to do' }
+    ].filter(Boolean); %>
 
-                <!-- Trip Builder Tiles (Right Side) -->
-                <div class="col-md-8">
-                    <div class="row g-3">
-                        <div class="col-md-6">
-                            <a href="/trips/<%= trip.trip_id %>/packing_list" class="card trip-tile text-center">
-                                <div class="card-body">
-                                    <h5 class="card-title">Packing List</h5>
-                                </div>
-                            </a>
-                        </div>
-
-                        <div class="col-md-6">
-                            <a href="/trips/<%= trip.trip_id %>/itinerary" class="card trip-tile text-center">
-                                <div class="card-body">
-                                    <h5 class="card-title">Itinerary</h5>
-                                </div>
-                            </a>
-                        </div>
-
-                        <div class="col-md-6">
-                            <a href="/trips/<%= trip.trip_id %>/budget" class="card trip-tile text-center">
-                                <div class="card-body">
-                                    <h5 class="card-title">Expenses</h5>
-                                </div>
-                            </a>
-                        </div>
-
-                        <div class="col-md-6">
-                            <a href="/trips/<%= trip.trip_id %>/bookings" class="card trip-tile text-center">
-                                <div class="card-body">
-                                    <h5 class="card-title">Bookings</h5>
-                                </div>
-                            </a>
-                        </div>
-
-                        <% if (tripGaps.length) { %>
-                            <div class="col-12" data-trip-gaps-container>
-                                <div class="card p-3">
-                                    <h5 class="mb-1">Trip check</h5>
-                                    <p class="small text-muted mb-2">Parts of this trip that don't have a booking yet.</p>
-                                    <%- include('../partials/trip_gaps', { trip, tripGaps }) %>
-                                </div>
-                            </div>
-                        <% } %>
-
-                        <% const insuranceLink = tripDestination && affiliates.insurance(tripDestination); %>
-                        <% if (insuranceLink) { %>
-                            <div class="card p-3">
-                                <h5>Protect This Trip</h5>
-                                <p class="mb-2">Compare travel insurance for <%= tripDestination %>.</p>
-                                <a href="<%= insuranceLink %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-outline-primary w-100">Compare insurance</a>
-                                <p class="small text-muted mt-2 mb-0">Affiliate link - we may earn a commission at no cost to you.</p>
-                            </div>
-                        <% } %>
-
-                        <div class="card p-3">
-                            <h5>Share This Trip</h5>
-                            <form method="POST" action="/trips/<%= trip.trip_id %>/share">
-                                <input type="email" class="form-control mb-2" name="user_email" placeholder="User Email"
-                                    required>
-                                <select class="form-select mb-2" name="role">
-                                    <option value="viewer">Viewer</option>
-                                    <option value="editor">Editor</option>
-                                </select>
-                                <div class="form-check mb-2">
-                                    <input class="form-check-input" type="checkbox" name="hide_expenses" id="share-hide-expenses">
-                                    <label class="form-check-label" for="share-hide-expenses">Hide expenses from this person</label>
-                                </div>
-                                <button type="submit" class="btn btn-primary w-100">Share Trip</button>
-                            </form>
-                        </div>
-                        <h5>Shared Users</h5>
-                        <ul class="list-group">
-                            <% sharedUsers.forEach(user=> { %>
-                                <li class="list-group-item">
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <span><%= user.email %> (<%= user.role %><%= user.hide_expenses ? ', expenses hidden' : '' %>)</span>
-                                        <form method="POST" action="/trips/<%= trip.trip_id %>/share/remove" style="display:inline;">
-                                            <input type="hidden" name="user_id" value="<%= user.user_id %>">
-                                            <button class="btn btn-danger btn-sm">Remove</button>
-                                        </form>
-                                    </div>
-                                    <% if (user.role !== 'owner') { %>
-                                        <form method="POST" action="/trips/<%= trip.trip_id %>/share/update" class="d-flex align-items-center gap-2 mt-2">
-                                            <input type="hidden" name="user_id" value="<%= user.user_id %>">
-                                            <select class="form-select form-select-sm" name="role" style="width:auto;">
-                                                <option value="viewer" <%= user.role === 'viewer' ? 'selected' : '' %>>Viewer</option>
-                                                <option value="editor" <%= user.role === 'editor' ? 'selected' : '' %>>Editor</option>
-                                            </select>
-                                            <div class="form-check">
-                                                <input class="form-check-input" type="checkbox" name="hide_expenses" id="hide-expenses-<%= user.user_id %>" <%= user.hide_expenses ? 'checked' : '' %>>
-                                                <label class="form-check-label small" for="hide-expenses-<%= user.user_id %>">Hide expenses</label>
-                                            </div>
-                                            <button type="submit" class="btn btn-sm btn-outline-secondary">Update</button>
-                                        </form>
-                                    <% } %>
-                                </li>
-                                <% }) %>
-                        </ul>
-                    </div>
-                </div>
+    <main class="container mt-4 mb-4">
+        <div class="mb-3">
+            <h1 class="h3 mb-0"><%= trip.trip_name %></h1>
+            <div class="text-muted">
+                <%= trip.formattedDateRange %>
+                <% if (tripRole !== 'viewer') { %> · <a href="<%= base %>/edit">Edit trip</a><% } %>
             </div>
+            <% if (towns.length) { %>
+                <div><i class="bi bi-geo-alt" aria-hidden="true"></i> <%= towns.join(' → ') %></div>
+            <% } %>
         </div>
 
-        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+        <div class="row g-3">
+            <div class="col-lg-8">
+                <nav class="list-group" aria-label="Parts of this trip">
+                    <% parts.forEach((part) => { %>
+                        <a href="<%= part.href %>" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3">
+                            <i class="bi <%= part.icon %> fs-4 text-primary" aria-hidden="true"></i>
+                            <span class="trip-part-text">
+                                <span class="d-block fw-semibold"><%= part.name %></span>
+                                <span class="d-block small text-muted"><%= part.line %></span>
+                            </span>
+                            <i class="bi bi-chevron-right text-muted" aria-hidden="true"></i>
+                        </a>
+                    <% }); %>
+                </nav>
+
+                <% if (tripGaps.length) { %>
+                    <div class="mt-4" data-trip-gaps-container>
+                        <h2 class="h5 mb-1">Trip check</h2>
+                        <p class="small text-muted mb-2">Parts of this trip that don't have a booking yet.</p>
+                        <%- include('../partials/trip_gaps', { trip, tripGaps }) %>
+                    </div>
+                <% } %>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="card p-3 mb-3" id="people">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h2 class="h5 mb-0">People</h2>
+                        <% if (isOwner) { %>
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#share-form"
+                                aria-expanded="<%= shareProblem ? 'true' : 'false' %>" aria-controls="share-form"><i class="bi bi-person-plus" aria-hidden="true"></i> Share</button>
+                        <% } %>
+                    </div>
+
+                    <% if (isOwner) { %>
+                        <div class="collapse <%= shareProblem ? 'show' : '' %>" id="share-form">
+                            <form method="POST" action="<%= base %>/share" class="border rounded p-2 mb-2">
+                                <% if (shareProblem) { %><div class="alert alert-warning py-2 px-2 small mb-2" role="alert"><%= shareProblem %></div><% } %>
+                                <label for="share-email" class="form-label small mb-1">Their email</label>
+                                <input type="email" class="form-control form-control-sm mb-2" id="share-email" name="user_email" required>
+                                <label for="share-role" class="form-label small mb-1">They can</label>
+                                <select class="form-select form-select-sm mb-2" id="share-role" name="role">
+                                    <option value="viewer">View the trip</option>
+                                    <option value="editor">View and edit the trip</option>
+                                </select>
+                                <div class="form-check small mb-2">
+                                    <input class="form-check-input" type="checkbox" name="hide_expenses" id="share-hide-expenses">
+                                    <label class="form-check-label" for="share-hide-expenses">Hide expenses from them</label>
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-primary w-100">Share trip</button>
+                            </form>
+                        </div>
+                    <% } %>
+
+                    <% sharedUsers.forEach((person) => { %>
+                        <% const id = person.user_id; const isPersonOwner = person.role === 'owner'; %>
+                        <div class="py-2 border-top">
+                            <div class="d-flex align-items-start gap-2">
+                                <div class="trip-part-text">
+                                    <div><%= person.username %></div>
+                                    <div class="small text-muted"><%= { owner: 'Owner', editor: 'Can edit', viewer: 'Can view' }[person.role] || person.role %><%= !isPersonOwner && person.hide_expenses ? ' · expenses hidden' : '' %></div>
+                                    <%# Emails are only the owner's business. %>
+                                    <% if (isOwner && !isPersonOwner) { %><div class="small text-muted"><%= person.email %></div><% } %>
+                                </div>
+                                <% if (isOwner && !isPersonOwner) { %>
+                                    <div class="dropdown flex-shrink-0">
+                                        <button type="button" class="btn btn-sm btn-link text-secondary" data-bs-toggle="dropdown" aria-expanded="false"
+                                            aria-label="Actions for <%= person.username %>"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                                        <ul class="dropdown-menu dropdown-menu-end">
+                                            <li><button type="button" class="dropdown-item" data-bs-toggle="collapse" data-bs-target="#access-<%= id %>" aria-expanded="false" aria-controls="access-<%= id %>">Change access</button></li>
+                                            <li>
+                                                <form method="POST" action="<%= base %>/share/remove" data-confirm="Remove <%= person.username %> from this trip? Their own packing list for it is deleted too.">
+                                                    <input type="hidden" name="user_id" value="<%= id %>">
+                                                    <button type="submit" class="dropdown-item text-danger">Remove</button>
+                                                </form>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                <% } %>
+                            </div>
+                            <% if (isOwner && !isPersonOwner) { %>
+                                <div class="collapse" id="access-<%= id %>">
+                                    <form method="POST" action="<%= base %>/share/update" class="pt-2">
+                                        <input type="hidden" name="user_id" value="<%= id %>">
+                                        <select class="form-select form-select-sm mb-2" name="role" aria-label="What <%= person.username %> can do">
+                                            <option value="viewer" <%= person.role === 'viewer' ? 'selected' : '' %>>View the trip</option>
+                                            <option value="editor" <%= person.role === 'editor' ? 'selected' : '' %>>View and edit the trip</option>
+                                        </select>
+                                        <div class="form-check small mb-2">
+                                            <input class="form-check-input" type="checkbox" name="hide_expenses" id="hide-expenses-<%= id %>" <%= person.hide_expenses ? 'checked' : '' %>>
+                                            <label class="form-check-label" for="hide-expenses-<%= id %>">Hide expenses from them</label>
+                                        </div>
+                                        <button type="submit" class="btn btn-sm btn-primary">Save</button>
+                                    </form>
+                                </div>
+                            <% } %>
+                        </div>
+                    <% }); %>
+                </div>
+
+                <% const insuranceLink = tripDestination && affiliates.insurance(tripDestination); %>
+                <% if (insuranceLink) { %>
+                    <div class="card p-3">
+                        <h2 class="h5">Protect this trip</h2>
+                        <p class="small mb-2">Compare travel insurance for <%= tripDestination %>.</p>
+                        <a href="<%= insuranceLink %>" target="_blank" rel="sponsored noopener noreferrer" class="btn btn-sm btn-outline-primary w-100">Compare insurance</a>
+                        <p class="small text-muted mt-2 mb-0">Affiliate link - we may earn a commission at no cost to you.</p>
+                    </div>
+                <% } %>
+            </div>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/confirmDelete.js?v=<%= assetVersion %>"></script>
 </body>
 
 </html>

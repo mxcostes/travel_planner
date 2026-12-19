@@ -27,6 +27,7 @@ const itineraryMove = require('../controllers/itineraryMove');
 const itineraryView = require('../controllers/itineraryView');
 const { bookingRows } = require('../controllers/bookingsView');
 const { money, expenseRows, expenseTotals } = require('../controllers/expensesView');
+const tripSummary = require('../controllers/tripSummary');
 const dayPlan = require('../controllers/dayPlan');
 const travelTimes = require('../controllers/travelTimes');
 require('dotenv').config();
@@ -506,9 +507,11 @@ router.post('/:trip_id/share', checkTripAccess("owner"), async (req, res) => {
     try {
         const [userResult] = await db.query(getUserSql, [user_email]);
         if (userResult.length === 0) {
-            return res.status(404).send("User not found.");
+            return res.redirect(`/trips/${trip_id}?share=unknown#people`);
         }
         const user_id = userResult[0].user_id;
+        const [[member]] = await db.query("SELECT user_id FROM trip_users WHERE trip_id = ? AND user_id = ?", [trip_id, user_id]);
+        if (member) return res.redirect(`/trips/${trip_id}?share=already#people`);
 
         await db.query(insertShareSql, [trip_id, user_id, role, hide_expenses ? 1 : 0]);
         res.redirect(`/trips/${trip_id}`);
@@ -538,6 +541,11 @@ router.post('/:trip_id/share/update', checkTripAccess("owner"), async (req, res)
 router.post('/:trip_id/share/remove', checkTripAccess("owner"), async (req, res) => {
     const { trip_id } = req.params;
     const { user_id } = req.body;
+
+    // A trip always keeps its owner, who is the only one who can get here.
+    if (Number(user_id) === Number(req.session.user.id)) {
+        return res.status(400).send("The owner can't be removed from their own trip.");
+    }
 
     const deleteUserSql = "DELETE FROM trip_users WHERE trip_id = ? AND user_id = ?";
 
@@ -1016,18 +1024,16 @@ router.get('/:trip_id/packing_list', async (req, res) => {
         const items = await loadVisiblePackingItems(trip_id, userId);
         const { sharedItems, myItems } = splitItems(items);
 
-        // Progress counts what this member sees: the group gear plus their own.
-        const packedItems = items.filter(item => item.packed).length;
-        const progress = items.length ? (packedItems / items.length) * 100 : 0;
         // 🎯 Format trip start & end dates
         const options = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' };
         schedule.describeTripDates(trip, (d) => new Date(d).toLocaleDateString('en-US', options));
 
         res.render('pages/packing_list', {
-            trip, packingList: items, sharedItems, myItems,
+            trip,
+            packingList: items, // what this member sees: the group gear plus their own
+            sharedItems, myItems,
             sharedTrip: (await tripMemberCount(trip_id)) > 1,
-            canEditShared: role === 'owner' || role === 'editor',
-            progress: Math.round(progress), apiKey: process.env.GOOGLE_API_KEY
+            canEditShared: role === 'owner' || role === 'editor'
         });
     } catch (err) {
         console.error("❌ DB Fetch Error:", err);
@@ -2254,10 +2260,11 @@ router.get('/:trip_id', async (req, res) => {
 
     const tripSql = "SELECT * FROM trips WHERE trip_id = ?";
     const sharedUsersSql = `
-        SELECT distinct users.user_id, users.email, trip_users.role, trip_users.hide_expenses
+        SELECT DISTINCT users.user_id, users.username, users.email, trip_users.role, trip_users.hide_expenses
         FROM trip_users
         JOIN users ON trip_users.user_id = users.user_id
         WHERE trip_users.trip_id = ?
+        ORDER BY trip_users.role <> 'owner', users.username
     `;
 
     try {
@@ -2276,13 +2283,30 @@ router.get('/:trip_id', async (req, res) => {
         const plan = await destinations.loadTripPlan(db, trip);
         const gaps = await loadTripGaps(db, trip, plan);
 
+        // A line on how far along each part is.
+        const counts = await activityCounts(tripId);
+        const days = itineraryView.tripDays(trip, counts, {
+            unscheduled: trip.unscheduled,
+            totalDays: schedule.unscheduledDayCount(trip.trip_length, Math.max(0, ...counts.map(c => c.day_number || 0)))
+        });
+        const [bookings] = await db.query("SELECT * FROM bookings WHERE trip_id = ?", [tripId]);
+        const [expenses] = res.locals.hideExpenses ? [[]] : await db.query("SELECT amount, currency FROM expenses WHERE trip_id = ? ORDER BY expense_id", [tripId]);
+        const lines = {
+            itinerary: tripSummary.itineraryLine(days, { openEnded: trip.unscheduled && !trip.trip_length }),
+            bookings: tripSummary.bookingsLine(bookings, trip, ymdOf(new Date())),
+            expenses: tripSummary.expensesLine(expenses),
+            packing: tripSummary.packingLine(await loadVisiblePackingItems(tripId, req.session.user.id))
+        };
+
         res.render('pages/trip_dashboard', {
             trip,
+            lines,
+            towns: tripSummary.townNames(destinations.tripDestinations(plan)),
+            shareProblem: { unknown: 'No Kosmos account uses that email. Ask them to sign up first, then share again.', already: 'That person is already on this trip.' }[req.query.share] || null,
             // Where the trip goes (never home), for the insurance link.
             tripDestination: destinations.mainDestination(plan),
             tripGaps: [...gaps.transport, ...gaps.lodging].sort((a, b) => a.startDay - b.startDay),
-            sharedUsers,  // ✅ Pass shared users to the EJS file
-            apiKey: process.env.GOOGLE_API_KEY
+            sharedUsers
         });
     } catch (err) {
         console.error("❌ Error fetching trip:", err);

@@ -68,49 +68,12 @@ body {
     text-align: center;
 }
 
-.trip-tile {
-    background-color: #e9ecef;
-    padding: 20px;
-    border-radius: 10px;
-    text-decoration: none;
-    color: black;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 100px;
+.trip-part-text {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
-.trip-tile:hover {
-    background-color: #d6d8db;
-    transform: scale(1.05);
-    transition: 0.3s;
-}
-
-.trip-tile i {
-    font-size: 2rem;
-    display: block;
-    margin-top: 10px;
-}
-
-.packing-list-items {
-    max-height: 60vh;
-    overflow-y: auto;
-    scrollbar-width: thin; /* Firefox */
-    scrollbar-color: #ccc transparent;
-}
-
-.packing-list-items::-webkit-scrollbar {
-    width: 6px;
-}
-
-.packing-list-items::-webkit-scrollbar-thumb {
-    background-color: #ccc;
-    border-radius: 4px;
-}
-
-.packing-list-items::-webkit-scrollbar-track {
-    background: transparent;
-}
 
 /* .pac-container {
     z-index: 10000 !important;  
@@ -560,6 +523,29 @@ button.booking-pin:focus-visible {
     font-size: 0.9rem;
     line-height: 1.75rem;
     white-space: nowrap;
+}
+
+/* Packing list: the name is the tick's label, so it fills the row. */
+.packing-name {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0.25rem 0;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.form-check-input:disabled + .packing-name {
+    cursor: default;
+}
+
+.form-check-input:checked + .packing-name {
+    color: #6c757d;
+    text-decoration: line-through;
+}
+
+/* Nothing to buy once it's packed. */
+.form-check-input:checked ~ .packing-shop {
+    display: none;
 }
 
 .expense-amount {

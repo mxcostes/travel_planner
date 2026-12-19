@@ -1,7 +1,9 @@
-// Asks before a form deletes something that can't be brought back:
-// <form data-confirm-delete="its name">.
-document.querySelectorAll('[data-confirm-delete]').forEach(function (form) {
+// Asks before a form does something that can't be undone:
+// <form data-confirm-delete="its name">, or data-confirm="the whole question".
+document.querySelectorAll('[data-confirm-delete], [data-confirm]').forEach(function (form) {
     form.addEventListener('submit', function (e) {
-        if (!window.confirm('Delete "' + form.getAttribute('data-confirm-delete') + '"? This can\'t be undone.')) e.preventDefault();
+        var question = form.getAttribute('data-confirm') ||
+            'Delete "' + form.getAttribute('data-confirm-delete') + '"? This can\'t be undone.';
+        if (!window.confirm(question)) e.preventDefault();
     });
 });

@@ -1,40 +1,67 @@
-<%# One packing list: items, trip, canEditShared, sharedTrip. %>
-<ul class="list-group packing-list-items" data-trip-id="<%= trip.trip_id %>">
-    <% items.forEach(item => { %>
-        <% const isMine = item.user_id != null; %>
-        <% const canChange = isMine || canEditShared; %>
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-            <div class="d-flex align-items-center">
-                <input type="checkbox" class="form-check-input me-2 item-checkbox" data-item-id="<%= item.item_id %>" <%= item.packed ? 'checked' : '' %> <%= canChange ? '' : 'disabled' %> aria-label="Packed: <%= item.item_name %>">
-                <span class="me-2 item-name" id="display-name-<%= item.item_id %>"><%= item.item_name %></span>
+<%# One packing list: its items, then a box to add another.
+    locals: items, title, note, listId, canAdd, addShared (new items go to the
+    group), trip, canEditShared, sharedTrip %>
+<% const packed = items.filter((item) => item.packed).length; %>
+<section data-packing-list>
+    <div class="d-flex justify-content-between align-items-baseline gap-2 mb-1">
+        <h2 class="h5 mb-0"><%= title %></h2>
+        <span class="small text-muted" data-packed-count <%- items.length ? '' : 'hidden' %>><%= packed %> of <%= items.length %> packed</span>
+    </div>
+    <% if (note) { %><p class="small text-muted mb-2"><%= note %></p><% } %>
+    <div class="list-group">
+        <% items.forEach((item) => { %>
+            <% const id = item.item_id; const isMine = item.user_id != null; const canChange = isMine || canEditShared; %>
+            <% const shopLink = affiliates.amazonSearch(item.item_name); %>
+            <div class="list-group-item packing-row" data-packing-item>
+                <div class="d-flex align-items-center gap-2" data-item-view>
+                    <input type="checkbox" class="form-check-input flex-shrink-0 mt-0" id="packed-<%= id %>" data-item-id="<%= id %>" <%= item.packed ? 'checked' : '' %> <%= canChange ? '' : 'disabled' %>>
+                    <label class="packing-name" for="packed-<%= id %>"><%= item.item_name %></label>
+                    <% if (shopLink) { %>
+                        <a href="<%= shopLink %>" target="_blank" rel="sponsored nofollow noopener noreferrer" class="packing-shop small flex-shrink-0" title="Shop for this on Amazon (affiliate link)" aria-label="Shop for <%= item.item_name %> on Amazon (affiliate link)">🛒 Shop</a>
+                    <% } %>
+                    <% if (canChange) { %>
+                        <div class="dropdown flex-shrink-0">
+                            <button type="button" class="btn btn-sm btn-link text-secondary" data-bs-toggle="dropdown" aria-expanded="false"
+                                aria-label="Actions for <%= item.item_name %>"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li><button type="button" class="dropdown-item" data-rename>Rename</button></li>
+                                <% if (sharedTrip && canEditShared) { %>
+                                    <li>
+                                        <form action="/trips/<%= trip.trip_id %>/packing_list/move/<%= id %>" method="POST">
+                                            <button type="submit" class="dropdown-item"><%= isMine ? 'Move to group gear' : 'Move to my list' %></button>
+                                        </form>
+                                    </li>
+                                <% } %>
+                                <li>
+                                    <form action="/trips/<%= trip.trip_id %>/packing_list/delete/<%= id %>" method="POST">
+                                        <button type="submit" class="dropdown-item text-danger">Delete</button>
+                                    </form>
+                                </li>
+                            </ul>
+                        </div>
+                    <% } %>
+                </div>
                 <% if (canChange) { %>
-                    <form action="/trips/<%= trip.trip_id %>/packing_list/edit/<%= item.item_id %>" method="POST" class="d-none flex-grow-1 align-items-center" id="edit-form-<%= item.item_id %>" style="display: flex;">
-                        <input type="text" name="item_name" class="form-control form-control-sm me-2 flex-grow-1" value="<%= item.item_name %>" required>
-                        <button type="submit" class="btn btn-sm btn-success">Save</button>
+                    <form action="/trips/<%= trip.trip_id %>/packing_list/edit/<%= id %>" method="POST" data-rename-form hidden>
+                        <div class="input-group input-group-sm">
+                            <input type="text" name="item_name" class="form-control" value="<%= item.item_name %>" aria-label="New name for <%= item.item_name %>" required>
+                            <button type="submit" class="btn btn-primary">Save</button>
+                            <button type="button" class="btn btn-outline-secondary" data-rename-cancel>Cancel</button>
+                        </div>
                     </form>
                 <% } %>
             </div>
-            <div class="d-flex gap-1">
-                <% const shopLink = item.packed ? null : affiliates.amazonSearch(item.item_name); %>
-                <% if (shopLink) { %>
-                    <a href="<%= shopLink %>" target="_blank" rel="sponsored nofollow noopener noreferrer" class="btn btn-sm btn-light" title="Shop for this on Amazon (affiliate link)" aria-label="Shop for <%= item.item_name %> on Amazon (affiliate link)">🛒</a>
-                <% } %>
-                <% if (sharedTrip && canEditShared) { %>
-                    <form action="/trips/<%= trip.trip_id %>/packing_list/move/<%= item.item_id %>" method="POST" class="d-inline">
-                        <% if (isMine) { %>
-                            <button type="submit" class="btn btn-sm btn-light" title="Share with the group" aria-label="Move <%= item.item_name %> to group gear"><i class="bi bi-people"></i></button>
-                        <% } else { %>
-                            <button type="submit" class="btn btn-sm btn-light" title="Move to my list (only you will see it)" aria-label="Move <%= item.item_name %> to my list"><i class="bi bi-person"></i></button>
-                        <% } %>
-                    </form>
-                <% } %>
-                <% if (canChange) { %>
-                    <button class="btn btn-sm btn-light" data-toggle-edit="<%= item.item_id %>" aria-label="Rename <%= item.item_name %>">✏️</button>
-                    <form action="/trips/<%= trip.trip_id %>/packing_list/delete/<%= item.item_id %>" method="POST" class="d-inline">
-                        <button type="submit" class="btn btn-sm btn-danger" aria-label="Delete <%= item.item_name %>">🗑️</button>
-                    </form>
-                <% } %>
-            </div>
-        </li>
-    <% }); %>
-</ul>
+        <% }); %>
+        <% if (canAdd) { %>
+            <form action="/trips/<%= trip.trip_id %>/packing_list/add" method="POST" class="list-group-item" data-add-item="<%= listId %>">
+                <% if (addShared) { %><input type="hidden" name="shared" value="1"><% } %>
+                <div class="input-group">
+                    <input type="text" class="form-control" name="item_name" placeholder="Add an item" aria-label="Add an item to <%= title.toLowerCase() %>" autocomplete="off" enterkeyhint="done" required>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add</button>
+                </div>
+            </form>
+        <% } else if (!items.length) { %>
+            <div class="list-group-item text-muted">No items yet.</div>
+        <% } %>
+    </div>
+</section>
