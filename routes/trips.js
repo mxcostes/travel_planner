@@ -25,6 +25,7 @@ const schedule = require('../controllers/tripSchedule');
 const dayMap = require('../controllers/dayMap');
 const itineraryMove = require('../controllers/itineraryMove');
 const itineraryView = require('../controllers/itineraryView');
+const { bookingRows } = require('../controllers/bookingsView');
 const dayPlan = require('../controllers/dayPlan');
 const travelTimes = require('../controllers/travelTimes');
 require('dotenv').config();
@@ -1989,16 +1990,9 @@ router.post('/:trip_id/itinerary/import/confirm', async (req, res) => {
 // Retrieve bookings for a trip
 router.get('/:trip_id/bookings', async (req, res) => {
     const { trip_id } = req.params;
-    const edit = req.query.edit || null;
+    const edit = parseInt(req.query.edit) || null;
 
     const tripQuery = "SELECT * FROM trips WHERE trip_id = ?";
-    const bookingsQuery = `
-  SELECT *,
-         DATE_FORMAT(start_date, '%Y-%m-%d') AS formatted_start_date,
-         DATE_FORMAT(end_date, '%Y-%m-%d') AS formatted_end_date
-  FROM bookings
-  WHERE trip_id = ?
-`;
 
     try {
         const [tripResults] = await db.query(tripQuery, [trip_id]);
@@ -2012,8 +2006,7 @@ router.get('/:trip_id/bookings', async (req, res) => {
         const options = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' };
         schedule.describeTripDates(trip, (d) => new Date(d).toLocaleDateString('en-US', options));
 
-        const [bookings] = await db.query(bookingsQuery, [trip_id]);
-        const safeEndDate = bookings.end_date && bookings.end_date.trim() !== '' ? bookings.end_date : null;
+        const [bookings] = await db.query("SELECT * FROM bookings WHERE trip_id = ?", [trip_id]);
 
         // "I've booked it" links from trip gaps prefill the Add Booking form.
         const q = req.query;
@@ -2026,7 +2019,7 @@ router.get('/:trip_id/bookings', async (req, res) => {
             to: typeof q.to === 'string' ? q.to : ''
         };
 
-        res.render('pages/bookings', { trip, bookings, safeEndDate, apiKey: process.env.GOOGLE_API_KEY, edit, prefill });
+        res.render('pages/bookings', { trip, rows: bookingRows(bookings, trip), apiKey: process.env.GOOGLE_API_KEY, edit, prefill });
     } catch (err) {
         console.error("❌ Failed to retrieve bookings:", err);
         res.status(500).send("Failed to retrieve bookings.");
@@ -2041,20 +2034,21 @@ router.post('/:trip_id/bookings/update/:booking_id', async (req, res) => {
     if (!end_date || end_date.trim() === '') {
         end_date = null;
     }
-    // The inline edit row sends these too; blank clears them (it's an edit
+    // The edit form sends these too; blank clears them (it's an edit
     // of what's on screen, not a merge like a re-imported document).
     const text = (value) => String(value || '').trim() || null;
 
     const updateSql = `
         UPDATE bookings
         SET accommodation_type = ?, vendor_name = ?, start_date = ?, end_date = ?,
-            start_location = ?, end_location = ?, confirmation_number = ?
+            location = ?, start_location = ?, end_location = ?, confirmation_number = ?, booking_link = ?
         WHERE booking_id = ? AND trip_id = ?
     `;
 
     try {
         await db.query(updateSql, [accommodation_type, vendor_name, start_date, end_date,
-            text(req.body.start_location), text(req.body.end_location), cleanConfirmation(req.body.confirmation_number),
+            text(req.body.location), text(req.body.start_location), text(req.body.end_location),
+            cleanConfirmation(req.body.confirmation_number), text(req.body.booking_link),
             booking_id, trip_id]);
         res.redirect(`/trips/${trip_id}/bookings`);
     } catch (err) {

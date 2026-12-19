@@ -108,4 +108,4 @@ function jsonForScript(value) {
         .replace(/\u2029/g, '\\u2029');
 }
 
-module.exports = { parseCoords, shortTime, mapStops, bookingPlace, mapBookings, jsonForScript };
+module.exports = { parseCoords, shortTime, mapStops, bookingPlace, mapBookings, jsonForScript, BOOKING_ICONS };
