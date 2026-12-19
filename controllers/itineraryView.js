@@ -97,4 +97,44 @@ function dayTimeline(activities = [], stays = []) {
     return rows.map(({ activity, stay }) => (activity ? { activity } : { stay }));
 }
 
-module.exports = { clockTime, durationParts, durationText, durationFromForm, tripDays, dayTimeline };
+/** "2027-03-16" -> "Tue, Mar 16" (or "Tuesday, March 16" when long); not a date -> null. */
+function dateText(ymd, long = false) {
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(ymd || '') ? toDay(ymd) : null;
+    if (day === null) return null;
+    const width = long ? 'long' : 'short';
+    return new Date(day * DAY_MS).toLocaleDateString('en-US', { weekday: width, month: width, day: 'numeric', timeZone: 'UTC' });
+}
+
+/**
+ * The import review page's sections, from what Claude found and what it
+ * matches of the trip's own (controllers/importDuplicates.js).
+ *   attention  would change something saved, or has a date that needs fixing
+ *   stops, days ([{ ymd, label, items }], in date order), expenses
+ *   saved      already on the trip, unchanged
+ * An item is { kind, i, data, match }, where `i` is its place in the form.
+ */
+function importSections({ stops = [], stopMatches = [], itinerary = [], itineraryMatches = [], expenses = [], expenseMatches = [] }) {
+    const sections = { attention: [], stops: [], days: [], expenses: [], saved: [] };
+    const days = new Map();
+    const place = (kind, rows, matches) => rows.forEach((data, i) => {
+        const item = { kind, i, data, match: matches[i] || null };
+        const badDate = kind === 'itinerary' && (data.outsideTrip || !dateText(data.activity_date));
+        if (item.match && item.match.identical) return sections.saved.push(item);
+        if (item.match || badDate) return sections.attention.push(item);
+        if (kind !== 'itinerary') return sections[kind].push(item);
+        if (!days.has(data.activity_date)) days.set(data.activity_date, []);
+        days.get(data.activity_date).push(item);
+    });
+    place('stops', stops, stopMatches);
+    place('itinerary', itinerary, itineraryMatches);
+    place('expenses', expenses, expenseMatches);
+    const time = (item) => item.data.start_time || '99';
+    sections.days = [...days.keys()].sort().map((ymd) => ({
+        ymd,
+        label: dateText(ymd, true),
+        items: days.get(ymd).sort((a, b) => (time(a) < time(b) ? -1 : time(a) > time(b) ? 1 : a.i - b.i))
+    }));
+    return sections;
+}
+
+module.exports = { clockTime, durationParts, durationText, durationFromForm, tripDays, dayTimeline, dateText, importSections };

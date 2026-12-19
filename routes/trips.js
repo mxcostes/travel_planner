@@ -1904,12 +1904,13 @@ router.post('/:trip_id/itinerary/import', aiLimiter, async (req, res) => {
             trip,
             tripStartDate: startDate,
             tripEndDate: endDate,
-            stops: extracted.stops,
-            stopMatches,
-            itinerarySegments: extracted.itinerary_segments,
-            expenseItems: extracted.expense_items,
-            itineraryMatches,
-            expenseMatches,
+            view: itineraryView,
+            found: { stops: extracted.stops.length, activities: extracted.itinerary_segments.length, expenses: extracted.expense_items.length },
+            sections: itineraryView.importSections({
+                stops: extracted.stops, stopMatches,
+                itinerary: extracted.itinerary_segments, itineraryMatches,
+                expenses: extracted.expense_items, expenseMatches
+            }),
             apiKey: process.env.GOOGLE_API_KEY // Places suggestions on the location fields
         });
     } catch (err) {

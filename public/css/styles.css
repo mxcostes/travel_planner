@@ -611,3 +611,26 @@ button.map-pin-number:focus-visible {
 .trip-day-row:hover .trip-day-name {
     text-decoration: underline;
 }
+
+/* Import review: compact rows (public/js/importReview.js), with Save in view. */
+.import-review {
+    max-width: 800px;
+}
+
+.import-review-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.list-group-item.is-left-out .import-review-text {
+    opacity: 0.6;
+}
+
+.import-review-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    padding: 0.75rem 0;
+    border-top: 1px solid #dee2e6;
+    background: #f8f9fa;
+}

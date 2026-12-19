@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { clockTime, durationText, durationFromForm, tripDays, dayTimeline } = require('../controllers/itineraryView');
+const { clockTime, durationText, durationFromForm, tripDays, dayTimeline, dateText, importSections } = require('../controllers/itineraryView');
 
 test('times read as a 12-hour clock', () => {
     assert.equal(clockTime('09:00:00'), '9:00 AM');
@@ -52,4 +52,35 @@ test('check-ins and check-outs take their place among the activities', () => {
     assert.deepEqual(names(dayTimeline(activities, [{ kind: 'check-out', time: null }, { kind: 'check-in', time: null }])),
         ['check-out', 'a', 'b', 'check-in', 'c']);
     assert.deepEqual(names(dayTimeline([], [{ kind: 'check-out', time: null }, { kind: 'check-in', time: null }])), ['check-out', 'check-in']);
+});
+
+test('dates read short or long, and nonsense is none', () => {
+    assert.equal(dateText('2027-03-16'), 'Tue, Mar 16');
+    assert.equal(dateText('2027-03-16', true), 'Tuesday, March 16');
+    assert.equal(dateText(''), null);
+    assert.equal(dateText('March'), null);
+});
+
+test('imported items are sorted into what needs a look, days and already saved', () => {
+    const itinerary = [
+        { activity_name: 'late', activity_date: '2027-03-17', start_time: '18:00' },
+        { activity_name: 'untimed', activity_date: '2027-03-17', start_time: null },
+        { activity_name: 'early', activity_date: '2027-03-17', start_time: '09:00' },
+        { activity_name: 'first day', activity_date: '2027-03-16' },
+        { activity_name: 'outside', activity_date: '2027-04-30', outsideTrip: true },
+        { activity_name: 'no date', activity_date: null },
+        { activity_name: 'changed', activity_date: '2027-03-16' },
+        { activity_name: 'same', activity_date: '2027-03-16' }
+    ];
+    const itineraryMatches = [null, null, null, null, null, null, { identical: false }, { identical: true }];
+    const s = importSections({ itinerary, itineraryMatches, stops: [{ place: 'Porto' }], expenses: [{ amount: 1 }], expenseMatches: [{ identical: false }] });
+    const at = (items) => items.map((x) => `${x.kind}:${x.i}`);
+    assert.deepEqual(s.days.map((d) => [d.label, at(d.items)]), [
+        ['Tuesday, March 16', ['itinerary:3']],
+        ['Wednesday, March 17', ['itinerary:2', 'itinerary:0', 'itinerary:1']]
+    ]);
+    assert.deepEqual(at(s.attention), ['itinerary:4', 'itinerary:5', 'itinerary:6', 'expenses:0']);
+    assert.deepEqual(at(s.saved), ['itinerary:7']);
+    assert.deepEqual(at(s.stops), ['stops:0']);
+    assert.deepEqual(s.expenses, []);
 });

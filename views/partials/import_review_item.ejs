@@ -1,0 +1,118 @@
+<%# One thing found in a pasted plan: a tick, a one-line summary, and its fields
+    behind Edit. `item` is from itineraryView.importSections. With no saved
+    look-alike the tick posts [include]; with one, import_item_choice's radios
+    post [action] and the tick follows them (public/js/importReview.js, which
+    also keeps the summary in step with the fields). `undated`: not under a day's
+    heading, so the summary gives its date. %>
+<% const { kind, i, data, match } = item; %>
+<% const base = `${kind}[${i}]`; const id = `${kind}-${i}`; %>
+<% const summary = {
+    itinerary: () => ({ name: data.activity_name, lead: view.clockTime(data.start_time) || 'No time', date: undated && view.dateText(data.activity_date), facts: [data.activity_type, data.location] }),
+    stops: () => ({ name: data.place, facts: [[view.dateText(data.arrive_date), view.dateText(data.leave_date)].filter(Boolean).join(' to ')] }),
+    expenses: () => ({ name: data.description || data.category, lead: data.amount ? `${Number(data.amount).toFixed(2)} ${data.currency || 'USD'}` : 'No amount', facts: [data.category, view.dateText(data.expense_date)] })
+}[kind](); %>
+<% const choice = { itinerary: ['activity_id', 'Add this to the itinerary'], stops: ['stop_id', 'Add this stop'], expenses: ['expense_id', 'Add this to expenses'] }[kind]; %>
+<div class="list-group-item" data-review-item="<%= kind %>" <%= undated ? 'data-undated' : '' %>>
+    <div class="d-flex align-items-start gap-2">
+        <input class="form-check-input flex-shrink-0" type="checkbox" data-tick id="tick-<%= id %>" aria-label="Include <%= summary.name %>"
+            <% if (!match) { %>name="<%= base %>[include]"<% } else { %>data-identical="<%= match.identical ? '1' : '' %>"<% } %>
+            <%= match && match.identical ? '' : 'checked' %>>
+        <div class="flex-grow-1 import-review-text">
+            <label for="tick-<%= id %>" class="fw-semibold" data-show="name"><%= summary.name || 'No name' %></label>
+            <div class="small text-muted"><span data-show="facts"><%= [summary.date, summary.lead, ...summary.facts].filter(Boolean).join(' · ') %></span></div>
+            <% if (data.details) { %><div class="small text-muted text-truncate" data-show="details"><%= data.details %></div><% } %>
+            <% if (kind === 'itinerary') { %>
+                <div class="small text-warning-emphasis" data-date-note <%- data.outsideTrip || !view.dateText(data.activity_date) ? '' : 'hidden' %>><%=
+                    !view.dateText(data.activity_date) ? "No date, so it won't show on the itinerary. Use Edit to set one."
+                    : `${view.dateText(data.activity_date)} is outside the trip, so it won't show on the itinerary. Use Edit to change it.` %></div>
+            <% } %>
+        </div>
+        <button type="button" class="btn btn-sm btn-link flex-shrink-0 py-0" data-bs-toggle="collapse" data-bs-target="#fields-<%= id %>"
+            aria-expanded="false" aria-controls="fields-<%= id %>" aria-label="Edit <%= summary.name %>">Edit</button>
+    </div>
+    <% if (match && !match.identical) { %>
+        <div class="mt-2"><%- include('import_item_choice', { prefix: kind, i, match, idField: choice[0], addLabel: choice[1] }) %></div>
+    <% } %>
+    <div class="collapse" id="fields-<%= id %>">
+        <div class="pt-3">
+            <% if (match && match.identical) { %>
+                <%- include('import_item_choice', { prefix: kind, i, match, idField: choice[0], addLabel: choice[1] }) %>
+            <% } %>
+            <div class="row g-2">
+                <% if (kind === 'itinerary') { %>
+                    <div class="col-12 col-md-8">
+                        <label class="form-label small mb-1" for="<%= id %>-name">Name</label>
+                        <input type="text" class="form-control form-control-sm" id="<%= id %>-name" name="<%= base %>[activity_name]" value="<%= data.activity_name || '' %>" maxlength="255" data-field="name" data-needed>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label small mb-1" for="<%= id %>-type">Type</label>
+                        <select class="form-select form-select-sm" id="<%= id %>-type" name="<%= base %>[activity_type]" data-field="type">
+                            <% ['Travel', 'Activity', 'Food'].forEach((type) => { %>
+                                <option value="<%= type %>" <%= data.activity_type === type ? 'selected' : '' %>><%= type %></option>
+                            <% }); %>
+                        </select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small mb-1" for="<%= id %>-date">Date</label>
+                        <input type="date" class="form-control form-control-sm" id="<%= id %>-date" name="<%= base %>[activity_date]" value="<%= data.activity_date || '' %>" data-field="date">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small mb-1" for="<%= id %>-time">Start time</label>
+                        <input type="time" class="form-control form-control-sm" id="<%= id %>-time" name="<%= base %>[start_time]" value="<%= data.start_time || '' %>" data-field="time">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small mb-1" for="<%= id %>-location">Location</label>
+                        <%# Places suggestions (public/js/placesAutocomplete.js); picking one fills the hidden fields below, for the day map. %>
+                        <input type="text" class="form-control form-control-sm" id="<%= id %>-location" name="<%= base %>[location]" value="<%= data.location || '' %>"
+                            data-places-autocomplete data-place-coords="<%= base %>" placeholder="Search for a place" data-field="location">
+                        <input type="hidden" name="<%= base %>[location_lat]">
+                        <input type="hidden" name="<%= base %>[location_lng]">
+                        <input type="hidden" name="<%= base %>[location_place_id]">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small mb-1" for="<%= id %>-details">Details</label>
+                        <textarea class="form-control form-control-sm" id="<%= id %>-details" name="<%= base %>[details]" rows="2" data-field="details"><%= data.details || '' %></textarea>
+                    </div>
+                <% } else if (kind === 'stops') { %>
+                    <div class="col-12 col-md-6">
+                        <label class="form-label small mb-1" for="<%= id %>-place">Place</label>
+                        <input type="text" class="form-control form-control-sm" id="<%= id %>-place" name="<%= base %>[place]" value="<%= data.place || '' %>" maxlength="255" data-field="name" data-needed>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small mb-1" for="<%= id %>-arrive">Arrive</label>
+                        <input type="date" class="form-control form-control-sm" id="<%= id %>-arrive" name="<%= base %>[arrive_date]" value="<%= data.arrive_date || '' %>" data-field="arrive">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small mb-1" for="<%= id %>-leave">Leave</label>
+                        <input type="date" class="form-control form-control-sm" id="<%= id %>-leave" name="<%= base %>[leave_date]" value="<%= data.leave_date || '' %>" data-field="leave">
+                    </div>
+                <% } else { %>
+                    <div class="col-12 col-md-8">
+                        <label class="form-label small mb-1" for="<%= id %>-description">Description</label>
+                        <input type="text" class="form-control form-control-sm" id="<%= id %>-description" name="<%= base %>[description]" value="<%= data.description || '' %>" data-field="name">
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <label class="form-label small mb-1" for="<%= id %>-category">Category</label>
+                        <select class="form-select form-select-sm" id="<%= id %>-category" name="<%= base %>[category]" data-field="type">
+                            <% ['Transportation', 'Lodging', 'Food', 'Activities', 'Miscellaneous'].forEach((cat) => { %>
+                                <option value="<%= cat %>" <%= data.category === cat ? 'selected' : '' %>><%= cat %></option>
+                            <% }); %>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <label class="form-label small mb-1" for="<%= id %>-amount">Amount</label>
+                        <input type="number" step="0.01" class="form-control form-control-sm" id="<%= id %>-amount" name="<%= base %>[amount]" value="<%= data.amount || '' %>" data-field="amount">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label small mb-1" for="<%= id %>-currency">Currency</label>
+                        <input type="text" class="form-control form-control-sm text-uppercase" id="<%= id %>-currency" name="<%= base %>[currency]" value="<%= data.currency || 'USD' %>" maxlength="3" list="currencyOptions" data-field="currency">
+                    </div>
+                    <div class="col-12 col-md-5">
+                        <label class="form-label small mb-1" for="<%= id %>-date">Date</label>
+                        <input type="date" class="form-control form-control-sm" id="<%= id %>-date" name="<%= base %>[expense_date]" value="<%= data.expense_date || '' %>" data-field="date">
+                    </div>
+                <% } %>
+            </div>
+        </div>
+    </div>
+</div>
