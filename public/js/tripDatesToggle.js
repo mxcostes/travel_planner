@@ -14,7 +14,8 @@
             var unscheduled = toggle.checked;
             datesGroup.classList.toggle('d-none', unscheduled);
             lengthGroup.classList.toggle('d-none', !unscheduled);
-            dateInputs.forEach(function (input) { input.required = !unscheduled; });
+            // Disabled too: a hidden date that doesn't fit would block the form.
+            dateInputs.forEach(function (input) { input.required = !unscheduled; input.disabled = unscheduled; });
             if (lengthInput) lengthInput.disabled = !unscheduled;
         }
 
@@ -23,6 +24,12 @@
         var start = datesGroup.querySelector('input[name="start_date"]');
         var end = datesGroup.querySelector('input[name="end_date"]');
         if (start && end) {
+            // The end date's calendar starts from the start date, so a trip
+            // can't be sent in ending before it begins.
+            var limitEnd = function () { end.min = start.value; };
+            limitEnd();
+            window.addEventListener('pageshow', limitEnd);
+            start.addEventListener('change', limitEnd);
             start.addEventListener('change', function () {
                 var days = lengthInput ? parseInt(lengthInput.value, 10) : NaN;
                 if (end.value !== '' || !start.value || !(days >= 1)) return;

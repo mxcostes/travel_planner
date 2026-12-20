@@ -267,13 +267,8 @@ app.get('/dashboard', async (req, res) => {
     }
 });
 
-//create trip route
-app.get('/trip_add', (req, res) => {
-    res.render('pages/trip_add', { 
-        user: req.session.user || { username: "Guest" } ,
-        apiKey: process.env.GOOGLE_API_KEY  // Pass API key to EJS
-    });
-});
+// The add trip page's short address, linked from the home page and menus.
+app.get('/trip_add', (req, res) => res.redirect('/trips/trip_add'));
 
 // Upload and other unhandled errors. Without this, a too-large or wrong-type
 // upload falls through to Express's default handler as a bare 500.

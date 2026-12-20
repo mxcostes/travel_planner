@@ -1,0 +1,46 @@
+<%# A trip's own details, for adding one (no `trip`) and editing one.
+    locals, all optional: trip, unscheduled, startYmd, endYmd, tripLength, datesNote %>
+<% const t = locals.trip || {}; %>
+<div class="row g-3">
+    <div class="col-12">
+        <label for="trip_name" class="form-label small mb-1">Trip name</label>
+        <input type="text" class="form-control" id="trip_name" name="trip_name" value="<%= t.trip_name || '' %>" placeholder="e.g. Portugal in spring" maxlength="100" required>
+    </div>
+    <div class="col-12">
+        <label for="start_location" class="form-label small mb-1">Start location</label>
+        <input type="text" class="form-control" id="start_location" name="start_location" value="<%= t.start_location || '' %>" placeholder="Where you leave from" maxlength="255" data-places-autocomplete data-place-address required>
+    </div>
+    <div class="col-12">
+        <label for="end_location" class="form-label small mb-1">End location</label>
+        <input type="text" class="form-control" id="end_location" name="end_location" value="<%= t.end_location || '' %>" placeholder="Where you're going" maxlength="255" data-places-autocomplete data-place-address required>
+    </div>
+
+    <%# Dates, or "no dates yet" with an optional length (public/js/tripDatesToggle.js).
+        Picking dates for an unscheduled trip moves its Day N activities onto start date + N - 1. %>
+    <div class="col-12" data-trip-dates>
+        <div data-dates-group class="<%= locals.unscheduled ? 'd-none' : '' %>">
+            <div class="row g-2">
+                <div class="col-6">
+                    <label for="start_date" class="form-label small mb-1">Start date</label>
+                    <input type="date" class="form-control" id="start_date" name="start_date" value="<%= locals.startYmd || '' %>" <%= locals.unscheduled ? '' : 'required' %>>
+                </div>
+                <div class="col-6">
+                    <label for="end_date" class="form-label small mb-1">End date</label>
+                    <input type="date" class="form-control" id="end_date" name="end_date" value="<%= locals.endYmd || '' %>" <%= locals.unscheduled ? '' : 'required' %>>
+                </div>
+            </div>
+            <% if (locals.datesNote) { %><div class="form-text"><%= datesNote %></div><% } %>
+        </div>
+
+        <div class="<%= locals.unscheduled ? '' : 'd-none' %>" data-length-group>
+            <label for="trip_length" class="form-label small mb-1">Trip length in days <span class="text-muted">(optional)</span></label>
+            <input type="number" class="form-control" id="trip_length" name="trip_length" value="<%= locals.tripLength || '' %>" min="1" max="365" step="1" inputmode="numeric" placeholder="e.g. 7">
+            <div class="form-text">The itinerary shows Day 1, Day 2 and so on until you pick dates.</div>
+        </div>
+
+        <div class="form-check mt-2">
+            <input class="form-check-input" type="checkbox" id="unscheduled" name="unscheduled" value="1" data-unscheduled-toggle <%= locals.unscheduled ? 'checked' : '' %>>
+            <label class="form-check-label" for="unscheduled">No dates yet</label>
+        </div>
+    </div>
+</div>

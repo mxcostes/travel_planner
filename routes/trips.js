@@ -93,8 +93,9 @@ router.get('/', (req, res) => {
     res.send("Trips route is working!");
 });
 
-//Trip Add/Create page and funtion
+// Add a trip. Saving one needs an account, so ask for that before the form.
 router.get('/trip_add', (req, res) => {
+    if (!req.session.user || !req.session.user.id) return res.redirect('/auth/login');
     res.render('pages/trip_add', {
         user: req.session.user || { username: "Guest" },
         apiKey: process.env.GOOGLE_API_KEY  // Pass API key to EJS
