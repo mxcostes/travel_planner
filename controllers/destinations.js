@@ -11,8 +11,9 @@
 // home). The trip's end_location is only a last resort, and never when it is
 // the same place as start_location.
 
-const { searchLabel, samePlace, toDay, dayToYmd } = require('./tripGaps');
-const { townKey, distinctTowns } = require('./placeNames');
+const { samePlace, toDay, dayToYmd } = require('./tripGaps');
+const { townKey, townLabel, distinctTowns } = require('./placeNames');
+const { isAirport } = require('./airports');
 const schedule = require('./tripSchedule');
 const { lodgingPlace } = require('./lodgingSegments');
 
@@ -33,7 +34,7 @@ function isType(row, type) {
  */
 function buildTripPlan(trip, { stops = [], bookings = [], itinerary = [] } = {}) {
     const home = (trip && trip.start_location) || null;
-    const isHome = (place) => Boolean(home && place && samePlace(place, home));
+    const isHome = (place) => Boolean(home && place && (samePlace(place, home) || townKey(place) === townKey(home)));
     const tripEnd = toDay(trip && trip.end_date);
 
     // Stops in visiting order: dated ones by arrival, undated ones after, in
@@ -97,6 +98,8 @@ function buildTripPlan(trip, { stops = [], bookings = [], itinerary = [] } = {})
         // count even in the start location's town: many trips use "Start
         // Location" for the first place visited, not home. Only the guesses
         // (arrivals, activity towns, the end-location fallback) skip home.
+        tripStart: toDay(trip && trip.start_date),
+        tripEnd,
         orderedStops,
         stopSegments,
         lodgingSegments,
@@ -123,7 +126,7 @@ function mostCommon(items, weight = () => 1) {
 }
 
 const nights = (s) => s.end - s.start;
-const label = (place) => (place ? searchLabel(place) || null : null);
+const label = (place) => (place ? townLabel(place) : null);
 
 // The stop for one night (a day number): of the stops covering it, the one
 // that arrived most recently, then the shorter one, then the newer one - so
@@ -202,6 +205,15 @@ function stopPlaceOnDay(plan, ymd) {
     return stop ? stop.place : null;
 }
 
+// An airport the traveller only passes through: they sleep somewhere else that
+// night, or it's the last day and they're on their way home. Not when
+// something else puts them in that town.
+function onlyPassingThrough(plan, { place, day }, towns) {
+    if (!isAirport(place) || towns.has(townKey(place))) return false;
+    if (plan.tripEnd !== null && day >= plan.tripEnd) return true;
+    return Boolean(stopOnNight(plan, day)) || plan.lodgingSegments.some(s => s.start <= day && day < s.end);
+}
+
 // Every distinct place the trip visits, in the order it gets there: one per
 // town, however each stop, booking or activity writes it (placeNames.js).
 // Home is never included.
@@ -213,12 +225,41 @@ function tripDestinations(plan) {
         ...plan.activityDays.map((a, i) => ({ place: a.place, day: a.day, rank: 3, i }))
     ].sort((a, b) => a.day - b.day || a.rank - b.rank || a.i - b.i);
 
-    const places = distinctTowns(candidates.map(({ place, rank }) => ({ place, known: rank <= 1 })));
+    const towns = new Set(candidates.filter(c => !isAirport(c.place)).map(c => townKey(c.place)));
+    const visited = candidates.filter(c => c.rank <= 1 || !onlyPassingThrough(plan, c, towns));
+    const places = distinctTowns(visited.map(({ place, rank }) => ({ place, known: rank <= 1 })));
     if (!places.length) {
         const main = mainDestination(plan);
         if (main) places.push(main);
     }
     return places;
+}
+
+// When the trip is in one of its tripDestinations: [{ from, to }] as
+// 'YYYY-MM-DD', a run of days each, or [] when the dates don't say. Only days
+// something places there count, not ones guessed from the days around them.
+function daysInPlace(plan, place) {
+    if (plan.tripStart === null || plan.tripEnd === null) return [];
+    const key = townKey(place);
+    const based = (day) => {
+        const detail = destinationDetailForDay(plan, dayToYmd(day));
+        return ['stop', 'lodging', 'arrival', 'activities'].includes(detail.source) && townKey(detail.place) === key;
+    };
+    // A day trip: they sleep elsewhere, but something is planned there.
+    const visiting = (day) => plan.activityDays.some(a => a.day === day && townKey(a.place) === key);
+    const runsOf = (counts) => {
+        const runs = [];
+        for (let day = plan.tripStart; day <= plan.tripEnd; day++) {
+            if (!counts(day)) continue;
+            const last = runs[runs.length - 1];
+            if (last && last.to === day - 1) last.to = day;
+            else runs.push({ from: day, to: day });
+        }
+        return runs;
+    };
+    const stays = runsOf(based);
+    const runs = stays.length ? stays : runsOf(visiting);
+    return runs.map((run) => ({ from: dayToYmd(run.from), to: dayToYmd(run.to) }));
 }
 
 // One-click stop suggestions for the edit page's stops list: the trip's start
@@ -306,4 +347,4 @@ async function loadTripPlan(db, trip) {
     return buildTripPlan(trip, { stops, bookings, itinerary });
 }
 
-module.exports = { buildTripPlan, loadTripPlan, mainDestination, destinationForDay, destinationDetailForDay, stopPlaceOnDay, tripDestinations, stopSuggestions };
+module.exports = { buildTripPlan, loadTripPlan, mainDestination, destinationForDay, destinationDetailForDay, stopPlaceOnDay, tripDestinations, daysInPlace, stopSuggestions };

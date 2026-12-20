@@ -1,7 +1,8 @@
 <%# A booking's fields, for adding one, editing one and reviewing one read from a
     document. `idPrefix` keeps ids apart ('' on the review pages, whose script
     finds them by id). In a [data-booking-form], public/js/bookings.js hides the
-    places its type doesn't use. locals: booking, idPrefix, small %>
+    places its type doesn't use. public/js/bookingTimes.js names the times for
+    the type (departs/arrives, check-in/check-out). locals: booking, idPrefix, small %>
 <% const b = locals.booking || {}; %>
 <% const size = locals.small ? 'form-control-sm' : ''; %>
 <% const types = ['Transportation', 'Lodging', 'Activity', 'Food']; %>
@@ -25,8 +26,16 @@
         <input type="date" class="form-control <%= size %>" id="<%= idPrefix %>start_date" name="start_date" value="<%= b.start_date || '' %>" required>
     </div>
     <div class="col-6">
+        <label for="<%= idPrefix %>start_time" class="form-label small mb-1" data-time-label="start">Start time</label>
+        <input type="time" class="form-control <%= size %>" id="<%= idPrefix %>start_time" name="start_time" value="<%= String(b.start_time || '').slice(0, 5) %>">
+    </div>
+    <div class="col-6">
         <label for="<%= idPrefix %>end_date" class="form-label small mb-1">End date</label>
         <input type="date" class="form-control <%= size %>" id="<%= idPrefix %>end_date" name="end_date" value="<%= b.end_date || '' %>">
+    </div>
+    <div class="col-6">
+        <label for="<%= idPrefix %>end_time" class="form-label small mb-1" data-time-label="end">End time</label>
+        <input type="time" class="form-control <%= size %>" id="<%= idPrefix %>end_time" name="end_time" value="<%= String(b.end_time || '').slice(0, 5) %>">
     </div>
     <div class="col-12" data-place-for="stay">
         <label for="<%= idPrefix %>location" class="form-label small mb-1">Location</label>
@@ -40,6 +49,14 @@
         <label for="<%= idPrefix %>end_location" class="form-label small mb-1">To (transport)</label>
         <input type="text" class="form-control <%= size %>" id="<%= idPrefix %>end_location" data-places-autocomplete name="end_location" maxlength="255" placeholder="Where it arrives" value="<%= b.end_location || '' %>">
     </div>
+    <div class="col-12 col-md-6" data-place-for="transport">
+        <label for="<%= idPrefix %>travel_number" class="form-label small mb-1">Flight or train number</label>
+        <input type="text" class="form-control <%= size %>" id="<%= idPrefix %>travel_number" name="travel_number" maxlength="50" placeholder="e.g. TP 216" autocomplete="off" value="<%= b.travel_number || '' %>">
+    </div>
+    <div class="col-12 col-md-6">
+        <label for="<%= idPrefix %>phone" class="form-label small mb-1">Phone</label>
+        <input type="tel" class="form-control <%= size %>" id="<%= idPrefix %>phone" name="phone" maxlength="50" autocomplete="off" value="<%= b.phone || '' %>">
+    </div>
     <div class="col-12 col-md-5">
         <label for="<%= idPrefix %>confirmation_number" class="form-label small mb-1">Confirmation number</label>
         <input type="text" class="form-control <%= size %>" id="<%= idPrefix %>confirmation_number" name="confirmation_number" maxlength="100"
@@ -48,5 +65,9 @@
     <div class="col-12 col-md-7">
         <label for="<%= idPrefix %>booking_link" class="form-label small mb-1">Booking link</label>
         <input type="url" class="form-control <%= size %>" id="<%= idPrefix %>booking_link" name="booking_link" placeholder="https://example.com/booking" value="<%= b.booking_link || '' %>">
+    </div>
+    <div class="col-12">
+        <label for="<%= idPrefix %>notes" class="form-label small mb-1">Notes</label>
+        <textarea class="form-control <%= size %>" id="<%= idPrefix %>notes" name="notes" rows="3" maxlength="5000" placeholder="Seats, terminal, room type, cancellation deadline..."><%= b.notes || '' %></textarea>
     </div>
 </div>

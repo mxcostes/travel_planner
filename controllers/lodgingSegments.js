@@ -37,6 +37,13 @@ function ymdOf(value) {
     return YMD.test(text) ? text : null;
 }
 
+// The booking's own time when it has the column (blank means it was cleared),
+// else the one its document gave.
+function stayTime(booking, column, field) {
+    if (booking && booking[column] !== undefined) return timeOf(booking[column]);
+    return documentTime(booking, field);
+}
+
 function documentTime(booking, field) {
     let data = booking && booking.extracted_data;
     if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) { data = null; } }
@@ -60,10 +67,10 @@ function stayEventsForDay(bookings = [], ymd, activities = []) {
         const name = clean(b.vendor_name) || 'your stay';
         const base = { location: lodgingPlace(b), booking_id: b.booking_id };
         if (start === ymd && !has(/check.?in/i)) {
-            events.push({ ...base, kind: 'check-in', name: `Check in at ${name}`, time: documentTime(b, 'check_in_time') });
+            events.push({ ...base, kind: 'check-in', name: `Check in at ${name}`, time: stayTime(b, 'start_time', 'check_in_time') });
         }
         if (end && start && end > start && end === ymd && !has(/check.?out/i)) {
-            events.push({ ...base, kind: 'check-out', name: `Check out of ${name}`, time: documentTime(b, 'check_out_time') });
+            events.push({ ...base, kind: 'check-out', name: `Check out of ${name}`, time: stayTime(b, 'end_time', 'check_out_time') });
         }
     }
     // Check-outs (mornings) before check-ins; then by time when known.

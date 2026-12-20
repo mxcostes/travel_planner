@@ -9,6 +9,7 @@ const { extractBookingFromPdf, extractBookingFromText } = require('../controller
 const { insertBookingFromFields } = require('../controllers/bookingSave');
 const { fitExtractionToTrips } = require('../controllers/bookingDates');
 const { findBookingDuplicates } = require('../controllers/importDuplicates');
+const { extractionWithDetails } = require('../controllers/bookingDetails');
 const itineraryView = require('../controllers/itineraryView');
 
 // Bookings on every trip the user can add to, with the trip's name, for
@@ -24,7 +25,7 @@ async function loadEditableBookings(userId) {
     return rows;
 }
 
-const bookingOf = (pendingImport) => (pendingImport.extracted_data && pendingImport.extracted_data.booking) || {};
+const bookingOf = (pendingImport) => (extractionWithDetails(pendingImport.extracted_data) || {}).booking || {};
 
 function verifyMailgunSignature(body) {
     const signingKey = process.env.MAILGUN_SIGNING_KEY;
@@ -85,8 +86,8 @@ router.post('/webhooks/inbound-email', uploadAny.any(), async (req, res) => {
         }
 
         await db.query(
-            "INSERT INTO pending_imports (user_id, sender_email, original_name, file_name, extracted_data) VALUES (?, ?, ?, ?, ?)",
-            [userId, req.body.sender || req.body.from || null, originalName, key, JSON.stringify(extracted)]
+            "INSERT INTO pending_imports (user_id, sender_email, original_name, file_name, extracted_data, subject) VALUES (?, ?, ?, ?, ?, ?)",
+            [userId, req.body.sender || req.body.from || null, originalName, key, JSON.stringify(extracted), String(req.body.subject || '').trim().slice(0, 255) || null]
         );
 
         res.status(200).send('OK');
@@ -168,7 +169,7 @@ router.get('/email-import/:import_id/review', async (req, res) => {
 
         // A forwarded email often gives dates without a year; if they land a
         // year off one of the user's trips, move them into it and pick it.
-        const fitted = fitExtractionToTrips(pendingImport.extracted_data || {}, trips);
+        const fitted = fitExtractionToTrips(extractionWithDetails(pendingImport.extracted_data) || {}, trips);
         const extracted = fitted.extracted;
         const yearAdjustedTrip = fitted.trip;
 
@@ -257,7 +258,9 @@ router.post('/email-import/:import_id/confirm', async (req, res) => {
             }
         }
 
-        const { bookingId, hasExtras, replaced } = await insertBookingFromFields(tripId, req.body);
+        const { bookingId, hasExtras, replaced } = await insertBookingFromFields(tripId, req.body, {
+            via: 'email', name: imports[0].subject || imports[0].original_name, sender: imports[0].sender_email, userId
+        });
         await db.query("UPDATE pending_imports SET status = 'reviewed' WHERE import_id = ?", [import_id]);
 
         if (hasExtras) {

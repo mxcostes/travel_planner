@@ -3,6 +3,7 @@
 // (LIS)" (a flight), "Lisboa, Portugal" (a street address).
 
 const { cityOf, searchLabel } = require('./tripGaps');
+const { airportCity, isAirport } = require('./airports');
 
 // Local names that address lookups give for towns people write in English.
 const ENGLISH = {
@@ -20,8 +21,7 @@ const ENGLISH = {
 const ALSO_REGIONS = new Set(['new york', 'washington', 'quebec', 'mexico', 'panama', 'guatemala', 'luxembourg', 'singapore',
     'monaco', 'salzburg', 'sao paulo', 'rio de janeiro']);
 
-const AIRPORT = /\s*\([A-Z]{3}\)|\s+(international\s+|intl\.?\s+)?airport\b/gi;
-const hasAirport = (place) => /\([A-Z]{3}\)/.test(place) || /\bairport\b/i.test(place);
+const AIRPORT = /\s*\([A-Z]{3}\b[^)]*\)|\s+(international\s+|intl\.?\s+)?airport\b/gi;
 
 // "Lisbon (LIS)", "Lisbon Airport" -> "Lisbon". A place that is nothing but
 // the words taken out is left alone.
@@ -35,14 +35,26 @@ function plain(name) {
     return ENGLISH[text] || text;
 }
 
-/** The town a place is in, in a form that is equal for the same town. */
-function townKey(place) {
-    return plain(cityOf(place) || String(place));
+// Airlines name an airport after two towns, or a state and a town:
+// "Sarasota/Bradenton", "NJ/New York". The towns in it, main one first.
+function slashTowns(name) {
+    return String(name).split('/').map((part) => part.trim()).filter((part) => part && !/^[A-Z]{2}$/.test(part));
 }
 
-/** A place's name to show and search with: "Lisbon (LIS)" -> "Lisbon". */
+/** The town a place is in, in a form that is equal for the same town. */
+function townKey(place) {
+    const airport = airportCity(place);
+    if (airport) return plain(airport.city);
+    const city = cityOf(place) || String(place);
+    return plain(slashTowns(city)[0] || city);
+}
+
+/** A place's name to show and search with: "Lisbon (LIS)" -> "Lisbon", "JAX" -> "Jacksonville, USA". */
 function townLabel(place) {
-    return withoutAirport(searchLabel(place) || '') || null;
+    const airport = airportCity(place);
+    if (airport) return airport.city === airport.country ? airport.city : `${airport.city}, ${airport.country}`;
+    const [city, ...rest] = withoutAirport(searchLabel(place) || '').split(', ');
+    return [slashTowns(city)[0] || city, ...rest].join(', ').replace(/, US$/, ', USA') || null;
 }
 
 /**
@@ -60,10 +72,12 @@ function distinctTowns(places = []) {
     const keyFor = ({ place, known }) => {
         const key = townKey(place);
         if (known || knownTowns.has(key)) return key;
+        const other = slashTowns(cityOf(place) || '').map(plain).find((town) => knownTowns.has(town));
+        if (other) return other;
         const parts = String(place).split(',').map((part) => plain(part)).filter(Boolean);
         const last = parts[parts.length - 1];
         if (parts.length === 2 && knownTowns.has(last) && !ALSO_REGIONS.has(last)) return last;
-        if (hasAirport(place)) {
+        if (isAirport(place)) {
             const town = [...knownTowns].find((name) => key.startsWith(`${name} `));
             if (town) return town;
         }

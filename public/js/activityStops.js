@@ -1,16 +1,16 @@
-// Activities page: each stop's cards sit in a <details data-stop-key> that the
-// user can fold away. Remember which ones are folded (per trip + stop) so the
-// page comes back the way they left it. A [data-stops-toggle] button folds or
-// unfolds them all: "Collapse all" while any is open, else "Expand all".
+// Activities page: each place's cards sit in a <details data-stop-key>.
+// Remember which are open (per trip + place) so the page comes back the way
+// it was left; one never touched keeps how the page drew it. A
+// [data-stops-toggle] button closes them all while any is open, else opens them.
 (function () {
     'use strict';
-    var STORE = 'kosmos:activity-stops-closed';
+    var STORE = 'kosmos:activity-stops-open';
 
     function read() {
         try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { return {}; }
     }
-    function write(closed) {
-        try { localStorage.setItem(STORE, JSON.stringify(closed)); } catch (e) { /* private mode, full */ }
+    function write(state) {
+        try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) { /* private mode, full */ }
     }
 
     var stops = Array.prototype.slice.call(document.querySelectorAll('details[data-stop-key]'));
@@ -22,18 +22,18 @@
     function updateToggle() {
         if (!toggle) return;
         var open = anyOpen();
-        toggle.textContent = open ? 'Collapse all' : 'Expand all';
+        toggle.textContent = open ? 'Close all' : 'Open all';
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
 
-    var closed = read();
+    var saved = read();
     stops.forEach(function (stop) {
         var key = stop.getAttribute('data-stop-key');
-        if (closed[key]) stop.open = false;
+        if (key in saved) stop.open = saved[key];
         // Fires for user clicks and for the toggle button setting .open.
         stop.addEventListener('toggle', function () {
             var now = read();
-            if (stop.open) delete now[key]; else now[key] = true;
+            now[key] = stop.open;
             write(now);
             updateToggle();
         });

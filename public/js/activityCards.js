@@ -52,7 +52,7 @@
     }
 
     function gridCard(product) {
-        var col = el('div', 'col-12 col-sm-6');
+        var col = el('div', 'col-12 col-sm-6 col-lg-4');
         var a = link(product.url, 'card h-100 text-decoration-none text-reset activity-card');
         if (product.image) {
             var img = el('img', 'card-img-top');
@@ -202,8 +202,24 @@
         });
     }
 
+    // Cards in a closed place wait until it's opened: most are never looked at.
     function showAll() {
-        document.querySelectorAll('[data-activity-cards]').forEach(show);
+        document.querySelectorAll('[data-activity-cards]').forEach(function (container) {
+            var fold = container.closest('details');
+            container._due = Boolean(fold && !fold.open);
+            if (!container._due) show(container);
+        });
+    }
+
+    function showWhenOpened() {
+        document.querySelectorAll('details').forEach(function (fold) {
+            fold.addEventListener('toggle', function () {
+                if (!fold.open) return;
+                fold.querySelectorAll('[data-activity-cards]').forEach(function (container) {
+                    if (container._due) { container._due = false; show(container); }
+                });
+            });
+        });
     }
 
     // Filter chips: one category at a time (Viator ANDs categories together,
@@ -235,6 +251,7 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         setUpFilters();
+        showWhenOpened();
         showAll();
     });
 })();

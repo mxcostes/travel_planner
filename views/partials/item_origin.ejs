@@ -1,0 +1,7 @@
+<%# Where an itinerary item or expense came from, when it wasn't typed in
+    (controllers/origins.js itemOrigin). locals: from, trip %>
+<% if (from) { %>
+    <div class="booking-origin text-muted">
+        <% if (from.bookingId) { %><a class="text-reset" href="/trips/<%= trip.trip_id %>/bookings#booking-<%= from.bookingId %>"><%= from.text %></a><% } else { %><%= from.text %><% } %>
+    </div>
+<% } %>

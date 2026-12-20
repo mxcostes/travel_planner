@@ -2,6 +2,7 @@ const anthropic = require('../config/anthropic');
 const { stopsFromNights } = require('./planStops');
 const { withArrivalSegments } = require('./arrivalSegments');
 const { isLodging, lodgingPlace } = require('./lodgingSegments');
+const { withDetails } = require('./bookingDetails');
 const { PLAN_LOCATION_NOTES, tidySegmentLocations } = require('./planLocations');
 
 const EXTRACTION_TOOL = {
@@ -27,6 +28,11 @@ const EXTRACTION_TOOL = {
                     end_location: { type: ['string', 'null'] },
                     confirmation_number: { type: ['string', 'null'] },
                     booking_link: { type: ['string', 'null'], description: 'A URL to manage the booking, if present in the document' },
+                    start_time: { type: ['string', 'null'], description: 'Not for Lodging. HH:MM 24-hour local time it starts: departure of the first flight/train/bus leg, car pick-up, or the reservation time' },
+                    end_time: { type: ['string', 'null'], description: 'Not for Lodging. HH:MM 24-hour local time it ends: arrival of the last leg, car return, or the stated finish time. Use the local time at that place.' },
+                    travel_number: { type: ['string', 'null'], description: 'Transportation only: flight or train number(s) as printed, e.g. "TP 216" or "AA 100 / AA 2301"' },
+                    phone: { type: ['string', 'null'], description: 'Phone number to reach the hotel, restaurant or company about this booking' },
+                    notes: { type: ['string', 'null'], description: 'Other details from the document the traveller would want to look up, one per line, short: travellers or guests, seats, cabin or room type, terminal or gate, baggage allowance, what is included, check-in instructions, cancellation deadline, total price. Never payment card, passport or ID numbers.' },
                     check_in_time: { type: ['string', 'null'], description: 'Lodging only: HH:MM 24-hour check-in time, if stated' },
                     check_out_time: { type: ['string', 'null'], description: 'Lodging only: HH:MM 24-hour check-out time, if stated' }
                 },
@@ -74,7 +80,7 @@ const EXTRACTION_TOOL = {
 async function runExtraction(content) {
     const response = await anthropic.messages.create({
         model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5',
-        max_tokens: 2048,
+        max_tokens: 4096,
         tools: [EXTRACTION_TOOL],
         tool_choice: { type: 'tool', name: 'extract_trip_document' },
         messages: [{ role: 'user', content }]
@@ -179,7 +185,7 @@ function normalizeExtraction(raw) {
     // Each travel leg's arrival is offered as its own itinerary item.
     const itinerary_segments = withArrivalSegments(findArrayOfShape(raw, ['activity_type', 'activity_date']) || []);
     const expense_items = findArrayOfShape(raw, ['category', 'amount']) || [];
-    return { booking, itinerary_segments, expense_items };
+    return { booking: withDetails(booking, itinerary_segments), itinerary_segments, expense_items };
 }
 
 // A pasted trip plan (e.g. drafted in a separate chat) has no single

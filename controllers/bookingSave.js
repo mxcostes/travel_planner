@@ -2,6 +2,8 @@ const db = require('../config/db');
 const { combineStops } = require('./importDuplicates');
 const { isLodging, lodgingPlace } = require('./lodgingSegments');
 const { parseCoords } = require('./dayMap');
+const { detailValues } = require('./bookingDetails');
+const { sourceValues } = require('./origins');
 
 // A typed confirmation number: trimmed, at most the column's 100 characters,
 // and null when blank (so an update keeps the saved one).
@@ -19,9 +21,16 @@ function cleanConfirmation(value) {
 // than a second one added; it must belong to tripId. Anything the new version
 // leaves blank (no end date, no link, no PDF because it was an email body)
 // keeps the saved booking's value.
-async function insertBookingFromFields(tripId, fields) {
+//
+// `source` says where it came from ({ via, name, sender, userId }, see
+// origins.js). It comes from the route, never the form. A replaced booking
+// keeps its first origin and records this one as its latest update.
+async function insertBookingFromFields(tripId, fields, source = {}) {
     let { accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, file_name, original_name, extracted_data, replace_booking_id } = fields;
     const confirmation_number = cleanConfirmation(fields.confirmation_number);
+    const details = detailValues(fields);
+    const detailList = [details.start_time, details.end_time, details.travel_number, details.phone, details.notes];
+    const from = sourceValues(source);
 
     if (!end_date || end_date.trim() === '') {
         end_date = null;
@@ -45,10 +54,14 @@ async function insertBookingFromFields(tripId, fields) {
                 booking_link = COALESCE(NULLIF(?, ''), booking_link),
                 confirmation_number = COALESCE(?, confirmation_number),
                 file_name = COALESCE(?, file_name), original_name = COALESCE(?, original_name),
-                extracted_data = COALESCE(?, extracted_data)
+                extracted_data = COALESCE(?, extracted_data),
+                start_time = COALESCE(?, start_time), end_time = COALESCE(?, end_time),
+                travel_number = COALESCE(?, travel_number), phone = COALESCE(?, phone), notes = COALESCE(?, notes),
+                updated_via = ?, updated_source_name = ?, updated_from_at = NOW()
              WHERE booking_id = ? AND trip_id = ?`,
             [accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, confirmation_number,
-             file_name || null, file_name ? (original_name || null) : null, extracted_data || null, replaceId, tripId]
+             file_name || null, file_name ? (original_name || null) : null, extracted_data || null,
+             ...detailList, from.via, from.name, replaceId, tripId]
         );
         if (result.affectedRows === 0) {
             throw new Error(`Booking ${replaceId} is not in trip ${tripId}`);
@@ -58,10 +71,12 @@ async function insertBookingFromFields(tripId, fields) {
     } else {
         const sql = `
             INSERT INTO bookings
-            (trip_id, accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, confirmation_number, file_name, original_name, extracted_data)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (trip_id, accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, confirmation_number, file_name, original_name, extracted_data,
+             start_time, end_time, travel_number, phone, notes, created_via, source_name, source_sender, added_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `;
-        const [result] = await db.query(sql, [tripId, accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, confirmation_number, file_name || null, original_name || null, extracted_data || null]);
+        const [result] = await db.query(sql, [tripId, accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, confirmation_number, file_name || null, original_name || null, extracted_data || null,
+            ...detailList, from.via, from.name, from.sender, from.userId]);
         bookingId = result.insertId;
     }
 
@@ -101,7 +116,9 @@ function itemCoords(item) {
 // save whichever extracted itinerary/expense items the user checked off.
 // paidByUserId attributes any imported expense to whoever imported it - they
 // can reassign it to another trip member afterward from the budget page.
-async function insertSelectedExtras(tripId, body, paidByUserId) {
+// `origin` is { via, bookingId } (origins.js); an item that updates a saved
+// one takes on the booking it now matches.
+async function insertSelectedExtras(tripId, body, paidByUserId, { via = null, bookingId = null } = {}) {
     const itinerary = Object.values(body.itinerary || {});
     const expenses = Object.values(body.expenses || {});
 
@@ -124,17 +141,18 @@ async function insertSelectedExtras(tripId, body, paidByUserId) {
                      lng = CASE WHEN ? IS NOT NULL THEN ? WHEN location <=> ? THEN lng ELSE NULL END,
                      place_id = CASE WHEN ? IS NOT NULL THEN ? WHEN location <=> ? THEN place_id ELSE NULL END,
                      time_locked = CASE WHEN start_time <=> ? THEN time_locked ELSE NULL END,
-                     activity_type = ?, activity_name = ?, activity_date = ?, start_time = ?, location = ?, details = ?
+                     activity_type = ?, activity_name = ?, activity_date = ?, start_time = ?, location = ?, details = ?,
+                     created_via = IF(? IS NULL, created_via, ?), booking_id = COALESCE(?, booking_id)
                  WHERE activity_id = ? AND trip_id = ?`,
                 [lat, lat, loc, lng, lng, loc, lat, placeId, loc,
                     item.start_time || null,
-                    item.activity_type, item.activity_name, item.activity_date || null, item.start_time || null, loc, item.details || null, action.id, tripId]
+                    item.activity_type, item.activity_name, item.activity_date || null, item.start_time || null, loc, item.details || null, bookingId, via, bookingId, action.id, tripId]
             );
             continue;
         }
         await db.query(
-            "INSERT INTO itinerary (trip_id, activity_type, activity_name, activity_date, start_time, location, details, lat, lng, place_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            [tripId, item.activity_type, item.activity_name, item.activity_date || null, item.start_time || null, loc, item.details || null, lat, lng, placeId]
+            "INSERT INTO itinerary (trip_id, activity_type, activity_name, activity_date, start_time, location, details, lat, lng, place_id, created_via, booking_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [tripId, item.activity_type, item.activity_name, item.activity_date || null, item.start_time || null, loc, item.details || null, lat, lng, placeId, via, bookingId]
         );
     }
 
@@ -145,14 +163,14 @@ async function insertSelectedExtras(tripId, body, paidByUserId) {
         if (action.type === 'update') {
             // Who paid stays as it was: only what the document says changes.
             await db.query(
-                "UPDATE expenses SET category = ?, amount = ?, currency = ?, description = ?, expense_date = COALESCE(?, expense_date) WHERE expense_id = ? AND trip_id = ?",
-                [item.category, parseFloat(item.amount) || 0, currency, item.description || null, item.expense_date || null, action.id, tripId]
+                "UPDATE expenses SET category = ?, amount = ?, currency = ?, description = ?, expense_date = COALESCE(?, expense_date), created_via = IF(? IS NULL, created_via, ?), booking_id = COALESCE(?, booking_id) WHERE expense_id = ? AND trip_id = ?",
+                [item.category, parseFloat(item.amount) || 0, currency, item.description || null, item.expense_date || null, bookingId, via, bookingId, action.id, tripId]
             );
             continue;
         }
         await db.query(
-            "INSERT INTO expenses (trip_id, category, amount, currency, paid_by_user_id, description, expense_date) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            [tripId, item.category, parseFloat(item.amount) || 0, currency, paidByUserId || null, item.description || null, item.expense_date || null]
+            "INSERT INTO expenses (trip_id, category, amount, currency, paid_by_user_id, description, expense_date, created_via, booking_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            [tripId, item.category, parseFloat(item.amount) || 0, currency, paidByUserId || null, item.description || null, item.expense_date || null, via, bookingId]
         );
     }
 }

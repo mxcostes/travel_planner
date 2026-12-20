@@ -25,15 +25,24 @@
         results.hidden = false;
         results.replaceChildren();
         var current = window.KosmosActivityCards.currentFilter();
-        var heading = document.createElement('h6');
+        var top = document.createElement('div');
+        top.className = 'd-flex justify-content-between align-items-start gap-2 mb-2';
+        var heading = document.createElement('h3');
+        heading.className = 'h6 mb-0';
         heading.textContent = (current.label ? current.label + ' in ' : 'Things to do in ') + dest;
+        var close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'btn-close';
+        close.setAttribute('aria-label', 'Close search results');
+        close.addEventListener('click', function () { results.hidden = true; });
+        top.append(heading, close);
         var box = document.createElement('div');
         box.setAttribute('data-trip-id', tripId);
         box.setAttribute('data-destination', dest);
         box.setAttribute('data-count', '6');
         box.setAttribute('data-layout', 'grid');
         box.textContent = 'Loading activities...';
-        results.append(heading, box);
+        results.append(top, box);
         button.disabled = true;
 
         window.KosmosActivityCards.load(box).then(function (ok) {

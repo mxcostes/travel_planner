@@ -75,6 +75,7 @@
                                 <div class="day-row-body">
                                     <div class="fw-semibold"><%= name %></div>
                                     <div class="small text-muted"><%= facts %></div>
+                                    <%- include('../partials/item_origin', { from: origin(expense) }) %>
                                     <% if (expense.receipt_file) { %>
                                         <a href="<%= base %>/receipt/<%= id %>" target="_blank" rel="noopener" class="small"><i class="bi bi-receipt me-1" aria-hidden="true"></i>View receipt</a>
                                     <% } %>

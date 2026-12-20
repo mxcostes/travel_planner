@@ -131,11 +131,16 @@ const BOOKING_FIELDS = [
     { field: 'vendor_name', label: 'Vendor' },
     { field: 'start_date', label: 'Start date', format: ymd },
     { field: 'end_date', label: 'End date', format: ymd },
+    { field: 'start_time', label: 'Start time', format: hhmm },
+    { field: 'end_time', label: 'End time', format: hhmm },
+    { field: 'travel_number', label: 'Flight / train no.' },
     { field: 'location', label: 'Location' },
     { field: 'start_location', label: 'Start location' },
     { field: 'end_location', label: 'End location' },
     { field: 'booking_link', label: 'Booking link' },
-    { field: 'confirmation_number', label: 'Confirmation #', format: normalizeConfirmation }
+    { field: 'confirmation_number', label: 'Confirmation #', format: normalizeConfirmation },
+    { field: 'phone', label: 'Phone' },
+    { field: 'notes', label: 'Notes' }
 ];
 
 // How close two booking dates can be and still be "the same booking, moved".

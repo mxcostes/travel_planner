@@ -17,6 +17,11 @@
         return text && text + ', ' + ymd.slice(0, 4);
     }
 
+    function clock(time) {
+        var m = /^(\d\d):(\d\d)/.exec(time);
+        return m && (m[1] % 12 || 12) + ':' + m[2] + (m[1] < 12 ? ' AM' : ' PM');
+    }
+
     function summarise() {
         var show = function (name, parts, between) {
             form.querySelector('[data-show="' + name + '"]').textContent = parts.filter(Boolean).join(between);
@@ -24,6 +29,10 @@
         var start = value('start_date'), end = value('end_date'), code = value('confirmation_number');
         show('name', [value('vendor_name') || 'No name']);
         show('when', [value('accommodation_type'), [dateText(start), end !== start && dateText(end)].filter(Boolean).join(' to ')], ' · ');
+        var names = { Transportation: ['Departs ', 'Arrives '], Lodging: ['Check-in ', 'Check-out '] }[value('accommodation_type')] || ['Starts ', 'Ends '];
+        var leaves = clock(value('start_time')), arrives = clock(value('end_time'));
+        show('times', [value('travel_number'), leaves && names[0] + leaves, arrives && names[1] + arrives], ' · ');
+        show('notes', [value('notes')]);
         show('where', value('location') ? [value('location')] : [value('start_location'), value('end_location')], ' to ');
         show('code', [code && 'Confirmation ' + code]);
 

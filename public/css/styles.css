@@ -254,7 +254,8 @@ a.activity-card:not(.card):hover { background-color: rgba(0, 0, 0, .03); }
 .activity-stop-summary::-webkit-details-marker { display: none; }
 .activity-stop-summary::after { content: ""; flex-shrink: 0; width: .6rem; height: .6rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin-top: -.3rem; opacity: .6; transition: transform .15s ease; }
 .activity-stop:not([open]) > .activity-stop-summary::after { transform: rotate(-45deg); margin-top: 0; }
-.activity-stop-summary:hover h5 { text-decoration: underline; }
+.activity-stop-summary:hover .fw-semibold { text-decoration: underline; }
+.activity-search { flex: 0 1 22rem; }
 
 /* Itinerary day map (public/js/dayMap.js). */
 .day-map {
@@ -683,3 +684,6 @@ button.booking-pin:focus-visible {
     border-top: 1px solid #dee2e6;
     background: #f8f9fa;
 }
+
+/* Where a booking, itinerary item or expense came from. */
+.booking-origin { font-size: .8rem; overflow-wrap: anywhere; }

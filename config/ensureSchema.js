@@ -1,3 +1,5 @@
+const { backfillOrigins } = require('../controllers/origins');
+
 // Tables added after schema.sql was dumped. Each statement is idempotent, so
 // this runs on every boot and brings a fresh or older database up to date
 // (including the deployed one) without a separate migration step.
@@ -100,6 +102,46 @@ const COLUMNS = [
             ADD COLUMN lng decimal(9,6) DEFAULT NULL,
             ADD COLUMN place_id varchar(255) DEFAULT NULL,
             ADD COLUMN located_for varchar(255) DEFAULT NULL`
+    },
+    // A forwarded email's subject: original_name is the PDF's when it has one.
+    {
+        table: 'pending_imports',
+        column: 'subject',
+        alter: `ALTER TABLE pending_imports ADD COLUMN subject varchar(255) DEFAULT NULL`
+    },
+    // Where an itinerary item or expense came from (controllers/origins.js).
+    // booking_id has no foreign key on purpose: a deleted booking's items
+    // stay, and still say they came from one.
+    {
+        table: 'itinerary',
+        column: 'created_via',
+        alter: `ALTER TABLE itinerary ADD COLUMN created_via varchar(20) DEFAULT NULL, ADD COLUMN booking_id int DEFAULT NULL`
+    },
+    {
+        table: 'expenses',
+        column: 'created_via',
+        alter: `ALTER TABLE expenses ADD COLUMN created_via varchar(20) DEFAULT NULL, ADD COLUMN booking_id int DEFAULT NULL`
+    },
+    // A booking's details (controllers/bookingDetails.js), how it was added and
+    // the last document that updated it (controllers/origins.js). Last, as
+    // filling in the bookings already saved needs the columns above.
+    {
+        table: 'bookings',
+        column: 'created_via',
+        alter: `ALTER TABLE bookings
+            ADD COLUMN start_time time DEFAULT NULL,
+            ADD COLUMN end_time time DEFAULT NULL,
+            ADD COLUMN travel_number varchar(50) DEFAULT NULL,
+            ADD COLUMN phone varchar(50) DEFAULT NULL,
+            ADD COLUMN notes text DEFAULT NULL,
+            ADD COLUMN created_via varchar(20) DEFAULT NULL,
+            ADD COLUMN source_name varchar(255) DEFAULT NULL,
+            ADD COLUMN source_sender varchar(255) DEFAULT NULL,
+            ADD COLUMN added_by int DEFAULT NULL,
+            ADD COLUMN updated_via varchar(20) DEFAULT NULL,
+            ADD COLUMN updated_source_name varchar(255) DEFAULT NULL,
+            ADD COLUMN updated_from_at datetime DEFAULT NULL`,
+        after: backfillOrigins
     }
 ];
 
@@ -114,7 +156,7 @@ async function ensureSchema(db) {
         );
         if (!found.n) {
             await db.query(alter);
-            if (after) await db.query(after);
+            if (after) await (typeof after === 'function' ? after(db) : db.query(after));
         }
     }
 }

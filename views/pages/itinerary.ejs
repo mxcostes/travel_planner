@@ -277,6 +277,7 @@
                                         <div class="fw-semibold"><%= activity.activity_name %></div>
                                     <% } %>
                                     <div class="small text-muted"><%= facts %></div>
+                                    <%- include('../partials/item_origin', { from: origin(activity) }) %>
                                     <% if (activity.details) { %>
                                         <div class="collapse" id="details-<%= id %>"><div class="day-row-details small pt-2"><%= activity.details %></div></div>
                                     <% } %>
@@ -406,6 +407,8 @@
                                         </strong> - <%= booking.accommodation_type %>
                                             <p class="small text-muted mb-1">
                                                 <%= booking.formattedStartDate %><% if (booking.formattedEndDate) { %> - <%= booking.formattedEndDate %><% } %>
+                                                <% const times = [booking.travel_number, ...bookingTimes(booking)].filter(Boolean).join(' · '); %>
+                                                <% if (times) { %><br><%= times %><% } %>
                                             </p>
                                             <% if (booking.booking_link) { %>
                                                 <a href="<%= booking.booking_link %>"

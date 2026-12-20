@@ -14,8 +14,10 @@
                 <div class="flex-grow-1 import-review-text">
                     <div class="fw-semibold" data-show="name"><%= booking.vendor_name || 'No name' %></div>
                     <div class="small text-muted" data-show="when"><%= [booking.accommodation_type, [dayText(booking.start_date), booking.end_date !== booking.start_date && dayText(booking.end_date)].filter(Boolean).join(' to ')].filter(Boolean).join(' · ') %></div>
+                    <div class="small text-muted" data-show="times"></div>
                     <div class="small text-muted" data-show="where"><%= booking.location || [booking.start_location, booking.end_location].filter(Boolean).join(' to ') %></div>
                     <div class="small text-muted" data-show="code"><%= booking.confirmation_number ? `Confirmation ${booking.confirmation_number}` : '' %></div>
+                    <div class="small text-muted day-row-details" data-show="notes"><%= booking.notes || '' %></div>
                     <%# Shown by bookingReview.js when the form carries the trip's dates. %>
                     <div class="small text-warning-emphasis" data-outside-trip hidden></div>
                     <% if (missing.length) { %>

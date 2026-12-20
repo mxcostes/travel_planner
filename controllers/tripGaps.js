@@ -43,9 +43,25 @@ function formatDay(day) {
 // bare "NYC" is kept as is.
 const REGION_WORDS = /\b(province|provincia|metropolitan|county|region|regione|state|prefecture|department|d[ée]partement|district|oblast|voivodeship|canton|governorate|municipality|parish|territory|autonomous|community)\b/i;
 
+// "3500 Ocean Dr Vero Beach": a street number, the street, then the town with
+// no comma between. Captures what follows the street.
+const STREET = /^\d+[\w-]*\s+.*?\S\s+(?:st|street|ave|avenue|rd|road|dr|drive|blvd|boulevard|ln|lane|hwy|highway|pkwy|parkway|ct|court|pl|place|ter|terrace|cir|circle|way)\b\.?\s*(.*)$/i;
+const UNIT = /^(?:(?:suite|ste|unit|apt|apartment|floor|fl|#)\.?\s*[\w-]+|[NSEW]{1,2}\b)\s*/i;
+
+// The address's parts with the street taken off the front when a town
+// follows it, in the same part or the next.
+function addressParts(location) {
+    const segments = String(location).split(',').map(s => s.trim()).filter(Boolean);
+    const street = segments.length && STREET.exec(segments[0]);
+    if (!street) return segments;
+    const town = street[1].replace(UNIT, '').trim();
+    if (town) return [town, ...segments.slice(1)];
+    return segments.length === 2 ? segments.slice(1) : segments;
+}
+
 function cityOf(location) {
     if (!location) return null;
-    const segments = String(location).split(',').map(s => s.trim()).filter(Boolean);
+    const segments = addressParts(location);
     if (segments.length === 0) return null;
 
     const clean = (segment) => {
@@ -70,7 +86,7 @@ function cityOf(location) {
 function searchLabel(location) {
     if (!location) return '';
     const city = cityOf(location);
-    const segments = String(location).split(',').map(s => s.trim()).filter(Boolean);
+    const segments = addressParts(location);
     const country = segments.length >= 2 ? segments[segments.length - 1] : null;
     if (city && country && !/\d/.test(country) && country.toLowerCase() !== city.toLowerCase()) {
         return `${city}, ${country}`;
