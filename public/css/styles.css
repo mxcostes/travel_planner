@@ -675,6 +675,17 @@ button.booking-pin:focus-visible {
     opacity: 0.6;
 }
 
+.receipt-picture {
+    max-width: 100%;
+    max-height: 14rem;
+    object-fit: contain;
+    align-self: center;
+}
+
+@media (min-width: 768px) {
+    .receipt-picture { max-height: 28rem; }
+}
+
 /* Save stays in view under a long form or plan. */
 .save-bar {
     position: sticky;

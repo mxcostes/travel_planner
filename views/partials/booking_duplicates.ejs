@@ -31,35 +31,7 @@
                         <span class="badge <%= dup.strength === 'strong' ? 'text-bg-warning' : 'text-bg-light border' %> ms-1"><%= dup.reason %></span>
                     </label>
                 </div>
-                <% const shown = dup.diff.filter(function(d) { return d.saved || d.incoming; }); %>
-                <% const isNew = function(d) { return Boolean(d.changed && d.incoming); }; %>
-                <%# What changed first; the rest is folded away. %>
-                <% [shown.filter(isNew), shown.filter(function(d) { return !isNew(d); })].forEach(function(rows, same) { if (!rows.length) return; %>
-                    <% if (same) { %><details class="small"><summary class="text-muted"><%= rows.length %> unchanged <%= rows.length === 1 ? 'detail' : 'details' %></summary><% } %>
-                        <div class="table-responsive">
-                            <table class="table table-sm small align-middle mb-1 mt-1">
-                                <thead>
-                                    <tr><th></th><th>Saved</th><th>This document</th><th></th></tr>
-                                </thead>
-                                <tbody>
-                                    <% rows.forEach(function(d) { %>
-                                        <tr class="<%= d.changed && d.incoming ? 'table-warning' : '' %>">
-                                            <th class="fw-normal text-muted text-nowrap"><%= d.label %></th>
-                                            <td class="text-break"><%= d.saved || '—' %></td>
-                                            <td class="text-break"><%= d.incoming || (d.saved ? '— (keeps saved)' : '—') %></td>
-                                            <td class="text-end">
-                                                <% if (d.changed && d.saved && d.incoming && d.field !== 'confirmation_number') { %>
-                                                    <button type="button" class="btn btn-link btn-sm p-0 text-nowrap"
-                                                        data-use-saved="<%= d.field %>" data-saved="<%= d.saved %>" data-incoming="<%= d.incoming %>">Keep saved</button>
-                                                <% } %>
-                                            </td>
-                                        </tr>
-                                    <% }); %>
-                                </tbody>
-                            </table>
-                        </div>
-                    <% if (same) { %></details><% } %>
-                <% }); %>
+                <%- include('compare_rows', { diff: dup.diff, incomingLabel: 'This document' }) %>
             <% }); %>
 
             <div class="form-check mt-2">

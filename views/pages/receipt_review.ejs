@@ -4,11 +4,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Review Scanned Receipt - Kosmos</title>
+    <title>Review Receipt - Kosmos</title>
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" href="/images/favicon-32.png">
     <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
     <link rel="stylesheet" href="/css/styles.css?v=<%= assetVersion %>">
 </head>
 
@@ -18,55 +19,78 @@
     <%- include('../partials/navbar') %>
     <%- include('../partials/currency_datalist') %>
 
-    <div class="container mt-4" style="max-width: 700px;">
-        <h3>Review Scanned Receipt</h3>
+    <% const base = `/trips/${trip.trip_id}/budget`; %>
+    <% const receiptUrl = `${base}/scan-receipt/file/${uploadToken}`; %>
+    <%# Saved already, receipt and all: discarding is the likely choice. %>
+    <% const nothingNew = Boolean(match && match.identical && match.row.receipt_file); %>
+
+    <main class="container mt-4 import-review">
+        <h1 class="h4 mb-1">Review receipt</h1>
         <p class="text-muted">
-            Pulled from <strong><%= originalName %></strong> automatically - check everything below before saving.
-            Nothing has been added to <%= trip.trip_name %> yet.
+            From <strong class="text-break"><%= originalName %></strong>, for <strong><%= trip.trip_name %></strong>.
+            Nothing is saved until you press Save.
         </p>
 
-        <div class="card p-3">
-            <form action="/trips/<%= trip.trip_id %>/budget/scan-receipt/confirm" method="POST">
-                <input type="hidden" name="file_name" value="<%= fileName %>">
-                <input type="hidden" name="original_name" value="<%= originalName %>">
+        <form action="<%= base %>/scan-receipt/confirm" method="POST" id="receipt-review-form">
+            <input type="hidden" name="upload_token" value="<%= uploadToken %>">
 
-                <div class="mb-3">
-                    <label for="category" class="form-label">Category</label>
-                    <select class="form-select" id="category" name="category" required>
-                        <option value="">Select Category</option>
-                        <% ['Transportation', 'Lodging', 'Food', 'Activities', 'Miscellaneous'].forEach(function(cat) { %>
-                            <option value="<%= cat %>" <%= expense.category === cat ? 'selected' : '' %>><%= cat %></option>
-                        <% }); %>
-                    </select>
-                </div>
-
-                <div class="mb-3">
-                    <label for="description" class="form-label">Description</label>
-                    <input type="text" class="form-control" id="description" name="description" value="<%= expense.description || '' %>">
-                </div>
-
-                <div class="row mb-3">
-                    <div class="col">
-                        <label for="amount" class="form-label">Amount</label>
-                        <input type="number" step="0.01" class="form-control" id="amount" name="amount" value="<%= expense.amount || '' %>" required>
-                    </div>
-                    <div class="col">
-                        <label for="currency" class="form-label">Currency</label>
-                        <input type="text" class="form-control" id="currency" name="currency" value="<%= expense.currency || 'USD' %>" maxlength="3" list="currencyOptions" style="text-transform: uppercase;">
-                    </div>
-                    <div class="col">
-                        <label for="expense_date" class="form-label">Date</label>
-                        <input type="date" class="form-control" id="expense_date" name="expense_date" value="<%= expense.expense_date || '' %>" required>
+            <% if (match) { %>
+                <div class="card border-warning mb-3">
+                    <div class="card-body">
+                        <h2 class="h5 card-title mb-1"><%= match.identical ? 'This expense is already saved' : 'You may already have this expense' %></h2>
+                        <p class="small text-muted mb-0">
+                            <% if (nothingNew) { %>It has a receipt too, so you can discard this one.
+                            <% } else if (match.identical) { %>Updating it adds this receipt to it.
+                            <% } else { %>Changed details are highlighted. Updating it saves what's in the form below<%= match.row.receipt_file ? ' and replaces its receipt' : ' and adds this receipt' %>.<% } %>
+                        </p>
+                        <div class="form-check mt-3">
+                            <input class="form-check-input" type="radio" name="duplicate_action" id="dup-update" value="update:<%= match.row.expense_id %>" checked>
+                            <label class="form-check-label" for="dup-update">
+                                <strong>Update the saved expense</strong>, <%= match.row.description || match.row.category %>
+                                <span class="badge <%= match.strength === 'strong' ? 'text-bg-warning' : 'text-bg-light border' %> ms-1"><%= match.reason %></span>
+                            </label>
+                        </div>
+                        <%- include('../partials/compare_rows', { diff: match.diff, incomingLabel: 'This receipt' }) %>
+                        <div class="form-check mt-2">
+                            <input class="form-check-input" type="radio" name="duplicate_action" id="dup-add" value="add">
+                            <label class="form-check-label" for="dup-add">It's a different expense: save it separately</label>
+                        </div>
                     </div>
                 </div>
+            <% } %>
 
-                <div class="d-flex gap-2 mt-3">
-                    <button type="submit" class="btn btn-primary flex-grow-1">Save Expense</button>
-                    <a href="/trips/<%= trip.trip_id %>/budget" class="btn btn-secondary">Cancel</a>
+            <% if (missing.length) { %>
+                <div class="alert alert-warning small">
+                    The receipt didn't clearly show the <%= missing.length > 1 ? `${missing.slice(0, -1).join(', ')} or ${missing[missing.length - 1]}` : missing[0] %>.
+                    <% if (missing.includes('currency')) { %>The currency is set to USD.<% } %>
+                    Check before saving.
                 </div>
-            </form>
-        </div>
-    </div>
+            <% } %>
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-5 order-md-last">
+                    <div class="card p-3 mb-0 text-center">
+                        <% if (isImage) { %>
+                            <a href="<%= receiptUrl %>" target="_blank" rel="noopener"><img src="<%= receiptUrl %>" class="receipt-picture mb-2" data-receipt-picture alt="The receipt you scanned"></a>
+                        <% } %>
+                        <a href="<%= receiptUrl %>" target="_blank" rel="noopener" class="small"><i class="bi bi-receipt me-1" aria-hidden="true"></i>Open the receipt</a>
+                    </div>
+                </div>
+                <div class="col-md-7">
+                    <div class="card p-3 mb-0">
+                        <%- include('../partials/expense_fields', { expense, date: expense.expense_date, idPrefix: '', noReceipt: true }) %>
+                    </div>
+                </div>
+            </div>
+
+            <div class="save-bar d-flex gap-2">
+                <button type="submit" class="btn <%= nothingNew ? 'btn-outline-primary' : 'btn-primary' %> flex-grow-1" data-save>Save expense</button>
+                <a href="<%= base %>" class="btn <%= nothingNew ? 'btn-primary' : 'btn-outline-secondary' %>">Discard</a>
+            </div>
+        </form>
+    </main>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/importCompare.js?v=<%= assetVersion %>"></script>
+    <script src="/js/receiptReview.js?v=<%= assetVersion %>"></script>
 </body>
 </html>

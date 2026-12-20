@@ -1,5 +1,6 @@
 <%# An expense's fields, for adding one (no `expense`) and editing one.
-    `idPrefix` keeps ids apart. locals: expense, date, idPrefix, tripMembers, user %>
+    `idPrefix` keeps ids apart; `noReceipt` leaves the file out, for one scanned
+    already. locals: expense, date, idPrefix, tripMembers, user, noReceipt %>
 <% const e = locals.expense || {}; %>
 <% const categories = ['Transportation', 'Lodging', 'Food', 'Activities', 'Miscellaneous']; %>
 <% if (e.category && !categories.includes(e.category)) categories.push(e.category); %>
@@ -27,8 +28,8 @@
         <input type="text" class="form-control text-uppercase" id="<%= idPrefix %>currency" name="currency" value="<%= e.currency || 'USD' %>" maxlength="3" list="currencyOptions">
     </div>
     <div class="col-12 col-md-5">
-        <label for="<%= idPrefix %>date" class="form-label small mb-1">Date</label>
-        <input type="date" class="form-control" id="<%= idPrefix %>date" name="expense_date" value="<%= locals.date || '' %>" required>
+        <label for="<%= idPrefix %>expense_date" class="form-label small mb-1">Date</label>
+        <input type="date" class="form-control" id="<%= idPrefix %>expense_date" name="expense_date" value="<%= locals.date || '' %>" required>
     </div>
     <div class="col-12 col-md-5">
         <label for="<%= idPrefix %>paid-by" class="form-label small mb-1">Paid by</label>
@@ -44,8 +45,10 @@
             <% }); %>
         </select>
     </div>
-    <div class="col-12 col-md-7">
-        <label for="<%= idPrefix %>receipt" class="form-label small mb-1"><%= e.receipt_file ? 'Replace the receipt' : 'Receipt' %> <span class="text-muted">(optional)</span></label>
-        <input type="file" class="form-control" id="<%= idPrefix %>receipt" name="receiptFile" accept="image/*,.pdf">
-    </div>
+    <% if (!locals.noReceipt) { %>
+        <div class="col-12 col-md-7">
+            <label for="<%= idPrefix %>receipt" class="form-label small mb-1"><%= e.receipt_file ? 'Replace the receipt' : 'Receipt' %> <span class="text-muted">(optional)</span></label>
+            <input type="file" class="form-control" id="<%= idPrefix %>receipt" name="receiptFile" accept="image/*,.pdf">
+        </div>
+    <% } %>
 </div>

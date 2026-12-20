@@ -1,5 +1,5 @@
-// Booking review pages: the "already saved?" comparison
-// (views/partials/booking_duplicates.ejs).
+// Booking and receipt review pages: the "already saved?" comparison
+// (views/partials/compare_rows.ejs and booking_duplicates.ejs).
 (function () {
     // "Keep saved" on a compared row swaps that form field between the saved
     // value and this document's value.

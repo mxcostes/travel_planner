@@ -26,15 +26,18 @@ function holdUpload(req, file) {
     return token;
 }
 
+/** The file held under `token`, still held: { key, name } or null. */
+function heldUpload(req, token) {
+    const held = req.session.heldUploads || {};
+    return Object.hasOwn(held, token) ? held[token] : null;
+}
+
 /** The file for this submit: a fresh upload, or one held from the first submit. */
 function takeUpload(req) {
     if (req.file) return { key: req.file.key, name: req.file.originalname };
     const token = req.body && req.body.upload_token;
-    const held = req.session.heldUploads || {};
-    if (!token || !held[token]) return null;
-    const upload = held[token];
-    delete held[token];
-    req.session.heldUploads = held;
+    const upload = token ? heldUpload(req, token) : null;
+    if (upload) delete req.session.heldUploads[token];
     return upload;
 }
 
@@ -62,4 +65,4 @@ function renderDuplicatePrompt(req, res, { trip, noun, match, cancelHref, canUpd
     });
 }
 
-module.exports = { duplicateDecision, renderDuplicatePrompt, takeUpload };
+module.exports = { duplicateDecision, renderDuplicatePrompt, holdUpload, heldUpload, takeUpload };

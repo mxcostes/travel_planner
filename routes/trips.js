@@ -13,7 +13,8 @@ const { cleanConfirmation, insertBookingFromFields, insertSelectedExtras, insert
 const { detailValues } = require('../controllers/bookingDetails');
 const { itemOrigin } = require('../controllers/origins');
 const { findBookingDuplicates, findItineraryDuplicate, findExpenseDuplicate, findPackingDuplicate, findStopDuplicate, matchStops, combineStops, matchItinerary, matchExpenses, markPackedAlready } = require('../controllers/importDuplicates');
-const { duplicateDecision, renderDuplicatePrompt, takeUpload } = require('../controllers/duplicateCheck');
+const { duplicateDecision, renderDuplicatePrompt, holdUpload, heldUpload, takeUpload } = require('../controllers/duplicateCheck');
+const { receiptExpense } = require('../controllers/receiptReview');
 const { computeSettleUp } = require('../controllers/settleUp');
 const { loadTripGaps, gapTouchesDate, toDay, dayToYmd } = require('../controllers/tripGaps');
 const { stayEventsForDay, isLodging, ymdOf } = require('../controllers/lodgingSegments');
@@ -280,6 +281,26 @@ async function promptIfDuplicateExpense(req, res, tripId) {
 async function originLookup(tripId) {
     const [bookings] = await db.query("SELECT booking_id, vendor_name FROM bookings WHERE trip_id = ?", [tripId]);
     return (item) => itemOrigin(item, bookings);
+}
+
+async function loadTripMembers(tripId) {
+    const [members] = await db.query(
+        `SELECT users.user_id, users.username, trip_users.role, trip_users.hide_expenses
+         FROM trip_users
+         JOIN users ON trip_users.user_id = users.user_id
+         WHERE trip_users.trip_id = ?`,
+        [tripId]
+    );
+    return members;
+}
+
+// A short-lived link to a stored receipt, to look at in the browser.
+function receiptUrl({ key, name }) {
+    return getSignedUrl(s3, new GetObjectCommand({
+        Bucket: process.env.R2_BUCKET,
+        Key: key,
+        ResponseContentDisposition: `inline; filename="${name}"`
+    }), { expiresIn: 300 });
 }
 
 // Insert an expense, or overwrite the one the user chose to update (keeping
@@ -600,12 +621,6 @@ router.get('/:trip_id/budget', checkExpensesAccess(), async (req, res) => {
         WHERE e.trip_id = ?
         ORDER BY e.expense_date DESC, e.expense_id DESC
     `;
-    const sqlTripMembers = `
-        SELECT users.user_id, users.username, trip_users.role, trip_users.hide_expenses
-        FROM trip_users
-        JOIN users ON trip_users.user_id = users.user_id
-        WHERE trip_users.trip_id = ?
-    `;
 
     try {
         const [tripResult] = await db.query(sqlTrip, [trip_id]);
@@ -620,7 +635,7 @@ router.get('/:trip_id/budget', checkExpensesAccess(), async (req, res) => {
         schedule.describeTripDates(trip, (d) => new Date(d).toLocaleDateString('en-US', options));
 
         const [expenses] = await db.query(sqlExpenses, [trip_id]);
-        const [tripMembers] = await db.query(sqlTripMembers, [trip_id]);
+        const tripMembers = await loadTripMembers(trip_id);
 
         // Members who opted out of expenses altogether aren't part of the
         // split pool - they can't even see this page (see checkExpensesAccess).
@@ -724,13 +739,7 @@ router.get('/:trip_id/budget/receipt/:expense_id', checkExpensesAccess(), async 
             return res.status(404).send("Receipt not found.");
         }
 
-        const command = new GetObjectCommand({
-            Bucket: process.env.R2_BUCKET,
-            Key: results[0].receipt_file,
-            ResponseContentDisposition: `inline; filename="${results[0].receipt_original_name}"`
-        });
-        const url = await getSignedUrl(s3, command, { expiresIn: 300 });
-        res.redirect(url);
+        res.redirect(await receiptUrl({ key: results[0].receipt_file, name: results[0].receipt_original_name }));
     } catch (err) {
         console.error("❌ Failed to fetch receipt:", err);
         res.status(404).send("Receipt not found.");
@@ -738,37 +747,39 @@ router.get('/:trip_id/budget/receipt/:expense_id', checkExpensesAccess(), async 
 });
 
 // Upload a receipt (photo or PDF) and let Claude extract the expense
-// fields, for the user to review and edit before anything is saved.
-router.get('/:trip_id/budget/scan-receipt', checkExpensesAccess(), async (req, res) => {
-    const { trip_id } = req.params;
-
+// fields, for the user to review and edit before anything is saved. A scan
+// that can't go ahead comes back to the upload page saying why.
+async function renderReceiptScan(req, res, error = null, status = 200) {
     try {
-        const [tripResult] = await db.query("SELECT * FROM trips WHERE trip_id = ?", [trip_id]);
-        if (tripResult.length === 0) {
-            return res.status(404).send("Trip not found.");
-        }
-        res.render('pages/receipt_scan', { trip: tripResult[0] });
+        const trip = await loadTripRow(req.params.trip_id);
+        res.status(status).render('pages/receipt_scan', { trip, error });
     } catch (err) {
         console.error("❌ Failed to load receipt scan page:", err);
         res.status(500).send("❌ Failed to load page.");
     }
-});
+}
 
-router.post('/:trip_id/budget/scan-receipt', checkExpensesAccess(), aiLimiter, uploadReceiptMemory.single('receiptFile'), async (req, res) => {
+function uploadReceiptToScan(req, res, next) {
+    uploadReceiptMemory.single('receiptFile')(req, res, (err) => {
+        if (err) {
+            const tooLarge = err.code === 'LIMIT_FILE_SIZE';
+            return renderReceiptScan(req, res, tooLarge ? 'That file is over 10 MB. Try a smaller photo or PDF.'
+                : 'That file can\'t be scanned. Use a JPEG, PNG, WEBP or PDF.', tooLarge ? 413 : 400);
+        }
+        next();
+    });
+}
+
+router.get('/:trip_id/budget/scan-receipt', checkExpensesAccess(), (req, res) => renderReceiptScan(req, res));
+
+router.post('/:trip_id/budget/scan-receipt', checkExpensesAccess(), aiLimiter, uploadReceiptToScan, async (req, res) => {
     const { trip_id } = req.params;
-
-    if (!req.file) {
-        return res.status(400).send("Choose a receipt photo or PDF first.");
-    }
+    if (!req.file) return renderReceiptScan(req, res, 'Choose a receipt photo or PDF first.', 400);
 
     try {
-        const [tripResult] = await db.query("SELECT * FROM trips WHERE trip_id = ?", [trip_id]);
-        if (tripResult.length === 0) {
-            return res.status(404).send("Trip not found.");
-        }
-        const trip = tripResult[0];
+        const trip = await loadTripRow(trip_id);
 
-        const expense = await extractExpenseFromReceipt(req.file.buffer, req.file.mimetype);
+        const { expense, missing } = receiptExpense(await extractExpenseFromReceipt(req.file.buffer, req.file.mimetype));
 
         const key = Date.now() + '-' + req.file.originalname;
         await s3.send(new PutObjectCommand({
@@ -778,21 +789,45 @@ router.post('/:trip_id/budget/scan-receipt', checkExpensesAccess(), aiLimiter, u
             ContentType: req.file.mimetype
         }));
 
+        const [saved] = await db.query(
+            `SELECT e.*, u.username AS paid_by_username FROM expenses e
+             LEFT JOIN users u ON e.paid_by_user_id = u.user_id WHERE e.trip_id = ?`, [trip_id]);
+        const match = findExpenseDuplicate(expense, saved);
+        // Updating a saved expense shouldn't quietly change who paid for it.
+        const payer = match ? match.row : { paid_by_user_id: req.session.user?.id };
+
         res.render('pages/receipt_review', {
             trip,
-            expense,
-            fileName: key,
+            expense: { ...expense, paid_by_user_id: payer.paid_by_user_id, paid_by_username: payer.paid_by_username },
+            missing,
+            match,
+            tripMembers: await loadTripMembers(trip_id),
+            uploadToken: holdUpload(req, { key, originalname: req.file.originalname }),
+            isImage: req.file.mimetype.startsWith('image/'),
             originalName: req.file.originalname
         });
     } catch (err) {
         console.error("❌ Failed to scan receipt:", err);
-        res.status(500).send("❌ Failed to read that receipt. Try again, or add the expense manually.");
+        renderReceiptScan(req, res, 'That receipt couldn\'t be read. Try again, or enter the expense yourself.', 500);
+    }
+});
+
+// The receipt being reviewed, which no expense has yet. Only for whoever
+// scanned it: the token is looked up in their session.
+router.get('/:trip_id/budget/scan-receipt/file/:token', checkExpensesAccess(), async (req, res) => {
+    const receipt = heldUpload(req, req.params.token);
+    if (!receipt) return res.status(404).send("Receipt not found.");
+    try {
+        res.redirect(await receiptUrl(receipt));
+    } catch (err) {
+        console.error("❌ Failed to fetch receipt:", err);
+        res.status(404).send("Receipt not found.");
     }
 });
 
 router.post('/:trip_id/budget/scan-receipt/confirm', checkExpensesAccess(), async (req, res) => {
     const { trip_id } = req.params;
-    const { category, amount, expense_date, file_name, original_name } = req.body;
+    const { category, amount, expense_date, paid_by_user_id } = req.body;
 
     if (!category || !amount || !expense_date) {
         return res.status(400).send("❌ Missing required fields.");
@@ -800,8 +835,9 @@ router.post('/:trip_id/budget/scan-receipt/confirm', checkExpensesAccess(), asyn
 
     try {
         if (await promptIfDuplicateExpense(req, res, trip_id)) return;
-        const receipt = file_name ? { key: file_name, name: original_name || null } : null;
-        await saveExpense(trip_id, req.body, req.session.user?.id || null, receipt, duplicateDecision(req.body), 'receipt');
+        // Left as "Not set" on an expense that has no payer: keep it so.
+        const paidBy = paid_by_user_id ? parseInt(paid_by_user_id, 10) : null;
+        await saveExpense(trip_id, req.body, paidBy, takeUpload(req), duplicateDecision(req.body), 'receipt');
         res.redirect(`/trips/${trip_id}/budget`);
     } catch (err) {
         console.error("❌ Failed to save scanned expense:", err);
