@@ -11,15 +11,14 @@
 // home). The trip's end_location is only a last resort, and never when it is
 // the same place as start_location.
 
-const { cityOf, searchLabel, samePlace, toDay, dayToYmd } = require('./tripGaps');
+const { searchLabel, samePlace, toDay, dayToYmd } = require('./tripGaps');
+const { townKey, distinctTowns } = require('./placeNames');
 const schedule = require('./tripSchedule');
 const { lodgingPlace } = require('./lodgingSegments');
 
 // A place worth using: not blank, and not the "undefined"/"null" a broken
 // autocomplete widget can leave behind.
 const isRealPlace = (place) => Boolean(place) && !/^\s*(undefined|null)?\s*$/i.test(String(place));
-
-const keyOf = (place) => (cityOf(place) || String(place)).trim().toLowerCase();
 
 function isType(row, type) {
     return String(row.accommodation_type || '').trim().toLowerCase() === type;
@@ -111,7 +110,7 @@ function buildTripPlan(trip, { stops = [], bookings = [], itinerary = [] } = {})
 function mostCommon(items, weight = () => 1) {
     const tally = new Map();
     items.forEach((item, order) => {
-        const key = keyOf(item.place);
+        const key = townKey(item.place);
         const entry = tally.get(key) || { place: item.place, score: 0, order };
         entry.score += weight(item);
         tally.set(key, entry);
@@ -203,7 +202,8 @@ function stopPlaceOnDay(plan, ymd) {
     return stop ? stop.place : null;
 }
 
-// Every distinct place the trip visits, in the order it gets there, by town.
+// Every distinct place the trip visits, in the order it gets there: one per
+// town, however each stop, booking or activity writes it (placeNames.js).
 // Home is never included.
 function tripDestinations(plan) {
     const candidates = [
@@ -213,15 +213,7 @@ function tripDestinations(plan) {
         ...plan.activityDays.map((a, i) => ({ place: a.place, day: a.day, rank: 3, i }))
     ].sort((a, b) => a.day - b.day || a.rank - b.rank || a.i - b.i);
 
-    const seen = new Set();
-    const places = [];
-    for (const { place } of candidates) {
-        const name = label(place);
-        const key = keyOf(place);
-        if (!name || seen.has(key)) continue;
-        seen.add(key);
-        places.push(name);
-    }
+    const places = distinctTowns(candidates.map(({ place, rank }) => ({ place, known: rank <= 1 })));
     if (!places.length) {
         const main = mainDestination(plan);
         if (main) places.push(main);
@@ -253,7 +245,7 @@ function stopSuggestions(trip, stops = []) {
         ? buildTripPlan(schedule.virtualTrip(trip), { stops: stops.map(schedule.virtualStop) })
         : buildTripPlan(trip, { stops });
 
-    const alreadyStop = (place) => plan.orderedStops.some(s => keyOf(s.place) === keyOf(place));
+    const alreadyStop = (place) => plan.orderedStops.some(s => townKey(s.place) === townKey(place));
     const dayTaken = (day) => Boolean(stopOnNight(plan, day)) || plan.stopSegments.some(s => s.start === day);
     const suggestion = (kind, place, day) => ({
         kind,
