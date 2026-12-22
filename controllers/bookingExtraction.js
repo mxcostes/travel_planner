@@ -313,7 +313,7 @@ const PACKING_LIST_EXTRACTION_TOOL = {
 async function extractPackingListFromText(listText) {
     const response = await anthropic.messages.create({
         model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5',
-        max_tokens: 2048,
+        max_tokens: 4096, // a long list must not be cut off partway
         tools: [PACKING_LIST_EXTRACTION_TOOL],
         tool_choice: { type: 'tool', name: 'extract_packing_list' },
         messages: [{

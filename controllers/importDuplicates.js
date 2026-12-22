@@ -290,10 +290,24 @@ function packingKey(name) {
     return words(name).map(w => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w)).join(' ');
 }
 
-/** Marks items already on the list (case, punctuation and plurals ignored). */
+/**
+ * Says where each imported item already is (case, punctuation and plurals
+ * ignored). `already`: 'mine' or 'group' for the list that has it, 'repeat' for
+ * one further up the same import, null for a new one.
+ */
 function markPackedAlready(items = [], existing = []) {
-    const have = new Set(existing.map(row => packingKey(row.item_name)).filter(Boolean));
-    return items.map(item => ({ ...item, alreadyAdded: have.has(packingKey(item.item_name)) }));
+    const have = new Map();
+    // The member's own list goes last, so it wins when both have the item.
+    [...existing].sort((a, b) => (a.user_id != null) - (b.user_id != null))
+        .forEach(row => have.set(packingKey(row.item_name), row.user_id != null ? 'mine' : 'group'));
+    return items.map(item => {
+        const key = packingKey(item.item_name);
+        // Nothing left to compare, such as a name in another script.
+        if (!key) return { ...item, already: null };
+        const already = have.get(key) || null;
+        if (!already) have.set(key, 'repeat');
+        return { ...item, already };
+    });
 }
 
 // ---------- stops ----------

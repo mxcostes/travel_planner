@@ -109,8 +109,23 @@ test('expenses: same amount is a duplicate, same description with a new amount i
 });
 
 test('packing items already on the list are marked', () => {
-    const items = markPackedAlready([{ item_name: 'Phone chargers' }, { item_name: 'Sunscreen' }], [{ item_name: 'phone charger' }]);
-    assert.deepEqual(items.map(i => i.alreadyAdded), [true, false]);
+    const items = markPackedAlready([{ item_name: 'Phone chargers' }, { item_name: 'Sunscreen' }], [{ item_name: 'phone charger', user_id: null }]);
+    assert.deepEqual(items.map(i => i.already), ['group', null]);
+});
+
+test("a packing item on both lists is said to be on the member's own", () => {
+    const rows = [{ item_name: 'Towel', user_id: 7 }, { item_name: 'towels', user_id: null }];
+    assert.equal(markPackedAlready([{ item_name: 'Towel' }], rows)[0].already, 'mine');
+});
+
+test('an item twice in one import is marked the second time', () => {
+    const items = markPackedAlready([{ item_name: 'Socks' }, { item_name: 'socks' }, { item_name: 'Sock' }]);
+    assert.deepEqual(items.map(i => i.already), [null, 'repeat', 'repeat']);
+});
+
+test('packing names with no letters to compare are never called repeats', () => {
+    const items = markPackedAlready([{ item_name: '\u5145\u96fb\u5668' }, { item_name: '\u50d8' }], [{ item_name: '\u6c34' }]);
+    assert.deepEqual(items.map(i => i.already), [null, null]);
 });
 
 const { matchStops, findStopDuplicate, combineStops } = require('../controllers/importDuplicates');

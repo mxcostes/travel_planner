@@ -996,51 +996,45 @@ router.patch('/:trip_id/packing_list/update/:item_id', async (req, res) => {
 
 // Paste a free-form packing list (e.g. suggested by an AI assistant) and let
 // Claude split it into individual items for review before anything is saved.
-router.get('/:trip_id/packing_list/import', async (req, res) => {
-    const { trip_id } = req.params;
+router.get('/:trip_id/packing_list/import', (req, res) => renderPackingImport(req, res));
 
+// The paste page. After a problem it comes back with what was pasted.
+async function renderPackingImport(req, res, error = null, status = 200) {
     try {
-        const [tripResult] = await db.query("SELECT * FROM trips WHERE trip_id = ?", [trip_id]);
-        if (tripResult.length === 0) {
-            return res.status(404).send("Trip not found.");
-        }
-        res.render('pages/packing_list_import', { trip: tripResult[0] });
+        const trip = await loadTripRow(req.params.trip_id);
+        res.status(status).render('pages/packing_list_import', { trip, error, listText: (req.body && req.body.listText) || '' });
     } catch (err) {
         console.error("❌ Failed to load packing list import page:", err);
         res.status(500).send("❌ Failed to load page.");
     }
-});
+}
 
 router.post('/:trip_id/packing_list/import', aiLimiter, async (req, res) => {
     const { trip_id } = req.params;
-    const listText = (req.body.listText || '').trim();
-
-    if (!listText) {
-        return res.status(400).send("Paste a packing list first.");
-    }
+    const listText = String(req.body.listText || '').trim();
+    if (!listText) return renderPackingImport(req, res, 'Paste a packing list first.', 400);
 
     try {
-        const [tripResult] = await db.query("SELECT * FROM trips WHERE trip_id = ?", [trip_id]);
-        if (tripResult.length === 0) {
-            return res.status(404).send("Trip not found.");
-        }
+        const trip = await loadTripRow(trip_id);
 
-        const items = await extractPackingListFromText(listText);
-
+        const items = (await extractPackingListFromText(listText)).filter(item => item.item_name && item.item_name.trim());
         if (items.length === 0) {
-            return res.status(422).send("❌ Couldn't find any items in that text. Try pasting the full list.");
+            return renderPackingImport(req, res, 'No items were found in that text. Check that the whole list was pasted.', 422);
         }
 
         const role = res.locals.tripRole;
+        const sharedTrip = (await tripMemberCount(trip_id)) > 1;
+        const marked = markPackedAlready(items, await loadVisiblePackingItems(trip_id, req.session.user.id));
         res.render('pages/packing_list_import_review', {
-            trip: tripResult[0],
-            items: markPackedAlready(items, await loadVisiblePackingItems(trip_id, req.session.user.id)),
-            sharedTrip: (await tripMemberCount(trip_id)) > 1,
+            trip,
+            // With nobody else on the trip there is one list, whoever its items belong to.
+            items: marked.map(item => (!sharedTrip && item.already && item.already !== 'repeat' ? { ...item, already: 'list' } : item)),
+            sharedTrip,
             canShare: role === 'owner' || role === 'editor'
         });
     } catch (err) {
         console.error("❌ Failed to extract packing list:", err);
-        res.status(500).send("❌ Failed to read that list. Try again.");
+        renderPackingImport(req, res, 'That list couldn\'t be read. Your text is still here, so try again in a moment.', 500);
     }
 });
 
@@ -2376,7 +2370,7 @@ router.get('/:trip_id', async (req, res) => {
         res.render('pages/trip_dashboard', {
             trip,
             lines,
-            towns: tripSummary.townNames(destinations.tripDestinations(plan)),
+            route: tripSummary.tripRoute(plan.orderedStops.map((stop) => stop.place), destinations.tripDestinations(plan)),
             shareProblem: { unknown: 'No Kosmos account uses that email. Ask them to sign up first, then share again.', already: 'That person is already on this trip.' }[req.query.share] || null,
             // Where the trip goes (never home), for the insurance link.
             tripDestination: destinations.mainDestination(plan),

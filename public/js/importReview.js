@@ -1,4 +1,4 @@
-// Reviewing what a pasted plan or a booking's document gave: what's ticked, how many that makes, and one-line
+// Reviewing what a pasted plan, a pasted packing list or a booking's document gave: what's ticked, how many that makes, and one-line
 // summaries that follow the fields behind Edit
 // (views/partials/import_review_item.ejs). Without it the form still saves
 // what its boxes and radios say.
@@ -63,6 +63,7 @@
             if (slot) slot.textContent = text;
         };
         var kind = item.getAttribute('data-review-item');
+        if (kind === 'packing') return; // just a name, always on show
         var facts;
         if (kind === 'itinerary') {
             var date = value('date');
@@ -97,7 +98,7 @@
             });
         } else if (target.hasAttribute('data-tick')) {
             followTick(item);
-        } else if (target.type === 'radio') {
+        } else if (item && target.type === 'radio') {
             tickOf(item).checked = target.value !== 'skip';
         } else if (item) {
             summarise(item);
@@ -107,6 +108,15 @@
     form.addEventListener('input', function (e) {
         var item = e.target.closest('[data-review-item]');
         if (item && e.target.hasAttribute('data-field')) summarise(item);
+    });
+
+    // In a plain list of names, Enter goes on to the next one: saving a
+    // half-checked list would be a surprise.
+    form.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || e.isComposing || !e.target.hasAttribute('data-enter-next')) return;
+        e.preventDefault();
+        var names = all(form, '[data-enter-next]');
+        (names[names.indexOf(e.target) + 1] || save).focus();
     });
 
     window.ReviewForm.openFoldsOnError(form);
