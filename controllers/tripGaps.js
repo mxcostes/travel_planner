@@ -5,6 +5,7 @@
 // extraction offers each flight/train leg as one.
 
 const { lodgingPlace } = require('./lodgingSegments');
+const { isRegion, isSight } = require('./placeRegions');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -39,9 +40,9 @@ function formatDay(day) {
 // "Via Roma 1, 98039 Taormina ME, Italy" -> "Taormina" and
 // "123 Main St, Austin, TX 78701, USA" -> "Austin", and Google's city
 // suggestions like "Rome, Metropolitan City of Rome Capital, Italy" ->
-// "Rome". Postcodes, short region codes and named regions are dropped; a
+// "Rome", and "Hikone, Shiga, Japan" -> "Hikone". Postcodes, short region codes and named regions are dropped; a
 // bare "NYC" is kept as is.
-const REGION_WORDS = /\b(province|provincia|metropolitan|county|region|regione|state|prefecture|department|d[ée]partement|district|oblast|voivodeship|canton|governorate|municipality|parish|territory|autonomous|community)\b/i;
+const REGION_WORDS = /\b(province|provincia|metropolitan|county|region|regione|state|prefecture|department|d[ée]partement|district|oblast|voivodeship|canton|governorate|municipality|parish|territory|autonomous|community|consortium|regency)\b/i;
 
 // "3500 Ocean Dr Vero Beach": a street number, the street, then the town with
 // no comma between. Captures what follows the street.
@@ -73,11 +74,20 @@ function cityOf(location) {
 
     // With 3+ parts the last is the country and the town sits just before it
     // (or before a "STATE ZIP" part, which cleans to nothing, or a named
-    // region like "Province of Siena", which is skipped).
+    // region like "Province of Siena" or "Shiga", which is skipped).
     const startAt = segments.length >= 3 ? segments.length - 2 : 0;
+    const country = segments[segments.length - 1];
+    let region = null;
     for (let i = startAt; i >= 0; i--) {
         const city = clean(segments[i]);
-        if (city && !(i > 0 && REGION_WORDS.test(city))) return city;
+        if (!city || (i > 0 && REGION_WORDS.test(city))) continue;
+        if (i > 0 && !region && isRegion(city, country)) {
+            region = city;
+            continue;
+        }
+        // Only a street or a sight before the region: the region says more.
+        if (region && i === 0 && (STREET.test(segments[0]) || isSight(city))) return region;
+        return city;
     }
     return clean(segments[0]) || null;
 }

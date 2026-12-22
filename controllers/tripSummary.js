@@ -3,6 +3,7 @@
 
 const { bookingRows } = require('./bookingsView');
 const { expenseTotals } = require('./expensesView');
+const { townLabel } = require('./placeNames');
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -37,4 +38,18 @@ function townNames(places = []) {
     return [...new Set(places.map((place) => place.split(',')[0].replace(/\s*\([A-Z]{3}\)$/, '').trim()).filter(Boolean))];
 }
 
-module.exports = { townNames, itineraryLine, bookingsLine, expensesLine, packingLine };
+/**
+ * The dashboard's route line. A trip with stops shows exactly those, in the
+ * edit page's order, a town again if the trip comes back to it; otherwise
+ * `guessed` (destinations.tripDestinations) from bookings and activities.
+ * A stop goes by the start of its name ("Hikone, Shiga, Japan" -> Hikone),
+ * or by its town when that is a street address.
+ */
+function tripRoute(stopPlaces = [], guessed = []) {
+    const names = stopPlaces
+        .map((place) => townNames([/\d/.test(place.split(',')[0]) ? townLabel(place) || place : place])[0])
+        .filter(Boolean);
+    return names.length ? names.filter((name, i) => name !== names[i - 1]) : townNames(guessed);
+}
+
+module.exports = { townNames, tripRoute, itineraryLine, bookingsLine, expensesLine, packingLine };

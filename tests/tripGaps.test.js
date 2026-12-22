@@ -13,6 +13,26 @@ const trip = {
 const lodging = (start, end, location) => ({ accommodation_type: 'Lodging', vendor_name: 'Hotel', start_date: start, end_date: end, location });
 const transport = (start, from, to, end = null) => ({ accommodation_type: 'Transportation', vendor_name: 'Air', start_date: start, end_date: end, start_location: from, end_location: to });
 
+test('cityOf steps over a region to the town', () => {
+    const cases = {
+        'Hikone, Shiga, Japan': 'Hikone', 'Naha, Okinawa, Japan': 'Naha',
+        '1-1 Konkicho, Hikone, Shiga 522-0061, Japan': 'Hikone',
+        'Palermo, Sicily, Italy': 'Palermo', 'Mondello, Palermo, PA, Sicily, Italy': 'Palermo',
+        'Medellín, Medellin, Antioquia, Colombia': 'Medellin',
+        'Austin, Texas, USA': 'Austin', 'Long Beach, California, USA': 'Long Beach',
+        'Paris, Île-de-France, France': 'Paris', 'Ubud, Gianyar Regency, Bali, Indonesia': 'Ubud',
+        'San Vito Lo Capo, Free municipal consortium of Trapani, Italy': 'San Vito Lo Capo',
+        // A region that is also a city stays the city.
+        'Kinkaku-ji, Kyoto, Japan': 'Kyoto', 'Central Park, New York, USA': 'New York',
+        'Frogner, Oslo, Norway': 'Oslo',
+        // With no town to be found, the region is the best there is.
+        'Churaumi Aquarium, Okinawa, Japan': 'Okinawa', '12 Main St, Texas, USA': 'Texas', 'Okinawa, Japan': 'Okinawa'
+    };
+    for (const [place, town] of Object.entries(cases)) assert.equal(cityOf(place), town, place);
+    assert.equal(searchLabel('Hikone, Shiga, Japan'), 'Hikone, Japan');
+    assert.ok(samePlace('Naha, Okinawa, Japan', 'Okinawa'));
+});
+
 test('cityOf pulls the town out of common address shapes', () => {
     assert.equal(cityOf('Via Roma 1, 98039 Taormina ME, Italy'), 'Taormina');
     assert.equal(cityOf('123 Main St, Austin, TX 78701, USA'), 'Austin');

@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { townNames, itineraryLine, bookingsLine, expensesLine, packingLine } = require('../controllers/tripSummary');
+const { townNames, tripRoute, itineraryLine, bookingsLine, expensesLine, packingLine } = require('../controllers/tripSummary');
 
 test('itineraryLine counts activities and empty days', () => {
     assert.equal(itineraryLine([{ count: 2 }, { count: 0 }, { count: 1 }]), '3 activities · 1 of 3 days still empty');
@@ -24,6 +24,16 @@ test('bookingsLine names the next booking, if any is still to come', () => {
 test('townNames drops countries and airport codes, and repeats', () => {
     assert.deepEqual(townNames(['Lisbon, Portugal', 'Lisbon (LIS)', 'Porto, Portugal']), ['Lisbon', 'Porto']);
     assert.deepEqual(townNames([]), []);
+});
+
+test('tripRoute is the stops when there are any, else the guess', () => {
+    const stops = ['Tokyo, Japan', 'Kyoto', 'Hikone, Shiga, Japan', 'Osaka', 'Hiroshima', 'Okinawa'];
+    assert.deepEqual(tripRoute(stops, ['Montreal, Canada', 'Tokyo, Japan', 'Itsukushima Shrine, Japan']),
+        ['Tokyo', 'Kyoto', 'Hikone', 'Osaka', 'Hiroshima', 'Okinawa']);
+    assert.deepEqual(tripRoute(['Tokyo, Japan', 'Tokyo', 'Kyoto', 'Tokyo']), ['Tokyo', 'Kyoto', 'Tokyo']);
+    assert.deepEqual(tripRoute(['Rua Augusta 12, 1100-048 Lisboa, Portugal']), ['Lisboa']);
+    assert.deepEqual(tripRoute([], ['Lisbon, Portugal', 'Porto, Portugal']), ['Lisbon', 'Porto']);
+    assert.deepEqual(tripRoute(), []);
 });
 
 test('expensesLine and packingLine', () => {

@@ -17,7 +17,7 @@
 
     <%- include('../partials/navbar') %>
 
-    <% const base = `/trips/${trip.trip_id}`; const isOwner = tripRole === 'owner'; %>
+    <% const base = `/trips/${trip.trip_id}`; const isOwner = tripRole === 'owner'; const towns = [...new Set(route)]; %>
     <% const parts = [
         { href: `${base}/itinerary`, icon: 'bi-calendar3', name: 'Itinerary', line: lines.itinerary },
         { href: `${base}/bookings`, icon: 'bi-ticket-perforated', name: 'Bookings', line: lines.bookings },
@@ -33,8 +33,8 @@
                 <%= trip.formattedDateRange %>
                 <% if (tripRole !== 'viewer') { %> · <a href="<%= base %>/edit">Edit trip</a><% } %>
             </div>
-            <% if (towns.length) { %>
-                <div><i class="bi bi-geo-alt" aria-hidden="true"></i> <%= towns.join(' → ') %></div>
+            <% if (route.length) { %>
+                <div><i class="bi bi-geo-alt" aria-hidden="true"></i> <%= route.join(' → ') %></div>
             <% } %>
         </div>
 

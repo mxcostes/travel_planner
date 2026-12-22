@@ -2,6 +2,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { stopSuggestions, buildTripPlan, destinationForDay } = require('../controllers/destinations');
 
+test('a stop named for the region covers a suggested town in it', () => {
+    const trip = { start_date: '2027-04-23', end_date: '2027-05-08', start_location: 'Tokyo, Japan', end_location: 'Naha, Okinawa, Japan' };
+    const stops = [
+        { stop_id: 1, place: 'Tokyo, Japan', arrive_date: '2027-04-24', leave_date: '2027-04-27' },
+        { stop_id: 2, place: 'Okinawa', arrive_date: '2027-05-03', leave_date: '2027-05-08' }
+    ];
+    assert.deepEqual(stopSuggestions(trip, stops), []);
+});
+
 const oneWay = {
     trip_id: 1,
     start_date: '2027-03-01',

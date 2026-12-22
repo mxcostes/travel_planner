@@ -268,7 +268,8 @@ function daysInPlace(plan, place) {
 // nothing is assumed until the user adds one - and none for a round trip,
 // whose start and end are most likely home.
 //
-// A suggestion is skipped when a stop is already in that town, or a stop
+// A suggestion is skipped when a stop is already in that town (or its region,
+// "Okinawa" for "Naha, Okinawa, Japan"), or a stop
 // already covers (or arrives on) that day. Both are open-ended stops: the
 // start one lasts until the next stop, the end one to the end of the trip. An unscheduled trip works in day numbers, and has a last day only
 // when it has a length.
@@ -286,7 +287,7 @@ function stopSuggestions(trip, stops = []) {
         ? buildTripPlan(schedule.virtualTrip(trip), { stops: stops.map(schedule.virtualStop) })
         : buildTripPlan(trip, { stops });
 
-    const alreadyStop = (place) => plan.orderedStops.some(s => townKey(s.place) === townKey(place));
+    const alreadyStop = (place) => plan.orderedStops.some(s => townKey(s.place) === townKey(place) || samePlace(s.place, place));
     const dayTaken = (day) => Boolean(stopOnNight(plan, day)) || plan.stopSegments.some(s => s.start === day);
     const suggestion = (kind, place, day) => ({
         kind,
