@@ -2370,7 +2370,7 @@ router.get('/:trip_id', async (req, res) => {
         res.render('pages/trip_dashboard', {
             trip,
             lines,
-            route: tripSummary.tripRoute(plan.orderedStops.map((stop) => stop.place), destinations.tripDestinations(plan)),
+            towns: tripSummary.townNames(destinations.tripDestinations(plan)),
             shareProblem: { unknown: 'No Kosmos account uses that email. Ask them to sign up first, then share again.', already: 'That person is already on this trip.' }[req.query.share] || null,
             // Where the trip goes (never home), for the insurance link.
             tripDestination: destinations.mainDestination(plan),
