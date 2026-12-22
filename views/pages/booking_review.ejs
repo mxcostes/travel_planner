@@ -41,8 +41,7 @@
 
             <%- include('../partials/booking_summary', { booking, extractedData, source: 'document' }) %>
 
-            <input type="hidden" name="file_name" value="<%= fileName %>">
-            <input type="hidden" name="original_name" value="<%= originalName %>">
+            <input type="hidden" name="upload_token" value="<%= uploadToken %>">
             <input type="hidden" name="extracted_data" value="<%= extractedData %>">
 
             <div class="save-bar d-flex gap-2">

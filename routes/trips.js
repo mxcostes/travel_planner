@@ -813,7 +813,7 @@ router.post('/:trip_id/budget/scan-receipt', checkExpensesAccess(), aiLimiter, u
 });
 
 // The receipt being reviewed, which no expense has yet. Only for whoever
-// scanned it: the token is looked up in their session.
+// scanned it: see holdUpload.
 router.get('/:trip_id/budget/scan-receipt/file/:token', checkExpensesAccess(), async (req, res) => {
     const receipt = heldUpload(req, req.params.token);
     if (!receipt) return res.status(404).send("Receipt not found.");
@@ -1756,11 +1756,9 @@ router.post('/:trip_id/bookings/add', upload.single('bookingFile'), async (req, 
         await insertBookingFromFields(trip_id, {
             ...req.body,
             end_date: req.body.end_date || '',
-            file_name: file ? file.key : null,
-            original_name: file ? file.name : null,
             extracted_data: null,
             replace_booking_id: decision && decision.type === 'update' ? decision.id : null
-        }, { via: 'manual', userId: req.session.user?.id });
+        }, { via: 'manual', userId: req.session.user?.id, file });
         res.redirect(`/trips/${trip_id}/bookings`);
     } catch (err) {
         console.error("❌ Error adding booking:", err);
@@ -1809,7 +1807,7 @@ router.post('/:trip_id/bookings/extract', aiLimiter, uploadMemory.single('bookin
             booking: extracted.booking || {},
             yearAdjusted: extracted.yearAdjusted || 0,
             extractedData: JSON.stringify(extracted),
-            fileName: key,
+            uploadToken: holdUpload(req, { key, originalname: req.file.originalname }),
             originalName: req.file.originalname,
             apiKey: process.env.GOOGLE_API_KEY
         });
@@ -1825,8 +1823,9 @@ router.post('/:trip_id/bookings/add-extracted', async (req, res) => {
     const { trip_id } = req.params;
 
     try {
+        const file = takeUpload(req);
         const { bookingId, hasExtras, replaced } = await insertBookingFromFields(trip_id, req.body, {
-            via: 'pdf', name: req.body.original_name, userId: req.session.user?.id
+            via: 'pdf', name: file && file.name, userId: req.session.user?.id, file
         });
 
         if (hasExtras) {

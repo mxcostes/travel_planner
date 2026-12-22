@@ -259,7 +259,8 @@ router.post('/email-import/:import_id/confirm', async (req, res) => {
         }
 
         const { bookingId, hasExtras, replaced } = await insertBookingFromFields(tripId, req.body, {
-            via: 'email', name: imports[0].subject || imports[0].original_name, sender: imports[0].sender_email, userId
+            via: 'email', name: imports[0].subject || imports[0].original_name, sender: imports[0].sender_email, userId,
+            file: { key: imports[0].file_name, name: imports[0].original_name }
         });
         await db.query("UPDATE pending_imports SET status = 'reviewed' WHERE import_id = ?", [import_id]);
 

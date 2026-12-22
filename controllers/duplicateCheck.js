@@ -16,29 +16,35 @@ function duplicateDecision(body = {}) {
     return match ? { type: 'update', id: parseInt(match[1], 10) } : null;
 }
 
-// A file uploaded with the first submit is already stored. Rather than send
-// its storage key back through the browser (where it could be swapped for
-// someone else's file), hold it in the session under a random token.
+// A file uploaded with the first submit, or scanned, is already stored. The
+// page that follows carries it as a signed token rather than its bare storage
+// key, which could be swapped for someone else's file. The token names who
+// uploaded it and only works for them. (Not kept in the session: scans in two
+// tabs would overwrite each other's.)
+const tokenKey = crypto.createHmac('sha256', process.env.SESSION_SECRET || crypto.randomBytes(32)).update('held upload').digest();
+const userIdOf = (req) => (req.session && req.session.user && req.session.user.id) || null;
+const signature = (payload) => crypto.createHmac('sha256', tokenKey).update(payload).digest();
+
 function holdUpload(req, file) {
     if (!file || !file.key) return '';
-    const token = crypto.randomBytes(12).toString('hex');
-    req.session.heldUploads = { ...(req.session.heldUploads || {}), [token]: { key: file.key, name: file.originalname } };
-    return token;
+    const payload = Buffer.from(JSON.stringify([file.key, file.originalname, userIdOf(req)])).toString('base64url');
+    return `${payload}.${signature(payload).toString('base64url')}`;
 }
 
-/** The file held under `token`, still held: { key, name } or null. */
+/** The file `token` stands for, { key, name }, or null when it isn't this user's. */
 function heldUpload(req, token) {
-    const held = req.session.heldUploads || {};
-    return Object.hasOwn(held, token) ? held[token] : null;
+    const [payload, signed = ''] = String(token || '').split('.');
+    const given = Buffer.from(signed, 'base64url');
+    const expected = signature(payload);
+    if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return null;
+    const [key, name, userId] = JSON.parse(Buffer.from(payload, 'base64url').toString());
+    return userId === userIdOf(req) ? { key, name } : null;
 }
 
 /** The file for this submit: a fresh upload, or one held from the first submit. */
 function takeUpload(req) {
     if (req.file) return { key: req.file.key, name: req.file.originalname };
-    const token = req.body && req.body.upload_token;
-    const upload = token ? heldUpload(req, token) : null;
-    if (upload) delete req.session.heldUploads[token];
-    return upload;
+    return heldUpload(req, req.body && req.body.upload_token);
 }
 
 const NOT_ECHOED = new Set(['duplicate_action', 'upload_token']);

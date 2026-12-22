@@ -23,10 +23,12 @@ function cleanConfirmation(value) {
 // keeps the saved booking's value.
 //
 // `source` says where it came from ({ via, name, sender, userId }, see
-// origins.js). It comes from the route, never the form. A replaced booking
-// keeps its first origin and records this one as its latest update.
+// origins.js) and its stored document (file: { key, name }). It comes from the
+// route, never the form, which could name someone else's file. A replaced
+// booking keeps its first origin and records this one as its latest update.
 async function insertBookingFromFields(tripId, fields, source = {}) {
-    let { accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, file_name, original_name, extracted_data, replace_booking_id } = fields;
+    let { accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, extracted_data, replace_booking_id } = fields;
+    const { key: file_name, name: original_name } = source.file || {};
     const confirmation_number = cleanConfirmation(fields.confirmation_number);
     const details = detailValues(fields);
     const detailList = [details.start_time, details.end_time, details.travel_number, details.phone, details.notes];
