@@ -356,7 +356,7 @@
         var span = result.first && result.last ? ' (' + fmt(result.first) + ' – ' + fmt(result.last) + ')' : '';
         note.querySelector('[data-note-text]').textContent =
             'Read your pasted table as a calendar: ' + result.dayCount + ' day' + (result.dayCount === 1 ? '' : 's') + span +
-            ', each with its own date. Check it over, then extract.' +
+            ', each with its own date. Check it over, then press Find activities.' +
             (result.undated ? ' ' + result.undated + ' heading' + (result.undated === 1 ? ' has' : 's have') + ' no date we could work out, so ' + (result.undated === 1 ? 'it is' : 'they are') + ' kept as written.' : '');
         note.hidden = false;
         var undo = note.querySelector('[data-note-undo]');

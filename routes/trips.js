@@ -1928,18 +1928,16 @@ router.post('/:trip_id/bookings/:booking_id/import-extras', async (req, res) => 
 // Paste a free-form itinerary (e.g. a day-by-day plan drafted in a separate
 // chat) and let Claude pull out individual dated activities for review
 // before anything is saved.
-router.get('/:trip_id/itinerary/import', async (req, res) => {
-    const { trip_id } = req.params;
+router.get('/:trip_id/itinerary/import', (req, res) => renderPlanImport(req, res));
 
+// The paste page. After a problem it comes back with what was pasted.
+async function renderPlanImport(req, res, error = null, status = 200) {
     try {
-        const [tripResult] = await db.query("SELECT * FROM trips WHERE trip_id = ?", [trip_id]);
-        if (tripResult.length === 0) {
-            return res.status(404).send("Trip not found.");
-        }
-        const trip = tripResult[0];
+        const trip = await loadTripRow(req.params.trip_id);
         const ymd = (value) => { const day = toDay(value); return day === null ? null : dayToYmd(day); };
-        res.render('pages/itinerary_import', {
-            trip,
+        res.status(status).render('pages/itinerary_import', {
+            trip, error,
+            planText: (req.body && req.body.planText) || '',
             // For a pasted calendar's headings ("Sun 25"), which leave out the month and year.
             tripStart: ymd(trip.start_date),
             tripEnd: ymd(trip.end_date)
@@ -1948,23 +1946,15 @@ router.get('/:trip_id/itinerary/import', async (req, res) => {
         console.error("❌ Failed to load itinerary import page:", err);
         res.status(500).send("❌ Failed to load page.");
     }
-});
+}
 
 router.post('/:trip_id/itinerary/import', aiLimiter, async (req, res) => {
     const { trip_id } = req.params;
-    const planText = (req.body.planText || '').trim();
-
-    if (!planText) {
-        return res.status(400).send("Paste an itinerary first.");
-    }
+    const planText = String(req.body.planText || '').trim();
+    if (!planText) return renderPlanImport(req, res, 'Paste a plan first.', 400);
 
     try {
-        const [tripResult] = await db.query("SELECT * FROM trips WHERE trip_id = ?", [trip_id]);
-        if (tripResult.length === 0) {
-            return res.status(404).send("Trip not found.");
-        }
-
-        const trip = tripResult[0];
+        const trip = await loadTripRow(trip_id);
         const ymd = (value) => { const day = toDay(value); return day === null ? null : dayToYmd(day); };
         const startDate = ymd(trip.start_date);
         const endDate = ymd(trip.end_date);
@@ -1977,7 +1967,7 @@ router.post('/:trip_id/itinerary/import', aiLimiter, async (req, res) => {
         });
 
         if (extracted.itinerary_segments.length === 0 && extracted.expense_items.length === 0 && extracted.stops.length === 0) {
-            return res.status(422).send("❌ Couldn't find any dated activities in that text. Try pasting the full day-by-day plan.");
+            return renderPlanImport(req, res, 'No stops, activities or costs were found in that text. Check that the whole plan was pasted.', 422);
         }
 
         // Flag dates outside the trip so the review page can point them out.
@@ -2007,7 +1997,7 @@ router.post('/:trip_id/itinerary/import', aiLimiter, async (req, res) => {
         });
     } catch (err) {
         console.error("❌ Failed to extract itinerary plan:", err);
-        res.status(500).send("❌ Failed to read that itinerary. Try again.");
+        renderPlanImport(req, res, 'That plan couldn\'t be read. Your text is still here, so try again in a moment.', 500);
     }
 });
 

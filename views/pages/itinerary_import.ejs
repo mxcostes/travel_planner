@@ -9,6 +9,7 @@
     <link rel="icon" type="image/png" href="/images/favicon-32.png">
     <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
     <link rel="stylesheet" href="/css/styles.css?v=<%= assetVersion %>">
 </head>
 
@@ -17,34 +18,42 @@
     <!-- Navigation Bar -->
     <%- include('../partials/navbar') %>
 
-    <div class="container mt-4" style="max-width: 700px;">
-        <h3>Import itinerary from chat</h3>
+    <main class="container mt-4 import-review">
+        <h1 class="h4 mb-1">Import a plan</h1>
         <p class="text-muted">
-            Paste a day-by-day itinerary you drafted elsewhere - a planning chat, an email, notes, whatever - and
-            Claude will pull out the individual activities so you can review and add them to
-            <strong><%= trip.trip_name %></strong>.
+            For <strong><%= trip.trip_name %></strong>. Paste a day-by-day plan from a chat, an email or notes, and Claude
+            picks out the stops, activities and costs for you to check. Nothing is saved until you press Save.
         </p>
 
-        <form method="POST" action="/trips/<%= trip.trip_id %>/itinerary/import">
+        <% if (locals.error) { %>
+            <div class="alert alert-danger" role="alert"><%= error %></div>
+        <% } %>
+
+        <form method="POST" action="/trips/<%= trip.trip_id %>/itinerary/import" class="card p-3" data-paste-import="Reading the plan...">
+            <label for="plan-text" class="form-label small mb-1">Your plan</label>
             <%# Pasting a table (a calendar from Word, Google Docs or a sheet) is read cell by cell
                 by public/js/calendarPaste.js, so each cell keeps its day; the trip's dates fill in
-                the month and year the headings leave out. %>
-            <textarea class="form-control mb-2" name="planText" rows="16" data-calendar-paste
+                the month and year the headings leave out.
+                The line break after the opening tag is dropped by the browser, so one typed first is kept. %>
+            <textarea class="form-control" id="plan-text" name="planText" rows="14" data-calendar-paste aria-describedby="plan-text-note"
                 data-trip-start="<%= tripStart || '' %>" data-trip-end="<%= tripEnd || '' %>"
-                placeholder="Day 1 - Tokyo&#10;9:00am - Arrive Narita, train to Shinjuku&#10;1:00pm - Lunch at Ichiran ramen&#10;3:00pm - Explore Shinjuku Gyoen&#10;&#10;Day 2 - Tokyo&#10;..."
-                required></textarea>
-            <div class="alert alert-info small py-2 mb-2" id="calendar-paste-note" role="status" hidden>
+                placeholder="Day 1 - Tokyo&#10;9:00am - Arrive Narita, train to Shinjuku&#10;1:00pm - Lunch at Ichiran ramen&#10;3:00pm - Explore Shinjuku Gyoen&#10;&#10;Day 2 - Tokyo&#10;..." required>
+<%= locals.planText || '' %></textarea>
+            <div class="alert alert-info small py-2 mt-2 mb-0" id="calendar-paste-note" role="status" hidden>
                 <span data-note-text></span>
                 <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-note-undo>Use the plain paste instead</button>
             </div>
-            <p class="small text-muted mb-3">Planning in a calendar table? Copy the table itself from Word, Google Docs or a spreadsheet and paste it here: each day keeps its own activities.</p>
-            <div class="d-flex gap-2 mb-5">
-                <button type="submit" class="btn btn-primary flex-grow-1">Extract Activities</button>
-                <a href="/trips/<%= trip.trip_id %>/itinerary" class="btn btn-secondary">Cancel</a>
+            <div class="form-text" id="plan-text-note">Planning in a calendar table? Copy the table itself from Word, Google Docs or a
+                spreadsheet, and each day keeps its own activities.</div>
+            <div class="d-flex gap-2 mt-3">
+                <button type="submit" class="btn btn-primary flex-grow-1">Find activities</button>
+                <a href="/trips/<%= trip.trip_id %>/itinerary" class="btn btn-outline-secondary">Cancel</a>
             </div>
         </form>
-    </div>
-    <script src="/js/calendarPaste.js?v=<%= assetVersion %>"></script>
+        <p class="small text-muted mt-3">Have a booking confirmation instead? <a href="/trips/<%= trip.trip_id %>/bookings">Scan it on the bookings page</a>.</p>
+    </main>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/calendarPaste.js?v=<%= assetVersion %>"></script>
+    <script src="/js/pasteImport.js?v=<%= assetVersion %>"></script>
 </body>
 </html>
