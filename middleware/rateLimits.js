@@ -5,6 +5,8 @@ const rateLimit = require('express-rate-limit');
 // shared store (e.g. Redis) if the app ever runs on more than one.
 // req.ip is the real client address because server.js sets `trust proxy`.
 
+const { typed } = require('../controllers/accountFields');
+
 const MINUTE = 60 * 1000;
 
 // Failed logins per IP. Successful logins don't count, so a household
@@ -20,12 +22,14 @@ const loginLimiter = rateLimit({
     legacyHeaders: false,
     handler: (req, res, next, options) => {
         res.status(options.statusCode).render('auth/login', {
-            error: "Too many failed attempts. Please wait 15 minutes and try again."
+            error: "Too many failed attempts. Please wait 15 minutes and try again.",
+            values: { email: typed(req.body.email) }
         });
     }
 });
 
-// New accounts per IP.
+// New accounts per IP. Runs after the form's fields are checked, so typos
+// don't use up the allowance.
 const signupLimiter = rateLimit({
     windowMs: 60 * MINUTE,
     limit: 5,
@@ -33,7 +37,22 @@ const signupLimiter = rateLimit({
     legacyHeaders: false,
     handler: (req, res, next, options) => {
         res.status(options.statusCode).render('auth/signup', {
-            error: "Too many sign-ups from this network. Please try again in an hour."
+            error: "Too many sign-ups from this network. Please try again in an hour.",
+            values: { username: typed(req.body.username), email: typed(req.body.email) }
+        });
+    }
+});
+
+// Password reset emails asked for per IP. Each account also has its own cap,
+// in controllers/passwordReset.js.
+const forgotPasswordLimiter = rateLimit({
+    windowMs: 60 * MINUTE,
+    limit: 10,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (req, res, next, options) => {
+        res.status(options.statusCode).render('auth/forgot_password', {
+            error: "Too many reset requests from this network. Please try again in an hour."
         });
     }
 });
@@ -82,4 +101,4 @@ const activityCardsLimiter = paidApiLimiter({
     message: "Too many activity lookups. Please try again later."
 });
 
-module.exports = { loginLimiter, signupLimiter, aiLimiter, mapsLimiter, activityCardsLimiter };
+module.exports = { loginLimiter, signupLimiter, forgotPasswordLimiter, aiLimiter, mapsLimiter, activityCardsLimiter };

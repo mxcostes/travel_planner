@@ -45,7 +45,7 @@ const GUIDES = [
       blurb: 'Taormina, Mount Etna, Syracuse and the baroque towns in about a week.' }
 ];
 
-router.get('/privacy', (req, res) => res.render('public/privacy', { updated: UPDATED }));
+router.get('/privacy', (req, res) => res.render('public/privacy', { updated: 'December 26, 2026' }));
 router.get('/terms', (req, res) => res.render('public/terms', { updated: UPDATED }));
 router.get('/affiliate-disclosure', (req, res) => res.render('public/affiliate_disclosure', { updated: UPDATED }));
 router.get('/contact', (req, res) => res.render('public/contact', { contactEmail: process.env.CONTACT_EMAIL || null }));

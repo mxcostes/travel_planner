@@ -19,27 +19,32 @@
                     <img src="/images/kosmos-logo.png" alt="Kosmos" class="auth-logo mx-auto d-block mb-3" width="120">
                     <h2 class="text-center">Sign Up</h2>
 
-                    <% if (error) { %>
-                        <div class="alert alert-danger"><%= error %></div>
+                    <% const values = locals.values || {}, errors = locals.errors || {}; %>
+                    <% if (locals.error) { %>
+                        <div class="alert alert-danger" role="alert"><%= error %></div>
                     <% } %>
 
                     <form action="/auth/signup" method="POST">
                         <div class="mb-3">
                             <label for="username" class="form-label">Username</label>
-                            <input type="text" class="form-control" id="username" name="username" required>
+                            <input type="text" class="form-control <%= errors.username ? 'is-invalid' : '' %>" id="username" name="username" value="<%= values.username || '' %>" maxlength="50" autocomplete="nickname" <% if (errors.username) { %>aria-invalid="true" aria-describedby="username-error"<% } %> required>
+                            <% if (errors.username) { %>
+                                <div class="invalid-feedback" id="username-error"><%= errors.username %></div>
+                            <% } %>
                         </div>
 
                         <div class="mb-3">
                             <label for="email" class="form-label">Email</label>
-                            <input type="email" class="form-control" id="email" name="email" required>
+                            <input type="email" class="form-control <%= errors.email ? 'is-invalid' : '' %>" id="email" name="email" value="<%= values.email || '' %>" maxlength="100" autocomplete="email" <% if (errors.email) { %>aria-invalid="true" aria-describedby="email-error"<% } %> required>
+                            <% if (errors.email) { %>
+                                <div class="invalid-feedback" id="email-error"><%= errors.email %> <% if (locals.emailTaken) { %><a href="/auth/login">Log in</a> or <a href="/auth/forgot-password">reset your password</a>.<% } %></div>
+                            <% } %>
                         </div>
 
-                        <div class="mb-3">
-                            <label for="password" class="form-label">Password</label>
-                            <input type="password" class="form-control" id="password" name="password" required>
-                        </div>
+                        <%- include('../partials/new_password_field', { label: 'Password', problem: errors.password }) %>
 
                         <button type="submit" class="btn btn-primary w-100">Sign Up</button>
+                        <p class="small text-muted text-center mt-2 mb-0">By signing up, you agree to our <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>
                     </form>
 
                     <p class="text-center mt-3">Already have an account? <a href="/auth/login">Log in</a></p>
@@ -48,5 +53,6 @@
         </div>
     </div>
 
+    <script src="/js/showPassword.js?v=<%= assetVersion %>"></script>
 </body>
 </html>

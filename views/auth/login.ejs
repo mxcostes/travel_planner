@@ -19,29 +19,37 @@
                     <img src="/images/kosmos-logo.png" alt="Kosmos" class="auth-logo mx-auto d-block mb-3" width="120">
                     <h2 class="text-center">Login</h2>
 
-                    <% if (error) { %>
-                        <div class="alert alert-danger"><%= error %></div>
+                    <% if (locals.notice) { %>
+                        <div class="alert alert-success" role="status"><%= notice %></div>
+                    <% } %>
+                    <% if (locals.error) { %>
+                        <div class="alert alert-danger" role="alert"><%= error %></div>
                     <% } %>
 
                     <form action="/auth/login" method="POST">
                         <div class="mb-3">
                             <label for="email" class="form-label">Email</label>
-                            <input type="email" class="form-control" id="email" name="email" required>
+                            <input type="email" class="form-control" id="email" name="email" value="<%= (locals.values || {}).email || '' %>" autocomplete="username" required>
                         </div>
 
                         <div class="mb-3">
                             <label for="password" class="form-label">Password</label>
-                            <input type="password" class="form-control" id="password" name="password" required>
+                            <div class="input-group">
+                                <input type="password" class="form-control" id="password" name="password" autocomplete="current-password" required>
+                                <button type="button" class="btn btn-outline-secondary" data-show-password="password" aria-label="Show password" aria-pressed="false" hidden>Show</button>
+                            </div>
                         </div>
 
                         <button type="submit" class="btn btn-primary w-100">Login</button>
                     </form>
 
-                    <p class="text-center mt-3">Don't have an account? <a href="/auth/signup">Sign Up</a></p>
+                    <p class="text-center mt-3 mb-1"><a href="/auth/forgot-password">Forgot password?</a></p>
+                    <p class="text-center">Don't have an account? <a href="/auth/signup">Sign Up</a></p>
                 </div>
             </div>
         </div>
     </div>
 
+    <script src="/js/showPassword.js?v=<%= assetVersion %>"></script>
 </body>
 </html>

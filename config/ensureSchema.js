@@ -17,6 +17,17 @@ const STATEMENTS = [
         PRIMARY KEY (stop_id),
         KEY trip_id (trip_id),
         CONSTRAINT trip_stops_ibfk_1 FOREIGN KEY (trip_id) REFERENCES trips (trip_id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
+    // Password reset links that have been emailed and not used yet. Only a hash
+    // of each link's token is kept (see controllers/passwordReset.js).
+    `CREATE TABLE IF NOT EXISTS password_resets (
+        token_hash char(64) NOT NULL,
+        user_id int NOT NULL,
+        expires_at datetime NOT NULL,
+        created_at datetime DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (token_hash),
+        KEY user_id (user_id),
+        CONSTRAINT password_resets_user_fk FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`
 ];
 

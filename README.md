@@ -55,6 +55,18 @@ GOOGLE_API_KEY=your_google_api_key
 SESSION_SECRET=your_secret
 ```
 
+Password reset emails go out through Mailgun. In production, set:
+
+```env
+APP_URL=https://your-domain
+MAILGUN_API_KEY=your_mailgun_sending_key
+MAILGUN_DOMAIN=your_verified_sending_domain
+MAIL_FROM=Kosmos <no-reply@your-domain>   # optional
+MAILGUN_API_URL=https://api.eu.mailgun.net   # only for an EU Mailgun account
+```
+
+Without the Mailgun settings, a local copy prints emails to the console instead of sending them.
+
 4. Start the app locally:
 
 ```bash
