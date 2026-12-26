@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Change Email - Kosmos</title>
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" href="/images/favicon-32.png">
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/styles.css?v=<%= assetVersion %>">
+</head>
+<body>
+
+    <div class="container mt-5">
+        <div class="row justify-content-center">
+            <div class="col-md-5">
+                <div class="card p-4">
+                    <img src="/images/kosmos-logo.png" alt="Kosmos" class="auth-logo mx-auto d-block mb-3" width="120">
+                    <% const values = locals.values || {}, errors = locals.errors || {}; %>
+                    <h2 class="text-center">Change Email</h2>
+                    <p>We'll send a link to the new address to confirm it. You'll log in with it from now on.</p>
+
+                    <form action="/auth/change-email" method="POST">
+                        <div class="mb-3">
+                            <label for="email" class="form-label">Email</label>
+                            <input type="email" class="form-control <%= errors.email ? 'is-invalid' : '' %>" id="email" name="email" value="<%= values.email || '' %>" maxlength="100" autocomplete="email" <% if (errors.email) { %>aria-invalid="true" aria-describedby="email-error"<% } %> required>
+                            <% if (errors.email) { %><div class="invalid-feedback" id="email-error"><%= errors.email %></div><% } %>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Your password</label>
+                            <div class="input-group <%= errors.password ? 'has-validation' : '' %>">
+                                <input type="password" class="form-control <%= errors.password ? 'is-invalid' : '' %>" id="password" name="password" autocomplete="current-password" <% if (errors.password) { %>aria-invalid="true" aria-describedby="password-error"<% } %> required>
+                                <button type="button" class="btn btn-outline-secondary" data-show-password="password" aria-label="Show password" aria-pressed="false" hidden>Show</button>
+                                <% if (errors.password) { %><div class="invalid-feedback" id="password-error"><%= errors.password %></div><% } %>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100">Save and Send Link</button>
+                    </form>
+
+                    <p class="text-center mt-3"><a href="/">Cancel</a></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/showPassword.js?v=<%= assetVersion %>"></script>
+</body>
+</html>

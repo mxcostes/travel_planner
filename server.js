@@ -8,6 +8,8 @@ const multer = require('multer');
 const { securityHeaders, sameOriginWrites } = require('./middleware/security');
 const db = require('./config/db');
 const { forwardingAddress } = require('./controllers/forwardingAddress');
+const { unconfirmedEmail } = require('./controllers/emailVerification');
+const { canSendEmail } = require('./config/mailer');
 
 const MySQLStore = require('express-mysql-session')(session);
 
@@ -73,6 +75,7 @@ const authRoutes = require('./routes/auth');
 const emailImportRoutes = require('./routes/emailImport');
 const publicRoutes = require('./routes/public');
 const inviteRoutes = require('./routes/invites');
+const emailVerificationRoutes = require('./routes/emailVerification');
 
 
 
@@ -119,6 +122,7 @@ app.use(async (req, res, next) => {
 // Routes
 app.use('/trips', tripsRoutes);
 app.use('/auth', authRoutes);
+app.use('/auth', emailVerificationRoutes);
 app.use('/', publicRoutes);
 app.use('/', inviteRoutes);
 app.use('/', emailImportRoutes);
@@ -144,6 +148,11 @@ app.get('/', async (req, res) => {
 
     try {
         const [trips] = await db.query(tripsSql, [userId]);
+
+        // For the reminder to confirm their email (partials/confirm_email.ejs).
+        res.locals.confirmResult = req.query.confirm;
+        res.locals.unconfirmed = !canSendEmail() ? null : await unconfirmedEmail(db, userId)
+            .catch(err => { console.error("⚠️ Could not check the user's email:", err.message); return null; });
 
         // Nothing to list yet, own or shared: show how to start instead.
         if (trips.length === 0) {

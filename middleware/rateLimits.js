@@ -109,4 +109,12 @@ const shareLimiter = paidApiLimiter({
     message: "You've shared trips many times today. Please try again tomorrow."
 });
 
-module.exports = { loginLimiter, signupLimiter, forgotPasswordLimiter, aiLimiter, mapsLimiter, activityCardsLimiter, shareLimiter };
+// Confirmation emails and address changes. Address changes ask for the
+// password, so this also limits guessing it.
+const emailLimiter = paidApiLimiter({
+    windowMs: 60 * MINUTE,
+    limit: 10,
+    message: "Too many tries. Please wait an hour and try again."
+});
+
+module.exports = { loginLimiter, signupLimiter, forgotPasswordLimiter, aiLimiter, mapsLimiter, activityCardsLimiter, shareLimiter, emailLimiter };

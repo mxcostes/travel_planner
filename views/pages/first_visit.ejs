@@ -17,6 +17,7 @@
     <%- include('../partials/navbar2') %>
 
     <main class="container mt-4 mb-4" style="max-width: 860px;">
+        <%- include('../partials/confirm_email') %>
         <% if (pendingImportCount > 0) { %>
             <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <span><%= pendingImportCount === 1 ? 'A booking you forwarded is' : `${pendingImportCount} bookings you forwarded are` %> ready to review. Saving <%= pendingImportCount === 1 ? 'it' : 'one' %> can start your first trip.</span>

@@ -29,6 +29,18 @@ const STATEMENTS = [
         KEY user_id (user_id),
         CONSTRAINT password_resets_user_fk FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
+    // Links that confirm an account's email address. email is the address the
+    // link was sent to (see controllers/emailVerification.js).
+    `CREATE TABLE IF NOT EXISTS email_verifications (
+        token_hash char(64) NOT NULL,
+        user_id int NOT NULL,
+        email varchar(100) NOT NULL,
+        expires_at datetime NOT NULL,
+        created_at datetime DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (token_hash),
+        KEY user_id (user_id),
+        CONSTRAINT email_verifications_user_fk FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
     // People invited to a trip who haven't joined yet, one row per address.
     // Joining removes the row (see controllers/tripInvites.js).
     `CREATE TABLE IF NOT EXISTS trip_invites (
@@ -53,6 +65,13 @@ const STATEMENTS = [
 // Columns added to tables that schema.sql already creates. MySQL has no
 // ADD COLUMN IF NOT EXISTS, so each one is checked in information_schema first.
 const COLUMNS = [
+    // When the user showed that their email address is theirs. NULL until
+    // then, including for accounts from before this was asked.
+    {
+        table: 'users',
+        column: 'email_verified_at',
+        alter: `ALTER TABLE users ADD COLUMN email_verified_at datetime DEFAULT NULL`
+    },
     // Who a packing-list item belongs to. NULL is a shared ("group gear") item
     // every trip member sees; a user id is that person's own item, which only
     // they see. Existing rows stay NULL, so nothing already listed disappears.

@@ -68,7 +68,11 @@ async function resetPassword(db, token, passwordHash) {
             await conn.rollback();
             return false;
         }
-        await conn.query('UPDATE users SET password_hash = ? WHERE user_id = ?', [passwordHash, link.user_id]);
+        // Using an emailed link also shows that the address is theirs.
+        await conn.query(
+            'UPDATE users SET password_hash = ?, email_verified_at = COALESCE(email_verified_at, NOW()) WHERE user_id = ?',
+            [passwordHash, link.user_id]
+        );
         await conn.query('DELETE FROM password_resets WHERE user_id = ?', [link.user_id]);
         // express-mysql-session's table; data is the session as JSON text.
         await conn.query(

@@ -1,0 +1,14 @@
+<%# Home page reminder while the user's email isn't confirmed (set in server.js; unconfirmed is null once it is). %>
+<% if (locals.unconfirmed) { %>
+    <div class="alert alert-<%= locals.confirmResult === 'failed' ? 'warning' : 'light border' %> d-flex flex-wrap justify-content-between align-items-center gap-2 py-2" role="status">
+        <span class="small">
+            <% if (locals.confirmResult === 'failed') { %>We couldn't send a link to <strong class="text-break"><%= unconfirmed.email %></strong>. Check the address, or try again later.
+            <% } else if (unconfirmed.sent) { %>We sent a link to <strong class="text-break"><%= unconfirmed.email %></strong>. Open it to confirm your email, so you can get back in if you forget your password.
+            <% } else { %>Is <strong class="text-break"><%= unconfirmed.email %></strong> right? Confirm your email, so you can get back in if you forget your password.<% } %>
+        </span>
+        <span class="d-flex align-items-center gap-2">
+            <form action="/auth/verify-email/send" method="POST"><button type="submit" class="btn btn-sm btn-outline-primary"><%= unconfirmed.sent ? 'Send again' : 'Send link' %></button></form>
+            <a href="/auth/change-email" class="btn btn-sm btn-link">Change email</a>
+        </span>
+    </div>
+<% } %>

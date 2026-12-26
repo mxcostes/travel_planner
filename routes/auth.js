@@ -7,6 +7,7 @@ const { loginLimiter, signupLimiter, forgotPasswordLimiter } = require('../middl
 const { typed, isEmail, passwordProblem, checkSignup, duplicateField } = require('../controllers/accountFields');
 const { sendResetLink, isLinkValid, resetPassword } = require('../controllers/passwordReset');
 const { acceptInvite } = require('../controllers/tripInvites');
+const { prepareVerification } = require('../controllers/emailVerification');
 const { appUrl, canSendEmail, sendEmail } = require('../config/mailer');
 
 // Start a fresh session on login, so a session id planted before login
@@ -77,6 +78,17 @@ router.post('/signup', checkSignupForm, signupLimiter, async (req, res) => {
         }
         console.error(error);
         return res.render('auth/signup', { values, error: "An error occurred. Please try again." });
+    }
+
+    if (canSendEmail()) {
+        // The account works without this, and the home page offers to send
+        // it again, so a problem here is only logged.
+        try {
+            const send = await prepareVerification(db, { sendEmail, appUrl }, { userId, ...values });
+            send().catch(err => console.error('❌ Could not send a confirmation email:', err.message));
+        } catch (err) {
+            console.error('❌ Could not prepare a confirmation email:', err.message);
+        }
     }
 
     try {
