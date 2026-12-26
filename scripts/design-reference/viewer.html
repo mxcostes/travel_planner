@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KOSMOS design reference</title>
+<meta name="claude:search" content="A browsable reference of every page and pop-up in the KOSMOS travel planner, shown with sample trip data. Open a page at desktop, tablet or phone width, pick any element to get its template file and line, write what should change, and copy the list. Also lists which pages changed in each update. A page gallery or UI inventory.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10161f);--ink:light-dark(#14202e,#e8edf4);--soft:light-dark(#536275,#a3b0c0);--line:light-dark(#d5dce5,#2b3645);--stage:light-dark(#dfe5ec,#080c12);--navy:#0d3b66;--deep:#0a2f52;--gold:#ffcc00;--link:light-dark(#0d4f8b,#8cc2f5);--pick:#d6006c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;display:grid;grid-template-columns:272px minmax(0,1fr);overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid #3d9bff;outline-offset:2px}
+#rail{background:var(--navy);color:#fff;display:flex;flex-direction:column;height:100dvh}
+#rail header{padding:18px 16px 12px;display:grid;gap:12px}
+#rail h1{margin:0;font-size:21px;line-height:1.15;font-weight:700;display:flex;gap:10px;align-items:center}
+#rail h1 img{width:34px;height:34px}
+#find{width:100%;height:44px;border:1px solid #5f83a6;border-radius:8px;background:var(--deep);padding:0 12px}
+#find::placeholder{color:#b9cadb}
+#nav{overflow-y:auto;padding:0 8px 24px;flex:1}
+#nav h2{font-size:14px;font-weight:600;color:#b9cadb;margin:16px 8px 4px}
+#nav a{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-radius:6px;color:#fff;text-decoration:none;font-size:15px;line-height:1.3}
+#nav a:hover{background:#184c7c}
+#nav a[aria-current]{background:var(--gold);color:#14202e;font-weight:600}
+.new{font-size:13px;font-weight:600;color:var(--gold);flex:none}
+a[aria-current] .new{color:inherit}
+main{display:flex;flex-direction:column;height:100dvh}
+#bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 20px;border-bottom:1px solid var(--line)}
+#where{flex:1 1 260px}
+#where h2{margin:0;font-size:20px;line-height:1.2}
+#where p{margin:2px 0 0;font-size:14px;color:var(--soft);overflow-wrap:anywhere}
+.btn{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-weight:600;font-size:15px}
+.btn:hover{border-color:var(--soft)}
+#pick[aria-pressed=true]{background:var(--pick);border-color:var(--pick);color:#fff}
+#sizes{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#sizes button{min-height:42px;padding:0 13px;border:0;background:none;font-size:15px}
+#sizes button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+#stage{flex:1;background:var(--stage);overflow:hidden;position:relative;min-height:0}
+#stage iframe{position:absolute;top:0;border:0;background:#fff;transform-origin:0 0}
+#all{flex:1;overflow-y:auto;padding:28px 28px 60px}
+#all>h2{font-size:34px;line-height:1.05;margin:0 0 8px;font-weight:700}
+#all>p{margin:0 0 24px;color:var(--soft);max-width:66ch}
+#all h3{font-size:19px;margin:34px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:22px 18px}
+.grid a{color:inherit;text-decoration:none;font-size:15px;font-weight:600}
+.grid img,.grid i{display:block;width:100%;aspect-ratio:64/45;border:1px solid var(--line);border-radius:6px;margin-bottom:7px;background:var(--stage)}
+.grid a:hover img{border-color:var(--link)}
+.grid b{color:var(--pick);font-size:14px;margin-left:6px}
+#updates{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+#updates li{border-top:1px solid var(--line);padding-top:10px}
+#updates strong{font-weight:600}#updates time{color:var(--soft);margin-right:10px}
+#updates a{color:var(--link);margin-right:12px}
+#tray{border-top:1px solid var(--line);max-height:38dvh;display:flex;flex-direction:column}
+#tray header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 20px}
+#tray h2{margin:0;font-size:17px;flex:1 1 160px}
+#tray ol{list-style:none;margin:0;padding:5px 20px 14px;overflow-y:auto;display:grid;gap:10px}
+#tray li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 44px;gap:4px 12px;align-items:center}
+#tray li div{font-size:14px;color:var(--soft);overflow-wrap:anywhere;line-height:1.35}
+#tray li div strong{display:block;color:var(--ink);font-size:15px}
+#tray input{height:44px;width:100%;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 12px}
+#tray li button{height:44px;border:0;background:none;font-size:22px;color:var(--soft)}
+#copybox{width:calc(100% - 40px);margin:0 20px 14px;min-height:110px;font:14px/1.4 ui-monospace,monospace;color:inherit;background:var(--bg);border:1px solid var(--line)}
+#say{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#14202e;color:#fff;border-radius:8px;padding:10px 16px;font-size:15px;max-width:90vw;z-index:9}
+#menu{display:none}
+@media(max-width:860px){
+body{grid-template-columns:minmax(0,1fr)}
+#rail{position:fixed;inset:0 auto 0 0;width:min(300px,86vw);z-index:5;visibility:hidden}
+#rail.open{visibility:visible;box-shadow:0 0 0 100vmax rgb(0 0 0/.5)}
+#menu{display:block}
+#bar{padding:10px 12px}#where{flex-basis:170px}#all{padding:20px 16px 50px}
+#tray li{grid-template-columns:minmax(0,1fr) 44px}#tray li input{grid-column:1/-1;grid-row:2}
+}
+</style>
+</head>
+<body>
+<nav id="rail" aria-label="Pages">
+<header><h1><img src="img/kosmos-mark.png" alt="">KOSMOS design reference</h1>
+<input id="find" type="search" placeholder="Find a page" aria-label="Find a page" autocomplete="off"></header>
+<div id="nav"></div>
+</nav>
+<main>
+<div id="bar">
+<button class="btn" id="menu" aria-expanded="false" aria-controls="rail">Pages</button>
+<div id="where"><h2 id="name">All pages</h2><p id="file"></p></div>
+<div id="sizes" role="group" aria-label="Page width">
+<button data-w="1280">Desktop</button><button data-w="768">Tablet</button><button data-w="390">Phone</button>
+</div>
+<button class="btn" id="pick" aria-pressed="false">Pick an element</button>
+</div>
+<div id="stage" hidden></div>
+<div id="all">
+<h2>Every page in KOSMOS</h2>
+<p>Open a page, choose “Pick an element” and click what you want changed. You get its template file and line to paste into Claude. Trips, people and prices are samples, maps are placeholders, and all partner links are switched on.</p>
+<div id="groups"></div>
+<h3>Updates</h3>
+<ul id="updates"></ul>
+</div>
+<section id="tray" aria-label="Picked elements" hidden>
+<header><h2 id="count"></h2><button class="btn" id="clear">Clear</button><button class="btn" id="copy">Copy list</button></header>
+<textarea id="copybox" aria-label="List to copy" readonly hidden></textarea>
+<ol id="picks"></ol>
+</section>
+</main>
+<div id="say" role="status" hidden></div>
+<script src="data.js"></script>
+<script src="thumbs.js"></script>
+<script>
+{
+const D = window.KREF, $ = id => document.getElementById(id);
+const pages = new Map(D.groups.flatMap(g => g.pages.map(p => [p.id, { ...p, group: g.name }])));
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('kosmos-ref-' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('kosmos-ref-' + k, JSON.stringify(v)); } catch {} } };
+
+// Pages marked "Changed" or "New" in the most recent update.
+const latest = D.updates[0] || { added: [], changed: [] };
+const mark = id => latest.added.includes(id) ? 'New' : latest.changed.includes(id) ? 'Changed' : '';
+const full = p => p.group === p.name ? p.name : `${p.group}: ${p.name}`;
+const day = s => new Date(s + 'T12:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+let current = null, frame = null, picking = false;
+let width = store.get('width', 1280);
+let picks = store.get('picks', []);
+
+// ---- Lists
+$('nav').append(el('a', { href: '#all', textContent: 'All pages' }));
+for (const g of D.groups) {
+  const box = el('div', {}, el('h2', { textContent: g.name }));
+  const grid = el('div', { className: 'grid' });
+  for (const p of g.pages) {
+    const link = el('a', { href: '#' + p.id }, p.name);
+    link.dataset.find = `${p.name} ${g.name} ${p.url} ${p.view}`.toLowerCase();
+    if (mark(p.id)) link.append(el('span', { className: 'new', textContent: mark(p.id) }));
+    box.append(link);
+    const thumb = window.KREF_THUMBS?.[p.id];
+    const card = el('a', { href: '#' + p.id }, thumb ? el('img', { src: thumb, alt: '', loading: 'lazy' }) : el('i'), p.name);
+    if (mark(p.id)) card.append(el('b', { textContent: mark(p.id) }));
+    grid.append(card);
+  }
+  $('nav').append(box);
+  $('groups').append(el('h3', { textContent: g.name }), grid);
+}
+for (const u of D.updates) {
+  const li = el('li', {}, el('time', { textContent: day(u.date) }), el('strong', { textContent: u.note }));
+  const ids = [...u.added, ...u.changed].filter(id => pages.has(id));
+  if (ids.length) li.append(el('div', {}, ...ids.map(id => el('a', { href: '#' + id, textContent: full(pages.get(id)) }))));
+  $('updates').append(li);
+}
+$('find').addEventListener('input', () => {
+  const q = $('find').value.trim().toLowerCase();
+  for (const box of $('nav').querySelectorAll('div')) {
+    let any = false;
+    for (const a of box.querySelectorAll('a')) { a.hidden = !a.dataset.find.includes(q); any ||= !a.hidden; }
+    box.hidden = !any;
+  }
+});
+
+// ---- Showing a page
+function fit() {
+  if (!frame) return;
+  const s = $('stage'), scale = Math.min(1, s.clientWidth / width);
+  Object.assign(frame.style, { width: width + 'px', height: s.clientHeight / scale + 'px', transform: `scale(${scale})`, left: Math.max(0, (s.clientWidth - width * scale) / 2) + 'px' });
+}
+const ro = new ResizeObserver(fit); ro.observe($('stage'));
+function show() {
+  const id = location.hash.slice(1), p = pages.get(id);
+  current = p || null;
+  for (const a of $('nav').querySelectorAll('a')) {
+    const on = a.getAttribute('href') === '#' + (p ? id : 'all');
+    on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+    if (on) a.scrollIntoView({ block: 'nearest' });
+  }
+  $('all').hidden = !!p; $('stage').hidden = !p; $('sizes').hidden = !p; $('pick').hidden = !p;
+  $('name').textContent = p ? full(p) : 'All pages';
+  $('file').textContent = p ? `${p.url} · ${p.view}` : `${pages.size} pages and pop-ups · updated ${latest.date ? day(latest.date) : ''}`;
+  $('stage').replaceChildren(); frame = null;
+  setPicking(picking && !!p);
+  if (p) {
+    frame = el('iframe', { src: `pages/${id}.html`, title: p.name });
+    $('stage').append(frame); fit();
+  }
+  openRail(false);
+}
+function setWidth(w) {
+  width = w; store.set('width', w);
+  for (const b of $('sizes').children) b.setAttribute('aria-pressed', +b.dataset.w === w);
+  fit();
+}
+$('sizes').addEventListener('click', e => e.target.dataset.w && setWidth(+e.target.dataset.w));
+function openRail(on) { $('rail').classList.toggle('open', on); $('menu').setAttribute('aria-expanded', on); }
+$('menu').addEventListener('click', e => { e.stopPropagation(); openRail(true); });
+document.addEventListener('click', e => { if (!e.target.closest('#rail')) openRail(false); });
+
+// ---- Picking
+function setPicking(on) {
+  picking = on;
+  $('pick').setAttribute('aria-pressed', on);
+  $('pick').textContent = on ? 'Stop picking' : 'Pick an element';
+  frame?.contentWindow?.postMessage({ krefPick: on }, '*');
+}
+$('pick').addEventListener('click', () => setPicking(!picking));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { setPicking(false); openRail(false); } });
+window.addEventListener('message', e => {
+  const m = e.data;
+  if (!frame || e.source !== frame.contentWindow || !m?.kref) return;
+  if (m.ready) setPicking(picking);
+  if (m.stopPicking) setPicking(false);
+  if ('go' in m) pages.has(m.go) ? (m.go === current?.id ? frame.src = frame.src : location.hash = m.go) : say(`${m.label} has no page here`);
+  if (m.picked) { picks.push({ page: current.id, width, note: '', ...m.picked }); drawPicks(); $('picks').lastElementChild?.querySelector('input').focus(); }
+});
+const widthName = w => ({ 1280: 'desktop', 768: 'tablet', 390: 'phone' })[w];
+function drawPicks() {
+  store.set('picks', picks);
+  $('tray').hidden = !picks.length; $('copybox').hidden = true;
+  $('count').textContent = `${picks.length} picked`;
+  $('picks').replaceChildren(...picks.map((k, i) => {
+    const note = el('input', { id: 'note-' + i, value: k.note, placeholder: 'What should change?' });
+    note.setAttribute('aria-label', 'What should change?');
+    note.addEventListener('input', () => { k.note = note.value; store.set('picks', picks); });
+    const off = el('button', { textContent: '×' });
+    off.setAttribute('aria-label', 'Remove this one');
+    off.addEventListener('click', () => { picks.splice(i, 1); drawPicks(); });
+    return el('li', {}, el('div', {}, el('strong', { textContent: k.text || `<${k.tag}>` }), k.source || k.css), note, off);
+  }));
+}
+const asText = () => 'KOSMOS design changes\n\n' + picks.map((k, i) => {
+  const p = pages.get(k.page);
+  return [`${i + 1}. ${k.note || '(no note yet)'}`,
+    `   Page: ${p ? `${full(p)} (#${k.page}, ${p.url})` : k.page}, ${widthName(k.width)} width`,
+    `   Element: <${k.tag}>${k.css ? ' ' + k.css : ''}${k.text ? ` "${k.text}"` : ''}`,
+    `   Source: ${k.source || 'unknown'}${k.source && k.inside ? ' (drawn by a script inside this element)' : ''}`].join('\n');
+}).join('\n\n');
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(asText()); say('List copied'); }
+  catch { $('copybox').hidden = false; $('copybox').value = asText(); $('copybox').select(); say('Copy the selected text'); }
+});
+$('clear').addEventListener('click', () => { picks = []; drawPicks(); });
+
+let timer;
+function say(text) { $('say').textContent = text; $('say').hidden = false; clearTimeout(timer); timer = setTimeout(() => $('say').hidden = true, 2600); }
+
+setWidth([1280, 768, 390].includes(width) ? width : 1280);
+drawPicks(); show();
+window.addEventListener('hashchange', show);
+}
+</script>
+</body>
+</html>

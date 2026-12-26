@@ -1,0 +1,797 @@
+{
+ "files": {
+  "css/styles.css": "ff5ef19f3df7f366",
+  "data.js": "14e5fc3083d17427",
+  "frame.js": "48223aa257774d02",
+  "img/kosmos-logo.png": "5aaa1ae6eaa6af78",
+  "img/kosmos-mark.png": "a15aad6ee0520de4",
+  "img/map.svg": "8b3c3eb8406e7989",
+  "img/map_error.png": "1a1a56bc1e7eb7ba",
+  "img/receipt.svg": "43db6e82cba76eaa",
+  "index.html": "c3343a586425321e",
+  "js/activityCards.js": "fa1cdafcd439bbb4",
+  "js/activitySearch.js": "7ec548e7068bad7b",
+  "js/activityStops.js": "f8dbace2976a00c2",
+  "js/bookingReview.js": "de2c210029f0ce15",
+  "js/bookingTimes.js": "70cb7332d2f059db",
+  "js/bookings.js": "fd26017b6078cbed",
+  "js/budget.js": "910c82e327392049",
+  "js/calendarPaste.js": "293063761a5afb05",
+  "js/confirmDelete.js": "b280d6505c99cd19",
+  "js/copyLink.js": "8cb2ebcda0324aaa",
+  "js/dayBar.js": "005b135d3e3ff041",
+  "js/dayExplore.js": "49756aee4e049370",
+  "js/dayMap.js": "67e95b1fd7bf34ec",
+  "js/dayPlan.js": "d5258451b3955cbf",
+  "js/editTrip.js": "d38daa0b273d3a99",
+  "js/emailImport.js": "5a8e75279c0482f4",
+  "js/guideActivitySearch.js": "7f34942bf08d1a9b",
+  "js/imageFallback.js": "f91faf9fe604d5fc",
+  "js/importCompare.js": "f73c3da2c06d13aa",
+  "js/importReview.js": "d8943ee1d073e002",
+  "js/itinerary.js": "48ef8917b9d04e65",
+  "js/keepPlace.js": "3d55f6f912b60370",
+  "js/packingList.js": "cef2a14758159eda",
+  "js/pasteImport.js": "42168114599ffc50",
+  "js/placesAutocomplete.js": "1dba20b93b246611",
+  "js/planSchedule.js": "0dd563c45788b099",
+  "js/receiptReview.js": "28ba69788ac9edd6",
+  "js/receiptScan.js": "5cf9193eadcb65fe",
+  "js/reviewForm.js": "01631b95f0703e00",
+  "js/showPassword.js": "c5bbe568ce1a592c",
+  "js/stopPlaceField.js": "6caee229b7ddbe90",
+  "js/stopSuggestions.js": "5bcb21a132da55e9",
+  "js/tripDatesToggle.js": "480a94582daacf25",
+  "js/tripGaps.js": "3d6dfd567cf6c9f1",
+  "pages/activities.html": "ce895cab20829046",
+  "pages/affiliate-disclosure.html": "cb6d5fc841d68c30",
+  "pages/auto-forward.html": "353cf9df83f05b2f",
+  "pages/booking-extras.html": "8f5a64421b5755c0",
+  "pages/booking-review.html": "d86f618a7397b46c",
+  "pages/bookings-add.html": "6e64b7f2de48bcb7",
+  "pages/bookings-edit.html": "74d286757440339d",
+  "pages/bookings-help.html": "aa3a31057aa46239",
+  "pages/bookings-viewer.html": "1cc82f851c2e3b72",
+  "pages/bookings.html": "a4862bd5e7828a10",
+  "pages/budget-add.html": "878b96c6cf455f26",
+  "pages/budget-edit.html": "222e4a02b2a7b948",
+  "pages/budget-help.html": "ee02ddcb3b4cfe8c",
+  "pages/budget.html": "315198b558f013a2",
+  "pages/calendar.html": "a83bed7bf560fa7f",
+  "pages/change-email.html": "20f2ce95da66fc6e",
+  "pages/contact.html": "6cd9bb152dde7ca2",
+  "pages/dashboard-current.html": "65c3ba5ed2577315",
+  "pages/dashboard-new.html": "77824c14699e5a36",
+  "pages/dashboard.html": "cbb74f9a59e6ce24",
+  "pages/duplicate-activity.html": "1069218d7297a0f2",
+  "pages/email-import-review.html": "76399ef3c8d0f226",
+  "pages/email-import.html": "800d1c5c14170e86",
+  "pages/forgot-password-sent.html": "c1737393f844c3e4",
+  "pages/forgot-password.html": "1b3117d42ee7c875",
+  "pages/guide-choosing-activities.html": "9db819180bc180cd",
+  "pages/guide-day-trips.html": "e3eace57c082a4ce",
+  "pages/guide-group-trips.html": "662a34fc01d897e0",
+  "pages/guide-itinerary-planning.html": "efdf1d7f7242d154",
+  "pages/guide-lisbon-3-days.html": "221c794dca27b4dd",
+  "pages/guide-organising-bookings.html": "e822f2a47d691314",
+  "pages/guide-packing-list.html": "b3538a6513149e25",
+  "pages/guide-sicily-first-timer.html": "0fff332dd9ff2103",
+  "pages/guide-skip-the-line-tickets.html": "751bb1132e40dc89",
+  "pages/guide-splitting-costs.html": "e27efede9cbb44da",
+  "pages/guide-travel-insurance.html": "481be7ffd2ea1c55",
+  "pages/guide-walking-tours.html": "9389457397f96b8f",
+  "pages/guides.html": "33e1aca42633d147",
+  "pages/invite-expired.html": "e8494fe332a7036a",
+  "pages/invite-join.html": "c3d755a87fa4c933",
+  "pages/invite.html": "63cbc46bc9d0c1fe",
+  "pages/itinerary-add.html": "a2fb0b0cebee16ca",
+  "pages/itinerary-edit.html": "17303981147d6a73",
+  "pages/itinerary-empty.html": "4f33ec3bb478a08a",
+  "pages/itinerary-import-review.html": "4c1a2af7adad649e",
+  "pages/itinerary-import.html": "8a2d2cb8fc9fe015",
+  "pages/itinerary-plan-day.html": "c2fc8bfd38c2f7e3",
+  "pages/itinerary-unscheduled.html": "e95cee21b3463e40",
+  "pages/itinerary-viewer.html": "ee089c8936dcb259",
+  "pages/itinerary.html": "dfd143f5a77de5b4",
+  "pages/landing.html": "7b1a93f032eb05d2",
+  "pages/login-error.html": "c517cee962ea721d",
+  "pages/login.html": "625fc53fd7113e5c",
+  "pages/packing-help.html": "7a20404b4286b94d",
+  "pages/packing-import-review.html": "b44982a4c7544245",
+  "pages/packing-import.html": "62f57bfaecd720b9",
+  "pages/packing-solo.html": "d81c1f2523847b2f",
+  "pages/packing-viewer.html": "b6b3a94f788e6da6",
+  "pages/packing.html": "4b61b7ba3058d260",
+  "pages/past.html": "9ee9e072eea989aa",
+  "pages/privacy.html": "4449bc90201f28a6",
+  "pages/receipt-review.html": "5709b4cfaba6ea1f",
+  "pages/receipt-scan.html": "fee1d2258b175f00",
+  "pages/reset-password-expired.html": "a241f79947d386f5",
+  "pages/settle-up-help.html": "6931d104d361a3e2",
+  "pages/shared.html": "6e04c62316b1dac7",
+  "pages/signup-errors.html": "a9116d0fe3661086",
+  "pages/signup.html": "4884bc4072b8daa2",
+  "pages/terms.html": "a39d514e79c3deb6",
+  "pages/trip-add-plan.html": "a318907ba3b67ee4",
+  "pages/trip-add.html": "89411f5bfd45c364",
+  "pages/trip-edit-unscheduled.html": "bd5887af900efb86",
+  "pages/trip-edit.html": "dfd984be68a6482b",
+  "pages/trip-viewer.html": "2d0ee191ca9cad40",
+  "pages/trip.html": "c9b12c586252831d",
+  "pages/unscheduled.html": "77f6a999a3b07358",
+  "pages/upcoming.html": "f4f4aa8e3218d5da",
+  "pages/verify-email-expired.html": "b3670097d1ce39be",
+  "pages/verify-email.html": "9a2c78133d8f5a48",
+  "thumbs.js": "c5541966176bf5a0"
+ },
+ "pages": {
+  "landing": {
+   "html": "3a3ba17929842850",
+   "look": "3b8428b169fe2cf5"
+  },
+  "login": {
+   "html": "9e7be3aa502549d3",
+   "look": "33f661e0e08f7691"
+  },
+  "login-error": {
+   "html": "5c8d80dc4c60c3d3",
+   "look": "b217a8fb82016c43"
+  },
+  "signup": {
+   "html": "a4b5ec9823482013",
+   "look": "3f3b4079401db00b"
+  },
+  "signup-errors": {
+   "html": "870b1da10c42b871",
+   "look": "30772589404e660c"
+  },
+  "forgot-password": {
+   "html": "26c1ba1ddaef296e",
+   "look": "cb43f49258ecc3d0"
+  },
+  "forgot-password-sent": {
+   "html": "8b08063e1f5add95",
+   "look": "3b10c383bf2b3ed2"
+  },
+  "reset-password-expired": {
+   "html": "499979b37d12443b",
+   "look": "9df11560008ded2a"
+  },
+  "verify-email": {
+   "html": "5665668f78d1e6e1",
+   "look": "2f3d62e7f53a805b"
+  },
+  "verify-email-expired": {
+   "html": "ada5186baa48e5f0",
+   "look": "5c09539418ea546d"
+  },
+  "change-email": {
+   "html": "6091aa8692108d34",
+   "look": "59918d59a765216a"
+  },
+  "invite": {
+   "html": "d65d8eb644ff1433",
+   "look": "8efdacc543997f60"
+  },
+  "invite-join": {
+   "html": "0abbf56f7d82609c",
+   "look": "f8a49057a1b3d9d4"
+  },
+  "invite-expired": {
+   "html": "00d71cc9fd2b91c7",
+   "look": "094ac1462dd8d34e"
+  },
+  "contact": {
+   "html": "35cd949f12260ca3",
+   "look": "2104190e8e5df9ce"
+  },
+  "privacy": {
+   "html": "6547549587283fce",
+   "look": "eddcba1c7439291b"
+  },
+  "terms": {
+   "html": "f1d67d44c86215c4",
+   "look": "71947a8ef0675a0b"
+  },
+  "affiliate-disclosure": {
+   "html": "5b20686a9179d2ae",
+   "look": "8645ab0fc20f9bbf"
+  },
+  "dashboard": {
+   "html": "98c90b6b6ebcec26",
+   "look": "69646a0581781471"
+  },
+  "dashboard-current": {
+   "html": "872abcc326e60dbb",
+   "look": "7bacd20d62e5cebc"
+  },
+  "dashboard-new": {
+   "html": "03bdeb83d74dfc46",
+   "look": "cd2b7e57c4d2662a"
+  },
+  "upcoming": {
+   "html": "6c49607ff553c290",
+   "look": "f823955c4f49a51a"
+  },
+  "past": {
+   "html": "caea9793cd29021b",
+   "look": "3cbf4b9b3ac58e11"
+  },
+  "unscheduled": {
+   "html": "25f9e3e8bb49852f",
+   "look": "af96333cee2bf42c"
+  },
+  "shared": {
+   "html": "61a558d66a3b36f5",
+   "look": "b7be91be5a54110a"
+  },
+  "trip-add": {
+   "html": "cea433dbaa33cede",
+   "look": "2b25fdc3465c1784"
+  },
+  "trip-add-plan": {
+   "html": "609355f46d7e4f86",
+   "look": "7710591c489053e8"
+  },
+  "trip": {
+   "html": "a978f1325a90c942",
+   "look": "144d3926fc7048cd"
+  },
+  "trip-viewer": {
+   "html": "6fafc14c714460bd",
+   "look": "681564fda01f1612"
+  },
+  "trip-edit": {
+   "html": "f90b756d05879320",
+   "look": "d3f3e420386941f9"
+  },
+  "trip-edit-unscheduled": {
+   "html": "31ba5f793de06f4f",
+   "look": "c7ec693da75c4695"
+  },
+  "activities": {
+   "html": "9f9e290b5463a2fb",
+   "look": "f2195549031a1593"
+  },
+  "itinerary": {
+   "html": "97386df1db858b8d",
+   "look": "8c840565574c603f"
+  },
+  "itinerary-empty": {
+   "html": "63ddad2347916cfc",
+   "look": "4badee02452367a5"
+  },
+  "itinerary-edit": {
+   "html": "a92573c40ec7a581",
+   "look": "69df5205baf08fe3"
+  },
+  "itinerary-unscheduled": {
+   "html": "aefc404822143dc2",
+   "look": "3109366f22cc41c5"
+  },
+  "itinerary-viewer": {
+   "html": "42b1efc4c6aedb6a",
+   "look": "8e36578a01cf016c"
+  },
+  "itinerary-plan-day": {
+   "html": "d2e326508916ecdd",
+   "look": "f23a51dde06a258a"
+  },
+  "itinerary-add": {
+   "html": "80d0f61d59e3d6a3",
+   "look": "2fecb20fb239bd52"
+  },
+  "calendar": {
+   "html": "a504ffb8db49cda1",
+   "look": "aae8c79a850c43ef"
+  },
+  "itinerary-import": {
+   "html": "4583eaf0eb032e7b",
+   "look": "299f2661e9a30b8d"
+  },
+  "itinerary-import-review": {
+   "html": "7696295fd1eb783b",
+   "look": "a2aa0b5f4cd65c7d"
+  },
+  "duplicate-activity": {
+   "html": "9d1ef58fff617721",
+   "look": "290bb4f695827c9e"
+  },
+  "bookings": {
+   "html": "553e1a9767d45897",
+   "look": "df34d101609bea5c"
+  },
+  "bookings-edit": {
+   "html": "4525ea8e184f5571",
+   "look": "6d11a36063902db8"
+  },
+  "bookings-add": {
+   "html": "0970d6235d9950e8",
+   "look": "323ecf4e850fc4f9"
+  },
+  "bookings-viewer": {
+   "html": "c422ea11f6cc327f",
+   "look": "962ae33f9e100813"
+  },
+  "bookings-help": {
+   "html": "82d4140aee353f2b",
+   "look": "a8bb6c16191b47a0"
+  },
+  "booking-review": {
+   "html": "df5a29c2acc6e897",
+   "look": "f9dffa7d18a0a685"
+  },
+  "booking-extras": {
+   "html": "680a8f5a42aa2fc6",
+   "look": "0b5942f0bb8b57bb"
+  },
+  "email-import": {
+   "html": "63520ec19be4653c",
+   "look": "a3bd8c36df9dbf22"
+  },
+  "auto-forward": {
+   "html": "5af00fc6002050cd",
+   "look": "e1d78af99e5319e2"
+  },
+  "email-import-review": {
+   "html": "eea6e377f7e90c3b",
+   "look": "53b3e5afbeedcbc2"
+  },
+  "budget": {
+   "html": "aa8dcaeb0c95ed77",
+   "look": "781d353dd3af1d16"
+  },
+  "budget-edit": {
+   "html": "ff6262b9d2fbb93b",
+   "look": "0f365960e8c82d6c"
+  },
+  "budget-add": {
+   "html": "f32c0c63d27699c5",
+   "look": "2f1ffb5e41bb75cd"
+  },
+  "budget-help": {
+   "html": "ceb9f880c94e83b1",
+   "look": "56384291a9c6eea2"
+  },
+  "settle-up-help": {
+   "html": "757158f1da23580c",
+   "look": "7fc95d54f2eb467e"
+  },
+  "receipt-scan": {
+   "html": "fc47a29f99e51b7f",
+   "look": "e5553b7ead689f20"
+  },
+  "receipt-review": {
+   "html": "9b0032349c676fb1",
+   "look": "a06052c396d94a13"
+  },
+  "packing": {
+   "html": "de7ba744c791467a",
+   "look": "16c4ed407dd3ca75"
+  },
+  "packing-viewer": {
+   "html": "076de95ee70914c1",
+   "look": "e41d7b1500d2a7f7"
+  },
+  "packing-solo": {
+   "html": "c05622d2fbde1f8a",
+   "look": "08b790296bd4c673"
+  },
+  "packing-help": {
+   "html": "216f6b3cc6cb0921",
+   "look": "69113c3872a66814"
+  },
+  "packing-import": {
+   "html": "fba34c61dc0e348a",
+   "look": "5d51bfa8ec004186"
+  },
+  "packing-import-review": {
+   "html": "c20dce71727015c7",
+   "look": "b6bcbc7ffe5ef61e"
+  },
+  "guides": {
+   "html": "3eae6dd6accef7f2",
+   "look": "2e196a09bfa3e3a6"
+  },
+  "guide-packing-list": {
+   "html": "992793f7469724d8",
+   "look": "4db7ce3a7a8681af"
+  },
+  "guide-choosing-activities": {
+   "html": "edd0d06686dde949",
+   "look": "1c199f2d33a0a4e4"
+  },
+  "guide-itinerary-planning": {
+   "html": "8fa281068fd27ba4",
+   "look": "c002e1db52724d82"
+  },
+  "guide-walking-tours": {
+   "html": "8a30e187560b0fc1",
+   "look": "ed044815a6aaeea2"
+  },
+  "guide-day-trips": {
+   "html": "40e8cb6beeb75c81",
+   "look": "37c2750ac3ff095b"
+  },
+  "guide-skip-the-line-tickets": {
+   "html": "a30ff7521d90a72f",
+   "look": "d146159c5ae58fb2"
+  },
+  "guide-group-trips": {
+   "html": "fa3a5377a8b20399",
+   "look": "63a2b2a5e8cf3dc0"
+  },
+  "guide-splitting-costs": {
+   "html": "932e1a5708fd85d4",
+   "look": "ece0118309f05168"
+  },
+  "guide-organising-bookings": {
+   "html": "8f5d755dcf3964fb",
+   "look": "d53b83dd789e5d12"
+  },
+  "guide-travel-insurance": {
+   "html": "496e4ea08a42be9c",
+   "look": "80a4865f3063ffbf"
+  },
+  "guide-lisbon-3-days": {
+   "html": "2985a9de5e41d8f7",
+   "look": "bee78060929944a8"
+  },
+  "guide-sicily-first-timer": {
+   "html": "88f8e8f1b8c469e6",
+   "look": "fdd6bb5c9366437b"
+  }
+ },
+ "updates": [
+  {
+   "date": "2026-12-26",
+   "note": "Email confirmation",
+   "added": [
+    "verify-email",
+    "verify-email-expired",
+    "change-email"
+   ],
+   "changed": [
+    "privacy",
+    "dashboard",
+    "dashboard-current",
+    "dashboard-new"
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "note": "First visit home page",
+   "added": [
+    "trip-add-plan"
+   ],
+   "changed": [
+    "dashboard-new",
+    "trip-add"
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "note": "Trip invites",
+   "added": [
+    "invite",
+    "invite-join",
+    "invite-expired"
+   ],
+   "changed": [
+    "privacy",
+    "trip",
+    "trip-viewer"
+   ]
+  },
+  {
+   "date": "2026-12-26",
+   "note": "Password reset pages, clearer sign-up",
+   "added": [
+    "signup-errors",
+    "forgot-password",
+    "forgot-password-sent",
+    "reset-password-expired"
+   ],
+   "changed": [
+    "login",
+    "login-error",
+    "signup",
+    "privacy",
+    "bookings-add"
+   ]
+  },
+  {
+   "date": "2026-12-22",
+   "note": "Itinerary import page redesigned",
+   "added": [],
+   "changed": [
+    "trip",
+    "trip-viewer",
+    "itinerary-import",
+    "bookings-add"
+   ]
+  },
+  {
+   "date": "2026-12-22",
+   "note": "Packing list import pages redesigned",
+   "added": [],
+   "changed": [
+    "booking-review",
+    "email-import-review",
+    "packing-import",
+    "packing-import-review"
+   ]
+  },
+  {
+   "date": "2026-12-20",
+   "note": "Receipt scan and review redesigned",
+   "added": [],
+   "changed": [
+    "booking-review",
+    "budget",
+    "budget-edit",
+    "budget-add",
+    "budget-help",
+    "settle-up-help",
+    "receipt-scan",
+    "receipt-review"
+   ]
+  },
+  {
+   "date": "2026-12-20",
+   "note": "Activities redesigned; bookings keep times, details and where they came from",
+   "added": [],
+   "changed": [
+    "activities",
+    "itinerary",
+    "itinerary-empty",
+    "itinerary-edit",
+    "itinerary-unscheduled",
+    "itinerary-viewer",
+    "itinerary-plan-day",
+    "itinerary-add",
+    "bookings",
+    "bookings-edit",
+    "bookings-add",
+    "bookings-viewer",
+    "bookings-help",
+    "booking-review",
+    "email-import-review",
+    "budget",
+    "budget-edit",
+    "budget-add",
+    "budget-help",
+    "settle-up-help"
+   ]
+  },
+  {
+   "date": "2026-12-19",
+   "note": "Activities: one dropdown per place",
+   "added": [],
+   "changed": [
+    "activities"
+   ]
+  },
+  {
+   "date": "2026-12-19",
+   "note": "Add trip redesigned, sharing its form with edit trip",
+   "added": [],
+   "changed": [
+    "trip-add",
+    "trip-edit",
+    "trip-edit-unscheduled"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "note": "Edit trip redesigned: details and stops side by side, stop actions in a menu",
+   "added": [],
+   "changed": [
+    "trip-edit",
+    "trip-edit-unscheduled"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "note": "Trip dashboard redesigned: each part with its progress, people and sharing in one card",
+   "added": [
+    "trip-viewer"
+   ],
+   "changed": [
+    "trip",
+    "activities",
+    "itinerary",
+    "itinerary-empty",
+    "itinerary-edit",
+    "itinerary-unscheduled",
+    "itinerary-viewer",
+    "itinerary-plan-day",
+    "itinerary-add",
+    "calendar",
+    "itinerary-import",
+    "itinerary-import-review",
+    "duplicate-activity",
+    "bookings",
+    "bookings-edit",
+    "bookings-add",
+    "bookings-viewer",
+    "bookings-help",
+    "booking-review",
+    "booking-extras",
+    "budget",
+    "budget-edit",
+    "budget-add",
+    "budget-help",
+    "settle-up-help",
+    "receipt-scan",
+    "receipt-review",
+    "packing",
+    "packing-viewer",
+    "packing-solo",
+    "packing-help",
+    "packing-import",
+    "packing-import-review"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "note": "Packing list redesigned: tick items in place, add under each list",
+   "added": [
+    "packing-viewer",
+    "packing-solo"
+   ],
+   "changed": [
+    "packing",
+    "packing-help"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "note": "Expenses page redesigned as a dated list with settle up and spending cards",
+   "added": [
+    "budget-add"
+   ],
+   "changed": [
+    "bookings",
+    "bookings-edit",
+    "bookings-add",
+    "bookings-viewer",
+    "bookings-help",
+    "budget",
+    "budget-edit",
+    "budget-help",
+    "settle-up-help"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "note": "Bookings page redesigned as a dated list; booking edits include the location",
+   "added": [
+    "bookings-add",
+    "bookings-viewer"
+   ],
+   "changed": [
+    "bookings",
+    "bookings-edit",
+    "bookings-help",
+    "booking-review",
+    "email-import-review"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "note": "Booking extras review: compact rows; the day's bookings get icon pins on the map",
+   "added": [],
+   "changed": [
+    "itinerary",
+    "itinerary-empty",
+    "itinerary-edit",
+    "itinerary-unscheduled",
+    "itinerary-viewer",
+    "itinerary-plan-day",
+    "itinerary-add",
+    "itinerary-import-review",
+    "booking-extras"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "note": "Booking review: compact summary, shared with the email import review",
+   "added": [],
+   "changed": [
+    "booking-review",
+    "email-import-review"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "note": "Email import review: compact summary, trip picked by date; reorder and plan beside the map, with times counted back from fixed events",
+   "added": [],
+   "changed": [
+    "itinerary",
+    "itinerary-empty",
+    "itinerary-edit",
+    "itinerary-unscheduled",
+    "itinerary-viewer",
+    "itinerary-plan-day",
+    "itinerary-add",
+    "itinerary-import-review",
+    "booking-review",
+    "email-import-review"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "note": "Import review: compact rows by day, what needs a look first; Import button back",
+   "added": [],
+   "changed": [
+    "itinerary",
+    "itinerary-empty",
+    "itinerary-edit",
+    "itinerary-unscheduled",
+    "itinerary-viewer",
+    "itinerary-plan-day",
+    "itinerary-add",
+    "calendar",
+    "itinerary-import-review"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "note": "Itinerary redesigned: timeline day page, day strip, Add menu, whole-trip page",
+   "added": [
+    "itinerary-add"
+   ],
+   "changed": [
+    "itinerary",
+    "itinerary-empty",
+    "itinerary-edit",
+    "itinerary-unscheduled",
+    "itinerary-viewer",
+    "itinerary-plan-day",
+    "calendar"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "note": "Menu typo, single-day booking dates and expense buttons fixed",
+   "added": [],
+   "changed": [
+    "trip",
+    "activities",
+    "itinerary",
+    "itinerary-empty",
+    "itinerary-edit",
+    "itinerary-unscheduled",
+    "itinerary-viewer",
+    "itinerary-plan-day",
+    "itinerary-help",
+    "calendar",
+    "itinerary-import",
+    "itinerary-import-review",
+    "duplicate-activity",
+    "bookings",
+    "bookings-edit",
+    "bookings-help",
+    "booking-review",
+    "booking-extras",
+    "budget",
+    "budget-edit",
+    "budget-help",
+    "settle-up-help",
+    "receipt-scan",
+    "receipt-review",
+    "packing",
+    "packing-help",
+    "packing-import",
+    "packing-import-review"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "note": "First version",
+   "added": [],
+   "changed": []
+  }
+ ]
+}
