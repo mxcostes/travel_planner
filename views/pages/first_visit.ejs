@@ -1,0 +1,63 @@
+<%# The home page until the user is on a trip, their own or shared. importAddress is null when email import isn't set up. %>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Kosmos Travel Planner</title>
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" href="/images/favicon-32.png">
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="/css/styles.css?v=<%= assetVersion %>">
+</head>
+<body>
+
+    <%- include('../partials/navbar2') %>
+
+    <main class="container mt-4 mb-4" style="max-width: 860px;">
+        <% if (pendingImportCount > 0) { %>
+            <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span><%= pendingImportCount === 1 ? 'A booking you forwarded is' : `${pendingImportCount} bookings you forwarded are` %> ready to review. Saving <%= pendingImportCount === 1 ? 'it' : 'one' %> can start your first trip.</span>
+                <a href="/email-import" class="btn btn-sm btn-primary">Review</a>
+            </div>
+        <% } %>
+
+        <div class="card home-card text-center p-4 mb-4">
+            <img src="/images/kosmos-mark.png" alt="" class="mx-auto mb-2" width="64" height="64">
+            <h1 class="h3 mb-2">Welcome, <%= user.username %></h1>
+            <p class="mb-3">Add where you're going and when, and keep the itinerary, bookings, expenses and packing list together.</p>
+            <a href="/trips/trip_add" class="btn btn-primary btn-lg align-self-center">Plan your first trip</a>
+        </div>
+
+        <h2 class="h6 text-muted">Already started planning?</h2>
+        <div class="row g-3">
+            <div class="<%= importAddress ? 'col-md-6' : 'col-12' %>">
+                <div class="card p-3 h-100">
+                    <h3 class="h6"><i class="bi bi-card-text me-1" aria-hidden="true"></i> Paste a plan</h3>
+                    <p class="small text-muted">Have a day-by-day plan in a chat, an email or your notes? Name the trip, paste the plan, and check the activities we find in it.</p>
+                    <a href="/trips/trip_add?next=plan" class="btn btn-outline-primary mt-auto">Start from a plan</a>
+                </div>
+            </div>
+            <% if (importAddress) { %>
+                <div class="col-md-6">
+                    <div class="card p-3 h-100">
+                        <h3 class="h6"><i class="bi bi-envelope me-1" aria-hidden="true"></i> Forward a booking</h3>
+                        <p class="small text-muted">Send a flight, hotel or tour confirmation to your own Kosmos address. It shows up here to review, and can start the trip for you.</p>
+                        <div class="input-group mt-auto">
+                            <input type="text" class="form-control" id="import-address" value="<%= importAddress %>" readonly aria-label="Your Kosmos address for bookings">
+                            <button type="button" class="btn btn-outline-primary" data-copy="import-address">Copy</button>
+                        </div>
+                    </div>
+                </div>
+            <% } %>
+        </div>
+
+        <p class="small text-muted mt-4 mb-0">Joining someone else's trip? Open the invite link they sent you, or ask them to share the trip with the email you signed up with.</p>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/copyLink.js?v=<%= assetVersion %>"></script>
+</body>
+</html>

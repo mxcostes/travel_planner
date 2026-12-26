@@ -10,6 +10,7 @@ const { insertBookingFromFields } = require('../controllers/bookingSave');
 const { fitExtractionToTrips } = require('../controllers/bookingDates');
 const { findBookingDuplicates } = require('../controllers/importDuplicates');
 const { extractionWithDetails } = require('../controllers/bookingDetails');
+const { forwardingToken } = require('../controllers/forwardingAddress');
 const itineraryView = require('../controllers/itineraryView');
 
 // Bookings on every trip the user can add to, with the trip's name, for
@@ -106,13 +107,6 @@ router.get('/email-import', async (req, res) => {
     const userId = req.session.user.id;
 
     try {
-        const [[user]] = await db.query('SELECT forwarding_token FROM users WHERE user_id = ?', [userId]);
-        let forwardingToken = user.forwarding_token;
-        if (!forwardingToken) {
-            forwardingToken = crypto.randomBytes(9).toString('base64url');
-            await db.query('UPDATE users SET forwarding_token = ? WHERE user_id = ?', [forwardingToken, userId]);
-        }
-
         const [pending] = await db.query(
             "SELECT * FROM pending_imports WHERE user_id = ? AND status = 'pending' ORDER BY received_at DESC",
             [userId]
@@ -131,7 +125,7 @@ router.get('/email-import', async (req, res) => {
 
         res.render('pages/email_import', {
             user: req.session.user,
-            forwardingToken,
+            forwardingToken: await forwardingToken(db, userId),
             importDomain: process.env.EMAIL_IMPORT_DOMAIN || 'import.yourdomain.com',
             pending
         });
@@ -183,7 +177,8 @@ router.get('/email-import/:import_id/review', async (req, res) => {
             if (!tripStart || !tripEnd) return false;
             return tripStart <= bookingEnd && tripEnd >= bookingStart;
         });
-        const noMatchingTrip = !!bookingStart && coveringTrips.length === 0;
+        // Someone with no trips yet can only start one, dates or not.
+        const noMatchingTrip = trips.length === 0 || (!!bookingStart && coveringTrips.length === 0);
         // The only trip on those dates is picked to begin with.
         const datesTrip = !yearAdjustedTrip && coveringTrips.length === 1 ? coveringTrips[0] : null;
 

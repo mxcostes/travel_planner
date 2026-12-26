@@ -104,7 +104,8 @@ router.get('/trip_add', (req, res) => {
     if (!req.session.user || !req.session.user.id) return res.redirect('/auth/login');
     res.render('pages/trip_add', {
         user: req.session.user || { username: "Guest" },
-        apiKey: process.env.GOOGLE_API_KEY  // Pass API key to EJS
+        apiKey: process.env.GOOGLE_API_KEY,  // Pass API key to EJS
+        planNext: req.query.next === 'plan' // from the first-visit page: paste a plan once the trip exists
     });
 });
 
@@ -145,7 +146,7 @@ router.post('/create', async (req, res) => {
             [newTripId, userId]
         );
 
-        res.redirect(`/trips/${newTripId}`);
+        res.redirect(`/trips/${newTripId}${req.body.next === 'plan' ? '/itinerary/import' : ''}`);
     } catch (err) {
         console.error("❌ MySQL Error:", err);
         res.status(500).send("Database error. Please try again.");

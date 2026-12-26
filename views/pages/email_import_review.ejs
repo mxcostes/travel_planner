@@ -53,7 +53,7 @@
                     <option value="new"<%= noMatchingTrip && !pickedTrip ? ' selected' : '' %>>+ Create a new trip</option>
                 </select>
                 <p class="small text-muted mt-1 mb-0" id="trip-note"><%=
-                    top ? '' : noMatchingTrip && !yearAdjustedTrip ? "None of your trips cover these dates, so this starts a new one. You can pick a trip instead."
+                    top ? '' : trips.length === 0 ? 'This booking will start your first trip.' : noMatchingTrip && !yearAdjustedTrip ? "None of your trips cover these dates, so this starts a new one. You can pick a trip instead."
                     : datesTrip ? 'Picked because its dates match this booking.' : '' %></p>
 
                 <div id="newTripFields" class="border rounded bg-white p-3 mt-2">

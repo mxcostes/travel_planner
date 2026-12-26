@@ -7,6 +7,7 @@ const session = require('express-session');
 const multer = require('multer');
 const { securityHeaders, sameOriginWrites } = require('./middleware/security');
 const db = require('./config/db');
+const { forwardingAddress } = require('./controllers/forwardingAddress');
 
 const MySQLStore = require('express-mysql-session')(session);
 
@@ -143,6 +144,11 @@ app.get('/', async (req, res) => {
 
     try {
         const [trips] = await db.query(tripsSql, [userId]);
+
+        // Nothing to list yet, own or shared: show how to start instead.
+        if (trips.length === 0) {
+            return res.render('pages/first_visit', { importAddress: await forwardingAddress(db, userId) });
+        }
 
         const pastTrips = [];
         const upcomingTrips = [];
