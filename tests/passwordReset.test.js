@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { hashToken, isLinkValid, resetPassword, sendResetLink } = require('../controllers/passwordReset');
+const { hashToken } = require('../controllers/linkTokens');
+const { isLinkValid, resetPassword, sendResetLink } = require('../controllers/passwordReset');
 
 // Answers the queries sendResetLink makes, and records them.
 function fakeDb({ user, open = 0 } = {}) {

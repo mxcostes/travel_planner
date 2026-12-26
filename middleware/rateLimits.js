@@ -101,4 +101,12 @@ const activityCardsLimiter = paidApiLimiter({
     message: "Too many activity lookups. Please try again later."
 });
 
-module.exports = { loginLimiter, signupLimiter, forgotPasswordLimiter, aiLimiter, mapsLimiter, activityCardsLimiter };
+// Sharing a trip can email someone who never asked to hear from us, so keep
+// one account from sending many.
+const shareLimiter = paidApiLimiter({
+    windowMs: 24 * 60 * MINUTE,
+    limit: 20,
+    message: "You've shared trips many times today. Please try again tomorrow."
+});
+
+module.exports = { loginLimiter, signupLimiter, forgotPasswordLimiter, aiLimiter, mapsLimiter, activityCardsLimiter, shareLimiter };

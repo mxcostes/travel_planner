@@ -88,8 +88,21 @@
                                     <label class="form-check-label" for="share-hide-expenses">Hide expenses from them</label>
                                 </div>
                                 <button type="submit" class="btn btn-sm btn-primary w-100">Share trip</button>
+                                <p class="small text-muted mt-2 mb-0">No Kosmos account? We'll invite them to join.</p>
                             </form>
                         </div>
+                        <% if (inviteNote) { %>
+                            <div class="alert alert-<%= inviteNote.emailed ? 'success' : 'warning' %> small p-2 mb-2" role="status">
+                                <p class="mb-2">
+                                    <% if (inviteNote.emailed) { %>We emailed an invite to <strong class="text-break"><%= inviteNote.email %></strong>. You can also send them this link yourself:
+                                    <% } else { %>We couldn't email <strong class="text-break"><%= inviteNote.email %></strong>. Send them this link yourself:<% } %>
+                                </p>
+                                <div class="input-group input-group-sm">
+                                    <input type="text" class="form-control" id="invite-link" value="<%= inviteNote.link %>" readonly aria-label="Invite link">
+                                    <button type="button" class="btn btn-outline-secondary" data-copy="invite-link">Copy</button>
+                                </div>
+                            </div>
+                        <% } %>
                     <% } %>
 
                     <% sharedUsers.forEach((person) => { %>
@@ -136,6 +149,33 @@
                             <% } %>
                         </div>
                     <% }); %>
+
+                    <% pendingInvites.forEach((invite) => { %>
+                        <div class="py-2 border-top d-flex align-items-start gap-2">
+                            <div class="trip-part-text">
+                                <div class="text-break"><%= invite.email %></div>
+                                <div class="small text-muted"><%= invite.expired ? 'Invite expired' : 'Invited' %> · <%= invite.role === 'editor' ? 'can edit' : 'can view' %><%= invite.hide_expenses ? ' · expenses hidden' : '' %></div>
+                            </div>
+                            <div class="dropdown flex-shrink-0">
+                                <button type="button" class="btn btn-sm btn-link text-secondary" data-bs-toggle="dropdown" aria-expanded="false"
+                                    aria-label="Actions for the invite to <%= invite.email %>"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li>
+                                        <form method="POST" action="<%= base %>/share/invite/resend">
+                                            <input type="hidden" name="invite_id" value="<%= invite.invite_id %>">
+                                            <button type="submit" class="dropdown-item">Send a new link</button>
+                                        </form>
+                                    </li>
+                                    <li>
+                                        <form method="POST" action="<%= base %>/share/invite/cancel" data-confirm="Cancel the invite to <%= invite.email %>? Their link will stop working.">
+                                            <input type="hidden" name="invite_id" value="<%= invite.invite_id %>">
+                                            <button type="submit" class="dropdown-item text-danger">Cancel invite</button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    <% }); %>
                 </div>
 
                 <% const insuranceLink = tripDestination && affiliates.insurance(tripDestination); %>
@@ -153,6 +193,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="/js/confirmDelete.js?v=<%= assetVersion %>"></script>
+    <script src="/js/copyLink.js?v=<%= assetVersion %>"></script>
 </body>
 
 </html>

@@ -28,6 +28,25 @@ const STATEMENTS = [
         PRIMARY KEY (token_hash),
         KEY user_id (user_id),
         CONSTRAINT password_resets_user_fk FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
+    // People invited to a trip who haven't joined yet, one row per address.
+    // Joining removes the row (see controllers/tripInvites.js).
+    `CREATE TABLE IF NOT EXISTS trip_invites (
+        invite_id int NOT NULL AUTO_INCREMENT,
+        trip_id int NOT NULL,
+        email varchar(100) NOT NULL,
+        role enum('editor','viewer') NOT NULL DEFAULT 'viewer',
+        hide_expenses tinyint(1) NOT NULL DEFAULT 0,
+        token_hash char(64) NOT NULL,
+        invited_by int NOT NULL,
+        expires_at datetime NOT NULL,
+        created_at datetime DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (invite_id),
+        UNIQUE KEY trip_email (trip_id, email),
+        UNIQUE KEY token_hash (token_hash),
+        KEY invited_by (invited_by),
+        CONSTRAINT trip_invites_trip_fk FOREIGN KEY (trip_id) REFERENCES trips (trip_id) ON DELETE CASCADE,
+        CONSTRAINT trip_invites_user_fk FOREIGN KEY (invited_by) REFERENCES users (user_id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`
 ];
 

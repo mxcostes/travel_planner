@@ -22,7 +22,10 @@ const { fitExtractionToTrip } = require('../controllers/bookingDates');
 const destinations = require('../controllers/destinations');
 const { checkTripAccess, checkExpensesAccess } = require('../middleware/tripAccess'); // Import middleware
 const { visibleItemsWhere, canChangeItem, ownerForNewItem, splitItems } = require('../controllers/packingAccess');
-const { aiLimiter, mapsLimiter, activityCardsLimiter } = require('../middleware/rateLimits');
+const { aiLimiter, mapsLimiter, activityCardsLimiter, shareLimiter } = require('../middleware/rateLimits');
+const invites = require('../controllers/tripInvites');
+const { typed, isEmail } = require('../controllers/accountFields');
+const { appUrl, canSendEmail, sendEmail } = require('../config/mailer');
 const viator = require('../controllers/viator');
 const schedule = require('../controllers/tripSchedule');
 const dayMap = require('../controllers/dayMap');
@@ -530,28 +533,74 @@ router.post('/:trip_id/stops/delete/:stop_id', checkTripAccess("editor"), async 
     }
 });
 
-// Share Trip
-router.post('/:trip_id/share', checkTripAccess("owner"), async (req, res) => {
-    const { trip_id } = req.params;
-    const { user_email, role, hide_expenses } = req.body;
+// Emails an invite, and leaves the owner a note to show on the trip page with
+// the link, so they can pass it on themselves too.
+async function sendInvite(req, tripId, { token, email }) {
+    const link = `${appUrl() || `${req.protocol}://${req.get('host')}`}/invite?token=${token}`;
+    let emailed = false;
+    if (canSendEmail()) {
+        try {
+            const [[trip]] = await db.query("SELECT trip_name FROM trips WHERE trip_id = ?", [tripId]);
+            await sendEmail(invites.inviteEmail({ to: email, inviter: req.session.user.username, tripName: trip.trip_name, url: link }));
+            emailed = true;
+        } catch (err) {
+            console.error("❌ Could not email an invite:", err.message);
+        }
+    }
+    req.session.inviteNote = { tripId: Number(tripId), email, link, emailed };
+}
 
-    const getUserSql = "SELECT user_id FROM users WHERE email = ?";
-    const insertShareSql = "INSERT INTO trip_users (trip_id, user_id, role, hide_expenses) VALUES (?, ?, ?, ?)";
+// Share Trip: adds someone who has an account, invites someone who doesn't.
+router.post('/:trip_id/share', checkTripAccess("owner"), shareLimiter, async (req, res) => {
+    const { trip_id } = req.params;
+    const { role, hide_expenses } = req.body;
+    const email = typed(req.body.user_email);
+
+    if (!isEmail(email)) return res.redirect(`/trips/${trip_id}?share=email#people`);
+    if (!invites.isRole(role)) return res.status(400).send("Choose whether they can view or edit the trip.");
 
     try {
-        const [userResult] = await db.query(getUserSql, [user_email]);
-        if (userResult.length === 0) {
-            return res.redirect(`/trips/${trip_id}?share=unknown#people`);
+        const [[user]] = await db.query("SELECT user_id FROM users WHERE email = ?", [email]);
+        if (!user) {
+            const token = await invites.createInvite(db, { tripId: trip_id, email, role, hideExpenses: hide_expenses, invitedBy: req.session.user.id });
+            await sendInvite(req, trip_id, { token, email });
+            return res.redirect(`/trips/${trip_id}#people`);
         }
-        const user_id = userResult[0].user_id;
-        const [[member]] = await db.query("SELECT user_id FROM trip_users WHERE trip_id = ? AND user_id = ?", [trip_id, user_id]);
+
+        const [[member]] = await db.query("SELECT user_id FROM trip_users WHERE trip_id = ? AND user_id = ?", [trip_id, user.user_id]);
         if (member) return res.redirect(`/trips/${trip_id}?share=already#people`);
 
-        await db.query(insertShareSql, [trip_id, user_id, role, hide_expenses ? 1 : 0]);
-        res.redirect(`/trips/${trip_id}`);
+        await db.query("INSERT INTO trip_users (trip_id, user_id, role, hide_expenses) VALUES (?, ?, ?, ?)", [trip_id, user.user_id, role, hide_expenses ? 1 : 0]);
+        // Invited before they had an account.
+        await db.query("DELETE FROM trip_invites WHERE trip_id = ? AND email = ?", [trip_id, email]);
+        res.redirect(`/trips/${trip_id}#people`);
     } catch (err) {
         console.error("❌ Failed to share trip:", err);
         res.status(500).send("Failed to share trip.");
+    }
+});
+
+// Send an invite again, with a new link
+router.post('/:trip_id/share/invite/resend', checkTripAccess("owner"), shareLimiter, async (req, res) => {
+    const { trip_id } = req.params;
+    try {
+        const invite = await invites.renewInvite(db, trip_id, typed(req.body.invite_id));
+        if (invite) await sendInvite(req, trip_id, invite);
+        res.redirect(`/trips/${trip_id}#people`);
+    } catch (err) {
+        console.error("❌ Failed to resend invite:", err);
+        res.status(500).send("Failed to resend the invite.");
+    }
+});
+
+router.post('/:trip_id/share/invite/cancel', checkTripAccess("owner"), async (req, res) => {
+    const { trip_id } = req.params;
+    try {
+        await db.query("DELETE FROM trip_invites WHERE invite_id = ? AND trip_id = ?", [typed(req.body.invite_id), trip_id]);
+        res.redirect(`/trips/${trip_id}#people`);
+    } catch (err) {
+        console.error("❌ Failed to cancel invite:", err);
+        res.status(500).send("Failed to cancel the invite.");
     }
 });
 
@@ -2339,6 +2388,14 @@ router.get('/:trip_id', async (req, res) => {
         schedule.describeTripDates(trip, (d) => new Date(d).toLocaleDateString('en-US', options));
 
         const [sharedUsers] = await db.query(sharedUsersSql, [tripId]);
+        // Who has been invited is only the owner's business.
+        const pendingInvites = res.locals.tripRole === 'owner' ? await invites.listInvites(db, tripId) : [];
+        // Shown once, right after inviting someone.
+        let inviteNote = null;
+        if (req.session.inviteNote && req.session.inviteNote.tripId === trip.trip_id) {
+            inviteNote = req.session.inviteNote;
+            delete req.session.inviteNote;
+        }
         const plan = await destinations.loadTripPlan(db, trip);
         const gaps = await loadTripGaps(db, trip, plan);
 
@@ -2361,11 +2418,13 @@ router.get('/:trip_id', async (req, res) => {
             trip,
             lines,
             route: tripSummary.tripRoute(plan.orderedStops.map((stop) => stop.place), destinations.tripDestinations(plan)),
-            shareProblem: { unknown: 'No Kosmos account uses that email. Ask them to sign up first, then share again.', already: 'That person is already on this trip.' }[req.query.share] || null,
+            shareProblem: { email: 'Enter a valid email address, like name@example.com.', already: 'That person is already on this trip.' }[req.query.share] || null,
             // Where the trip goes (never home), for the insurance link.
             tripDestination: destinations.mainDestination(plan),
             tripGaps: [...gaps.transport, ...gaps.lodging].sort((a, b) => a.startDay - b.startDay),
-            sharedUsers
+            sharedUsers,
+            pendingInvites,
+            inviteNote
         });
     } catch (err) {
         console.error("❌ Error fetching trip:", err);

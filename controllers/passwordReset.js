@@ -1,13 +1,9 @@
-const crypto = require('crypto');
+const { newToken, hashToken, isToken } = require('./linkTokens');
 
-// Password reset links. The emailed link holds a random token; the database
-// holds only its hash, so a leaked table can't be used to reset anything.
+// Password reset links (see linkTokens.js for how the token is kept).
 
 const LINK_MINUTES = 60;
 const MAX_LINKS = 3; // unexpired links per account, so nobody's inbox is flooded
-
-const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
-const isToken = (token) => typeof token === 'string' && /^[\w-]{43}$/.test(token);
 
 // Emails a reset link if the address has an account. The caller answers the
 // same way whether or not it does.
@@ -19,7 +15,7 @@ async function sendResetLink(db, { sendEmail, appUrl }, email) {
     const [[open]] = await db.query('SELECT COUNT(*) AS n FROM password_resets WHERE user_id = ?', [user.user_id]);
     if (open.n >= MAX_LINKS) return false;
 
-    const token = crypto.randomBytes(32).toString('base64url');
+    const token = newToken();
     const tokenHash = hashToken(token);
     await db.query(
         `INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, NOW() + INTERVAL ${LINK_MINUTES} MINUTE)`,
@@ -89,4 +85,4 @@ async function resetPassword(db, token, passwordHash) {
     }
 }
 
-module.exports = { sendResetLink, isLinkValid, resetPassword, hashToken };
+module.exports = { sendResetLink, isLinkValid, resetPassword };

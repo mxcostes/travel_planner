@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Trip Invite - Kosmos</title>
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" href="/images/favicon-32.png">
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/styles.css?v=<%= assetVersion %>">
+</head>
+<body>
+
+    <div class="container mt-5">
+        <div class="row justify-content-center">
+            <div class="col-md-5">
+                <div class="card p-4">
+                    <img src="/images/kosmos-logo.png" alt="Kosmos" class="auth-logo mx-auto d-block mb-3" width="120">
+                    <% if (!invite) { %>
+                        <h2 class="text-center">Invite Not Available</h2>
+                        <p>This invite has expired, was cancelled or was already used. Ask the person who sent it for a new link.</p>
+                        <a href="/" class="btn btn-primary w-100">Go to Kosmos</a>
+                    <% } else { %>
+                        <h2 class="text-center text-break"><%= invite.trip_name %></h2>
+                        <% if (invite.start_date && invite.end_date) { %><p class="text-center text-muted"><%= invite.start_date %> - <%= invite.end_date %></p><% } %>
+                        <p class="text-center"><strong><%= invite.inviter %></strong> invited you to <%= invite.role === 'editor' ? 'help plan this trip' : 'see the plan for this trip' %>.</p>
+                        <% if (loggedIn) { %>
+                            <form action="/invite" method="POST">
+                                <input type="hidden" name="token" value="<%= token %>">
+                                <button type="submit" class="btn btn-primary w-100">Join Trip</button>
+                            </form>
+                            <p class="small text-muted text-center mt-3 mb-0">You're logged in as <%= user.username %>. Not you? Log out, then open the invite link again.</p>
+                            <form action="/auth/logout" method="POST" class="text-center"><button type="submit" class="btn btn-link btn-sm">Log out</button></form>
+                        <% } else { %>
+                            <a href="/auth/signup" class="btn btn-primary w-100 mb-2">Create a Free Account to Join</a>
+                            <a href="/auth/login" class="btn btn-outline-primary w-100">I Already Have an Account</a>
+                        <% } %>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</body>
+</html>

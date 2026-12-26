@@ -3,6 +3,7 @@ Disallow: /trips/
 Disallow: /trip_add
 Disallow: /auth/
 Disallow: /email-import
+Disallow: /invite
 Allow: /
 
 Sitemap: https://kosmos.me.uk/sitemap.xml

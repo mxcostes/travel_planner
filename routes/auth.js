@@ -6,18 +6,36 @@ const db = require('../config/db');
 const { loginLimiter, signupLimiter, forgotPasswordLimiter } = require('../middleware/rateLimits');
 const { typed, isEmail, passwordProblem, checkSignup, duplicateField } = require('../controllers/accountFields');
 const { sendResetLink, isLinkValid, resetPassword } = require('../controllers/passwordReset');
+const { acceptInvite } = require('../controllers/tripInvites');
 const { appUrl, canSendEmail, sendEmail } = require('../config/mailer');
 
 // Start a fresh session on login, so a session id planted before login
-// (session fixation) can't be used to ride this one.
+// (session fixation) can't be used to ride this one. Only a trip invite they
+// opened first is carried over (routes/invites.js).
 function startSession(req, user) {
+    const { invite } = req.session;
     return new Promise((resolve, reject) => {
         req.session.regenerate((regenErr) => {
             if (regenErr) return reject(regenErr);
             req.session.user = { id: user.id, username: user.username };
+            if (invite) req.session.invite = invite;
             req.session.save((saveErr) => (saveErr ? reject(saveErr) : resolve()));
         });
     });
+}
+
+// Someone signing up from an invite is put on that trip straight away. If that
+// fails they still have their account, and the link still works.
+async function joinInvitedTrip(req) {
+    const { invite } = req.session;
+    if (!invite) return null;
+    delete req.session.invite;
+    try {
+        return await acceptInvite(db, invite, req.session.user.id);
+    } catch (err) {
+        console.error('❌ Could not join the invited trip:', err);
+        return null;
+    }
 }
 
 // Render Sign Up Page
@@ -63,7 +81,8 @@ router.post('/signup', checkSignupForm, signupLimiter, async (req, res) => {
 
     try {
         await startSession(req, { id: userId, username: values.username });
-        res.redirect('/');
+        const tripId = await joinInvitedTrip(req);
+        res.redirect(tripId ? `/trips/${tripId}` : '/');
     } catch (err) {
         // The account exists, so don't show the sign-up form again.
         console.error(err);
@@ -107,7 +126,9 @@ router.post('/login', loginLimiter, async (req, res) => {
         }
 
         await startSession(req, { id: user.user_id, username: user.username });
-        res.redirect('/');
+        // Back to the invite rather than straight onto the trip: on a shared
+        // computer it may have been opened by someone else.
+        res.redirect(req.session.invite ? `/invite?token=${req.session.invite}` : '/');
     } catch (err) {
         console.error(err);
         fail("Login failed. Try again.");

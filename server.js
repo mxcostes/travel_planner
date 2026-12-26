@@ -71,6 +71,7 @@ const tripsRoutes = require('./routes/trips'); // Routes for trips
 const authRoutes = require('./routes/auth');
 const emailImportRoutes = require('./routes/emailImport');
 const publicRoutes = require('./routes/public');
+const inviteRoutes = require('./routes/invites');
 
 
 
@@ -118,6 +119,7 @@ app.use(async (req, res, next) => {
 app.use('/trips', tripsRoutes);
 app.use('/auth', authRoutes);
 app.use('/', publicRoutes);
+app.use('/', inviteRoutes);
 app.use('/', emailImportRoutes);
 
 // Homepage Route
