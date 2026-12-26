@@ -1,7 +1,7 @@
 {
  "files": {
-  "css/styles.css": "ff5ef19f3df7f366",
-  "data.js": "14e5fc3083d17427",
+  "css/styles.css": "26930aaffd378359",
+  "data.js": "f22da885951439dd",
   "frame.js": "48223aa257774d02",
   "img/kosmos-logo.png": "5aaa1ae6eaa6af78",
   "img/kosmos-mark.png": "a15aad6ee0520de4",
@@ -94,8 +94,8 @@
   "pages/itinerary-viewer.html": "ee089c8936dcb259",
   "pages/itinerary.html": "dfd143f5a77de5b4",
   "pages/landing.html": "7b1a93f032eb05d2",
-  "pages/login-error.html": "c517cee962ea721d",
-  "pages/login.html": "625fc53fd7113e5c",
+  "pages/login-error.html": "6ec958b7b3729435",
+  "pages/login.html": "f3956f0762182aae",
   "pages/packing-help.html": "7a20404b4286b94d",
   "pages/packing-import-review.html": "b44982a4c7544245",
   "pages/packing-import.html": "62f57bfaecd720b9",
@@ -103,14 +103,14 @@
   "pages/packing-viewer.html": "b6b3a94f788e6da6",
   "pages/packing.html": "4b61b7ba3058d260",
   "pages/past.html": "9ee9e072eea989aa",
-  "pages/privacy.html": "4449bc90201f28a6",
+  "pages/privacy.html": "6e92152f170092d6",
   "pages/receipt-review.html": "5709b4cfaba6ea1f",
   "pages/receipt-scan.html": "fee1d2258b175f00",
   "pages/reset-password-expired.html": "a241f79947d386f5",
   "pages/settle-up-help.html": "6931d104d361a3e2",
   "pages/shared.html": "6e04c62316b1dac7",
-  "pages/signup-errors.html": "a9116d0fe3661086",
-  "pages/signup.html": "4884bc4072b8daa2",
+  "pages/signup-errors.html": "99710825c23a1fc8",
+  "pages/signup.html": "da630c8a7806b635",
   "pages/terms.html": "a39d514e79c3deb6",
   "pages/trip-add-plan.html": "a318907ba3b67ee4",
   "pages/trip-add.html": "89411f5bfd45c364",
@@ -122,7 +122,7 @@
   "pages/upcoming.html": "f4f4aa8e3218d5da",
   "pages/verify-email-expired.html": "b3670097d1ce39be",
   "pages/verify-email.html": "9a2c78133d8f5a48",
-  "thumbs.js": "c5541966176bf5a0"
+  "thumbs.js": "f92efd2a1b4f2527"
  },
  "pages": {
   "landing": {
@@ -130,20 +130,20 @@
    "look": "3b8428b169fe2cf5"
   },
   "login": {
-   "html": "9e7be3aa502549d3",
-   "look": "33f661e0e08f7691"
+   "html": "eb6f0a64cd34d67b",
+   "look": "62f88828a491fd0c"
   },
   "login-error": {
-   "html": "5c8d80dc4c60c3d3",
-   "look": "b217a8fb82016c43"
+   "html": "e4c8f3f110839415",
+   "look": "f69070ae00c38a31"
   },
   "signup": {
-   "html": "a4b5ec9823482013",
-   "look": "3f3b4079401db00b"
+   "html": "08a2543c7b7af14f",
+   "look": "afb69ba7449a93a1"
   },
   "signup-errors": {
-   "html": "870b1da10c42b871",
-   "look": "30772589404e660c"
+   "html": "feaae4e31d87c1ab",
+   "look": "0160f390420eec65"
   },
   "forgot-password": {
    "html": "26c1ba1ddaef296e",
@@ -186,8 +186,8 @@
    "look": "2104190e8e5df9ce"
   },
   "privacy": {
-   "html": "6547549587283fce",
-   "look": "eddcba1c7439291b"
+   "html": "9fe3f39814cf731b",
+   "look": "910aab3b6699f28f"
   },
   "terms": {
    "html": "f1d67d44c86215c4",
@@ -443,6 +443,18 @@
   }
  },
  "updates": [
+  {
+   "date": "2026-12-26",
+   "note": "Google sign-in",
+   "added": [],
+   "changed": [
+    "login",
+    "login-error",
+    "signup",
+    "signup-errors",
+    "privacy"
+   ]
+  },
   {
    "date": "2026-12-26",
    "note": "Email confirmation",

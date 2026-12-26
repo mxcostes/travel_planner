@@ -24,6 +24,7 @@
                         <div class="alert alert-danger" role="alert"><%= error %></div>
                     <% } %>
 
+                    <%- include('../partials/google_button') %>
                     <form action="/auth/signup" method="POST">
                         <div class="mb-3">
                             <label for="username" class="form-label">Username</label>

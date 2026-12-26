@@ -6,38 +6,10 @@ const db = require('../config/db');
 const { loginLimiter, signupLimiter, forgotPasswordLimiter } = require('../middleware/rateLimits');
 const { typed, isEmail, passwordProblem, checkSignup, duplicateField } = require('../controllers/accountFields');
 const { sendResetLink, isLinkValid, resetPassword } = require('../controllers/passwordReset');
-const { acceptInvite } = require('../controllers/tripInvites');
+const { startSession, afterLogin, afterSignup } = require('../controllers/signIn');
+const { googleReady } = require('../controllers/googleAuth');
 const { prepareVerification } = require('../controllers/emailVerification');
 const { appUrl, canSendEmail, sendEmail } = require('../config/mailer');
-
-// Start a fresh session on login, so a session id planted before login
-// (session fixation) can't be used to ride this one. Only a trip invite they
-// opened first is carried over (routes/invites.js).
-function startSession(req, user) {
-    const { invite } = req.session;
-    return new Promise((resolve, reject) => {
-        req.session.regenerate((regenErr) => {
-            if (regenErr) return reject(regenErr);
-            req.session.user = { id: user.id, username: user.username };
-            if (invite) req.session.invite = invite;
-            req.session.save((saveErr) => (saveErr ? reject(saveErr) : resolve()));
-        });
-    });
-}
-
-// Someone signing up from an invite is put on that trip straight away. If that
-// fails they still have their account, and the link still works.
-async function joinInvitedTrip(req) {
-    const { invite } = req.session;
-    if (!invite) return null;
-    delete req.session.invite;
-    try {
-        return await acceptInvite(db, invite, req.session.user.id);
-    } catch (err) {
-        console.error('❌ Could not join the invited trip:', err);
-        return null;
-    }
-}
 
 // Render Sign Up Page
 router.get('/signup', (req, res) => {
@@ -93,8 +65,7 @@ router.post('/signup', checkSignupForm, signupLimiter, async (req, res) => {
 
     try {
         await startSession(req, { id: userId, username: values.username });
-        const tripId = await joinInvitedTrip(req);
-        res.redirect(tripId ? `/trips/${tripId}` : '/');
+        res.redirect(await afterSignup(req));
     } catch (err) {
         // The account exists, so don't show the sign-up form again.
         console.error(err);
@@ -107,9 +78,17 @@ const LOGIN_NOTICES = {
     reset: 'Your password has been changed. Log in with the new one.'
 };
 
+const LOGIN_PROBLEMS = {
+    'google': "Google sign-in didn't work. Please try again.",
+    'google-late': 'That took too long. Please continue with Google again.',
+    'google-email': "Google hasn't confirmed your email address, so we can't use it. Sign up with your email instead.",
+    'google-other': 'The Kosmos account with that email is connected to a different Google account. Use that one, or log in with your password.'
+};
+const pick = (messages, key) => (Object.hasOwn(messages, key) ? messages[key] : null);
+
 // Render Login Page
 router.get('/login', (req, res) => {
-    res.render('auth/login', { notice: Object.hasOwn(LOGIN_NOTICES, req.query.notice) ? LOGIN_NOTICES[req.query.notice] : null });
+    res.render('auth/login', { notice: pick(LOGIN_NOTICES, req.query.notice), error: pick(LOGIN_PROBLEMS, req.query.problem) });
 });
 
 // Handle Login
@@ -117,6 +96,8 @@ router.post('/login', loginLimiter, async (req, res) => {
     const email = typed(req.body.email);
     const { password } = req.body;
     const fail = (error) => res.render('auth/login', { error, values: { email } });
+    // The same for everyone, so it doesn't say which emails have accounts.
+    const wrong = googleReady() ? 'Invalid email or password. If you signed up with Google, continue with Google instead.' : 'Invalid email or password.';
 
     if (!email || typeof password !== 'string' || !password) {
         return fail("All fields are required.");
@@ -127,20 +108,19 @@ router.post('/login', loginLimiter, async (req, res) => {
         const [results] = await db.query(sql, [email]);
 
         if (results.length === 0) {
-            return fail("Invalid email or password.");
+            return fail(wrong);
         }
 
         const user = results[0];
 
-        const match = await bcrypt.compare(password, user.password_hash);
+        // No password at all: they signed up with Google.
+        const match = Boolean(user.password_hash) && await bcrypt.compare(password, user.password_hash);
         if (!match) {
-            return fail("Invalid email or password.");
+            return fail(wrong);
         }
 
         await startSession(req, { id: user.user_id, username: user.username });
-        // Back to the invite rather than straight onto the trip: on a shared
-        // computer it may have been opened by someone else.
-        res.redirect(req.session.invite ? `/invite?token=${req.session.invite}` : '/');
+        res.redirect(afterLogin(req));
     } catch (err) {
         console.error(err);
         fail("Login failed. Try again.");

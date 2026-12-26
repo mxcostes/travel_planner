@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Connect Google - Kosmos</title>
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" href="/images/favicon-32.png">
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/styles.css?v=<%= assetVersion %>">
+</head>
+<body>
+
+    <div class="container mt-5">
+        <div class="row justify-content-center">
+            <div class="col-md-5">
+                <div class="card p-4">
+                    <img src="/images/kosmos-logo.png" alt="Kosmos" class="auth-logo mx-auto d-block mb-3" width="120">
+                    <h2 class="text-center">Connect Google</h2>
+                    <p><strong class="text-break"><%= person.email %></strong> already has a Kosmos account. Enter its password once to connect it to Google. After that, you can log in either way.</p>
+
+                    <form action="/auth/google/connect" method="POST">
+                        <div class="mb-3">
+                            <label for="password" class="form-label">Kosmos password</label>
+                            <div class="input-group <%= locals.problem ? 'has-validation' : '' %>">
+                                <input type="password" class="form-control <%= locals.problem ? 'is-invalid' : '' %>" id="password" name="password" autocomplete="current-password" <% if (locals.problem) { %>aria-invalid="true" aria-describedby="password-error"<% } %> required>
+                                <button type="button" class="btn btn-outline-secondary" data-show-password="password" aria-label="Show password" aria-pressed="false" hidden>Show</button>
+                                <% if (locals.problem) { %><div class="invalid-feedback" id="password-error"><%= problem %></div><% } %>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100">Connect and Log In</button>
+                    </form>
+
+                    <p class="text-center mt-3 mb-1"><a href="/auth/forgot-password">Forgot password?</a></p>
+                    <p class="text-center"><a href="/auth/login">Back to login</a></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/js/showPassword.js?v=<%= assetVersion %>"></script>
+</body>
+</html>

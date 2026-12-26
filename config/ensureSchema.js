@@ -72,6 +72,17 @@ const COLUMNS = [
         column: 'email_verified_at',
         alter: `ALTER TABLE users ADD COLUMN email_verified_at datetime DEFAULT NULL`
     },
+    // Google's permanent id for the user's Google account, once they have used
+    // it to sign in (controllers/googleAuth.js). Someone who signed up that
+    // way has no password.
+    {
+        table: 'users',
+        column: 'google_sub',
+        alter: `ALTER TABLE users
+            ADD COLUMN google_sub varchar(255) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+            ADD UNIQUE KEY google_sub (google_sub),
+            MODIFY password_hash varchar(255) DEFAULT NULL`
+    },
     // Who a packing-list item belongs to. NULL is a shared ("group gear") item
     // every trip member sees; a user id is that person's own item, which only
     // they see. Existing rows stay NULL, so nothing already listed disappears.

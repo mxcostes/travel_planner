@@ -65,6 +65,13 @@ MAIL_FROM=Kosmos <no-reply@your-domain>   # optional
 MAILGUN_API_URL=https://api.eu.mailgun.net   # only for an EU Mailgun account
 ```
 
+"Continue with Google" appears once these are set, with `APP_URL/auth/google/callback` as an authorized redirect URI of the OAuth client:
+
+```env
+GOOGLE_OAUTH_CLIENT_ID=your_client_id
+GOOGLE_OAUTH_CLIENT_SECRET=your_client_secret
+```
+
 Without the Mailgun settings, a local copy prints emails to the console instead of sending them.
 
 4. Start the app locally:

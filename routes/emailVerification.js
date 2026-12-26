@@ -72,7 +72,7 @@ router.post('/change-email', needsUnconfirmed, emailLimiter, async (req, res) =>
     try {
         // Asked for because the address is what resets the password.
         const [[user]] = await db.query('SELECT password_hash FROM users WHERE user_id = ?', [req.session.user.id]);
-        if (typeof password !== 'string' || !(await bcrypt.compare(password, user.password_hash))) {
+        if (typeof password !== 'string' || !user.password_hash || !(await bcrypt.compare(password, user.password_hash))) {
             return fail({ password: "That password isn't right." });
         }
         if (!(await changeUnconfirmedEmail(db, req.session.user.id, email))) return res.redirect('/');

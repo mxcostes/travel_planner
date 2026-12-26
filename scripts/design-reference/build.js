@@ -67,6 +67,7 @@ async function startServer(dbPort) {
             SESSION_SECRET: 'reference', GOOGLE_API_KEY: 'REFERENCE', ANTHROPIC_API_KEY: 'reference',
             R2_ENDPOINT: 'http://127.0.0.1:9', R2_BUCKET: 'b', R2_ACCESS_KEY_ID: 'a', R2_SECRET_ACCESS_KEY: 's',
             EMAIL_IMPORT_DOMAIN: 'import.example.com', CONTACT_EMAIL: 'hello@example.com', VIATOR_API_KEY: 'reference',
+            GOOGLE_OAUTH_CLIENT_ID: 'reference', GOOGLE_OAUTH_CLIENT_SECRET: 'reference',
             // Every affiliate placement is switched on, so each one can be seen.
             AMAZON_ASSOCIATES_TAG: 'sample-20',
             ACTIVITIES_AFFILIATE_URL: 'https://www.viator.com/?q={destination}',

@@ -95,6 +95,42 @@ body {
     object-fit: contain;
 }
 
+/* Colours, type and spacing from Google's branding guidelines. */
+.google-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 1px solid #747775;
+    border-radius: 0.375rem;
+    background: #fff;
+    color: #1f1f1f;
+    font: 500 14px/20px "Google Sans", Roboto, Arial, sans-serif;
+    text-decoration: none;
+}
+
+.google-button:hover,
+.google-button:focus-visible {
+    background: #f7f8f8;
+    color: #1f1f1f;
+}
+
+.or-divider {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0.75rem 0;
+}
+
+.or-divider::before,
+.or-divider::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid #dee2e6;
+}
+
 .auth-logo {
     width: 120px;
     height: auto;

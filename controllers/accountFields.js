@@ -19,14 +19,21 @@ function passwordProblem(password) {
     return null;
 }
 
+// What is wrong with a (trimmed) username, or null.
+function usernameProblem(username) {
+    if (!username) return 'Enter a username.';
+    if (username.length > USERNAME_MAX) return `Use ${USERNAME_MAX} characters or fewer.`;
+    return null;
+}
+
 // The sign-up form: cleaned values, and a message for each field that needs
 // fixing. errors is empty when the form is fine.
 function checkSignup(body) {
     const values = { username: typed(body.username), email: typed(body.email) };
     const errors = {};
 
-    if (!values.username) errors.username = 'Enter a username.';
-    else if (values.username.length > USERNAME_MAX) errors.username = `Use ${USERNAME_MAX} characters or fewer.`;
+    const username = usernameProblem(values.username);
+    if (username) errors.username = username;
 
     if (!values.email) errors.email = 'Enter your email address.';
     else if (!isEmail(values.email)) errors.email = 'Enter a valid email address, like name@example.com.';
@@ -44,4 +51,4 @@ function duplicateField(error) {
     return match ? match[1] : null;
 }
 
-module.exports = { typed, isEmail, passwordProblem, checkSignup, duplicateField, PASSWORD_MIN };
+module.exports = { typed, isEmail, usernameProblem, passwordProblem, checkSignup, duplicateField, PASSWORD_MIN };
