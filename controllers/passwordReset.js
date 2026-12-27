@@ -52,6 +52,13 @@ async function isLinkValid(db, token) {
     return rows.length > 0;
 }
 
+// Logs an account out everywhere, except in the session to keep (if any).
+// This is express-mysql-session's table; data is the session as JSON text.
+const endSessions = (conn, userId, keep = '') => conn.query(
+    "DELETE FROM sessions WHERE IF(JSON_VALID(data), JSON_EXTRACT(data, '$.user.id'), NULL) = ? AND session_id <> ?",
+    [userId, keep]
+);
+
 // Saves the new password, uses up every link the account has, and logs it out
 // everywhere. Returns false if the link is no longer good.
 async function resetPassword(db, token, passwordHash) {
@@ -74,11 +81,7 @@ async function resetPassword(db, token, passwordHash) {
             [passwordHash, link.user_id]
         );
         await conn.query('DELETE FROM password_resets WHERE user_id = ?', [link.user_id]);
-        // express-mysql-session's table; data is the session as JSON text.
-        await conn.query(
-            "DELETE FROM sessions WHERE IF(JSON_VALID(data), JSON_EXTRACT(data, '$.user.id'), NULL) = ?",
-            [link.user_id]
-        );
+        await endSessions(conn, link.user_id);
         await conn.commit();
         return true;
     } catch (err) {
@@ -89,4 +92,22 @@ async function resetPassword(db, token, passwordHash) {
     }
 }
 
-module.exports = { sendResetLink, isLinkValid, resetPassword };
+// A new password from the account page, where the old one was just checked.
+// Reset links stop working and other devices are logged out.
+async function changePassword(db, { userId, passwordHash, sessionId }) {
+    const conn = await db.getConnection();
+    try {
+        await conn.beginTransaction();
+        await conn.query('UPDATE users SET password_hash = ? WHERE user_id = ?', [passwordHash, userId]);
+        await conn.query('DELETE FROM password_resets WHERE user_id = ?', [userId]);
+        await endSessions(conn, userId, sessionId);
+        await conn.commit();
+    } catch (err) {
+        await conn.rollback();
+        throw err;
+    } finally {
+        conn.release();
+    }
+}
+
+module.exports = { sendResetLink, isLinkValid, resetPassword, changePassword };

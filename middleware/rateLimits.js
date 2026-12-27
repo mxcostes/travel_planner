@@ -109,8 +109,8 @@ const shareLimiter = paidApiLimiter({
     message: "You've shared trips many times today. Please try again tomorrow."
 });
 
-// Confirmation emails and address changes. Address changes ask for the
-// password, so this also limits guessing it.
+// Confirmation emails, and changes to the email address or password. Those
+// changes ask for the current password, so this also limits guessing it.
 const emailLimiter = paidApiLimiter({
     windowMs: 60 * MINUTE,
     limit: 10,

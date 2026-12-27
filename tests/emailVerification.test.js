@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { hashToken } = require('../controllers/linkTokens');
-const { changeUnconfirmedEmail, findVerification, prepareVerification, verifyEmail } = require('../controllers/emailVerification');
+const { changeEmail, findVerification, prepareVerification, verifyEmail } = require('../controllers/emailVerification');
 
 const TOKEN = 'a'.repeat(43);
 const maya = { userId: 7, username: 'maya', email: 'maya@example.com' };
@@ -54,15 +54,12 @@ test('a dead or malformed link confirms nothing', async () => {
     for (const bad of [undefined, '', ['a'], { a: 1 }]) assert.equal(await findVerification(untouched, bad), null);
 });
 
-test('changing the address kills links sent to the old one', async () => {
-    const db = fakeDb([[/^UPDATE/, { affectedRows: 1 }]]);
-    assert.equal(await changeUnconfirmedEmail(db, 7, 'new@example.com'), true);
+test('changing the address asks for it to be confirmed and kills links sent to the old one', async () => {
+    const db = fakeDb();
+    await changeEmail(db, 7, 'new@example.com');
+    assert.match(db.did(/^UPDATE/)[0].sql, /email_verified_at = NULL/);
+    assert.deepEqual(db.did(/^UPDATE/)[0].params, ['new@example.com', 7]);
     assert.equal(db.did(/DELETE FROM email_verifications/).length, 1);
     assert.equal(db.did(/DELETE FROM password_resets/).length, 1);
-});
-
-test('a confirmed address is left alone', async () => {
-    const db = fakeDb([[/^UPDATE/, { affectedRows: 0 }]]);
-    assert.equal(await changeUnconfirmedEmail(db, 7, 'new@example.com'), false);
-    assert.equal(db.did(/^DELETE/).length, 0);
+    assert.equal(db.ran.at(-1).sql, 'commit');
 });

@@ -1,34 +1,20 @@
-<!-- Navigation Bar -->
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand d-flex align-items-center" href="/"><img src="/images/kosmos-mark.png" alt="" class="brand-logo me-2" width="36" height="36">KOSMOS</a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-        <div class="collapse navbar-collapse" id="navbarNav">
-            <ul class="navbar-nav ms-auto">
-                <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
-                <li class="nav-item"><a class="nav-link" href="/trips/trip_add">Add Trip</a></li>
-                <li class="nav-item"><a class="nav-link active" href="/trips/<%= trip.trip_id %>/">Trip Dashboard</a></li>
-                <% if (typeof hideExpenses === 'undefined' || !hideExpenses) { %>
-                    <li class="nav-item"><a class="nav-link active" href="/trips/<%= trip.trip_id %>/budget">Expenses</a></li>
-                <% } %>
-                <li class="nav-item"><a class="nav-link active" href="/trips/<%= trip.trip_id %>/itinerary">Itinerary</a></li>
-                <li class="nav-item"><a class="nav-link active" href="/trips/<%= trip.trip_id %>/activities">Activities</a></li>
-                <li class="nav-item"><a class="nav-link active" href="/trips/<%= trip.trip_id %>/packing_list">Packing List</a></li>
-                <li class="nav-item"><a class="nav-link active" href="/trips/<%= trip.trip_id %>/bookings">Bookings</a></li>
-                <%- include("../partials/email_import_link") %>
-
-                <% if (typeof user !== 'undefined' && user) { %>
-                    <li class="nav-item"><a class="nav-link disabled">Hello, <%= user.username %></a></li>
-                    <li class="nav-item"><form action="/auth/logout" method="POST" class="d-flex"><button type="submit" class="nav-link">Logout</button></form></li>
-                <% } else { %>
-                    <li class="nav-item"><a class="nav-link" href="/auth/signup">Sign Up</a></li>
-                    <li class="nav-item"><a class="nav-link" href="/auth/login">Login</a></li>
-                <% } %>
-            </ul>
-        </div>
-    </div>
+<%# The menus on a trip's pages: the main one, then the parts of this trip. Needs trip. %>
+<%- include('navbar2') %>
+<% const tripBase = `/trips/${trip.trip_id}`; const tripPath = (locals.currentPath || '').replace(/\/$/, ''); %>
+<% const tripTabs = [
+    { name: 'Overview', href: tripBase, on: tripPath === tripBase || tripPath === `${tripBase}/edit` },
+    { name: 'Itinerary', href: `${tripBase}/itinerary`, also: `${tripBase}/calendar_itinerary` },
+    { name: 'Bookings', href: `${tripBase}/bookings` },
+    !locals.hideExpenses && { name: 'Expenses', href: `${tripBase}/budget` },
+    { name: 'Packing List', href: `${tripBase}/packing_list` },
+    { name: 'Activities', href: `${tripBase}/activities` }
+].filter(Boolean); %>
+<nav class="trip-nav" aria-label="This trip">
+    <ul>
+        <% tripTabs.forEach((tab) => { %>
+            <% const on = tab.on || (tab.href !== tripBase && [tab.href, tab.also].some((p) => p && (tripPath === p || tripPath.startsWith(`${p}/`)))); %>
+            <li><a href="<%= tab.href %>" <% if (on) { %>class="active" aria-current="page"<% } %>><%= tab.name %></a></li>
+        <% }); %>
+    </ul>
 </nav>
-<%# Keeps your scroll position when Edit / Save / Delete reload this page (public/js/keepPlace.js). %>
-<script src="/js/keepPlace.js?v=<%= assetVersion %>" defer></script>
+<script src="/js/tripNav.js?v=<%= assetVersion %>" defer></script>

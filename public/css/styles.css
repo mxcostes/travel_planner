@@ -15,6 +15,59 @@ body {
     font-weight: 600;
 }
 
+.navbar .nav-username {
+    max-width: 12rem;
+}
+
+/* The parts of the open trip, in a strip under the main menu. Scrolls sideways
+   when it doesn't fit. */
+.trip-nav {
+    position: relative; /* tripNav.js measures the links from here */
+    overflow-x: auto;
+    background-color: #0d3b66;
+    scrollbar-width: none;
+}
+
+.trip-nav ul {
+    display: flex;
+    width: max-content;
+    margin: 0;
+    padding: 0 0.75rem;
+    list-style: none;
+}
+
+.trip-nav a {
+    display: block;
+    padding: 0.6rem 0.75rem 0.45rem;
+    border-bottom: 3px solid transparent;
+    color: rgba(255, 255, 255, 0.8);
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.trip-nav a:hover {
+    color: #fff;
+}
+
+.trip-nav a:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -4px;
+}
+
+.trip-nav a.active {
+    border-bottom-color: #ffcc00;
+    color: #fff;
+    font-weight: 600;
+}
+
+@media (max-width: 991.98px) {
+    .navbar .nav-account {
+        margin-top: 0.5rem;
+        padding-top: 0.5rem;
+        border-top: 1px solid rgba(255, 255, 255, 0.2);
+    }
+}
+
 .user-icon {
     padding-right: 15px;
 }

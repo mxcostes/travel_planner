@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { hashToken } = require('../controllers/linkTokens');
-const { isLinkValid, resetPassword, sendResetLink } = require('../controllers/passwordReset');
+const { changePassword, isLinkValid, resetPassword, sendResetLink } = require('../controllers/passwordReset');
 
 // Answers the queries sendResetLink makes, and records them.
 function fakeDb({ user, open = 0 } = {}) {
@@ -51,4 +51,17 @@ test('anything that is not a token is refused without a query', async () => {
         assert.equal(await isLinkValid(db, bad), false);
         assert.equal(await resetPassword(db, bad, 'hash'), false);
     }
+});
+
+test('changing the password uses up reset links and logs out every other device', async () => {
+    const ran = [];
+    const step = (name) => async () => { ran.push({ sql: name }); };
+    const conn = { query: async (sql, params) => { ran.push({ sql, params }); return [{}]; },
+        beginTransaction: step('begin'), commit: step('commit'), rollback: step('rollback'), release: () => {} };
+    await changePassword({ getConnection: async () => conn }, { userId: 7, passwordHash: 'hash', sessionId: 'mine' });
+    const did = (pattern) => ran.filter(r => pattern.test(r.sql));
+    assert.deepEqual(did(/^UPDATE users/)[0].params, ['hash', 7]);
+    assert.deepEqual(did(/DELETE FROM password_resets/)[0].params, [7]);
+    assert.deepEqual(did(/DELETE FROM sessions/)[0].params, [7, 'mine']);
+    assert.equal(ran.at(-1).sql, 'commit');
 });

@@ -77,20 +77,16 @@ async function unconfirmedEmail(db, userId) {
     return user ? { email: user.email, sent: Boolean(user.sent) } : null;
 }
 
-// Corrects an address that hasn't been confirmed. Links sent to the old one
-// stop working, or whoever owns it could reset the password. Returns false if
-// the address was confirmed in the meantime.
-async function changeUnconfirmedEmail(db, userId, email) {
+// Changes the address, which then has to be confirmed. Links sent to the old
+// one stop working, or whoever owns it could reset the password.
+async function changeEmail(db, userId, email) {
     const conn = await db.getConnection();
     try {
         await conn.beginTransaction();
-        const [result] = await conn.query('UPDATE users SET email = ? WHERE user_id = ? AND email_verified_at IS NULL', [email, userId]);
-        if (result.affectedRows) {
-            await conn.query('DELETE FROM email_verifications WHERE user_id = ?', [userId]);
-            await conn.query('DELETE FROM password_resets WHERE user_id = ?', [userId]);
-        }
+        await conn.query('UPDATE users SET email = ?, email_verified_at = NULL WHERE user_id = ?', [email, userId]);
+        await conn.query('DELETE FROM email_verifications WHERE user_id = ?', [userId]);
+        await conn.query('DELETE FROM password_resets WHERE user_id = ?', [userId]);
         await conn.commit();
-        return result.affectedRows > 0;
     } catch (err) {
         await conn.rollback();
         throw err;
@@ -99,4 +95,4 @@ async function changeUnconfirmedEmail(db, userId, email) {
     }
 }
 
-module.exports = { prepareVerification, findVerification, verifyEmail, unconfirmedEmail, changeUnconfirmedEmail };
+module.exports = { prepareVerification, findVerification, verifyEmail, unconfirmedEmail, changeEmail };

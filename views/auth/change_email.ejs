@@ -19,7 +19,7 @@
                     <img src="/images/kosmos-logo.png" alt="Kosmos" class="auth-logo mx-auto d-block mb-3" width="120">
                     <% const values = locals.values || {}, errors = locals.errors || {}; %>
                     <h2 class="text-center">Change Email</h2>
-                    <p>We'll send a link to the new address to confirm it. You'll log in with it from now on.</p>
+                    <p><% if (locals.sendsLink) { %>We'll send a link to the new address to confirm it. <% } %>You'll log in with it from now on.</p>
 
                     <form action="/auth/change-email" method="POST">
                         <div class="mb-3">
@@ -37,10 +37,10 @@
                             </div>
                         </div>
 
-                        <button type="submit" class="btn btn-primary w-100">Save and Send Link</button>
+                        <button type="submit" class="btn btn-primary w-100"><%= locals.sendsLink ? 'Save and Send Link' : 'Save' %></button>
                     </form>
 
-                    <p class="text-center mt-3"><a href="/">Cancel</a></p>
+                    <p class="text-center mt-3"><a href="/account">Cancel</a></p>
                 </div>
             </div>
         </div>

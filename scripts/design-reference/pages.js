@@ -26,6 +26,7 @@ module.exports = [
         { id: 'invite-join', name: 'Trip invite, logged in', url: '/invite?token=sample-invite-link-000000000000000000000000', view: 'public/invite', as: 'newcomer' },
         { id: 'invite-expired', name: 'Trip invite, expired', url: '/invite', view: 'public/invite', as: null },
         { id: 'contact', name: 'Contact', url: '/contact', view: 'public/contact', as: null },
+        { id: 'help', name: 'Help, logged in', url: '/contact', view: 'public/contact' },
         { id: 'privacy', name: 'Privacy', url: '/privacy', view: 'public/privacy', as: null },
         { id: 'terms', name: 'Terms', url: '/terms', view: 'public/terms', as: null },
         { id: 'affiliate-disclosure', name: 'Affiliate disclosure', url: '/affiliate-disclosure', view: 'public/affiliate_disclosure', as: null }
@@ -34,6 +35,8 @@ module.exports = [
         { id: 'dashboard', name: 'Home, next trip', url: '/', view: 'pages/dashboard' },
         { id: 'dashboard-current', name: 'Home, trip under way', url: '/', view: 'pages/dashboard', as: 'robin' },
         { id: 'dashboard-new', name: 'Home, new account', url: '/', view: 'pages/first_visit', as: 'newcomer' },
+        { id: 'account', name: 'Account', url: '/account', view: 'pages/account' },
+        { id: 'account-unconfirmed', name: 'Account, email not confirmed', url: '/account', view: 'pages/account', as: 'newcomer' },
         { id: 'upcoming', name: 'Upcoming trips', url: '/trips/upcoming', view: 'pages/upcoming_trips' },
         { id: 'past', name: 'Past trips', url: '/trips/past', view: 'pages/past_trips' },
         { id: 'unscheduled', name: 'Unscheduled trips', url: '/trips/unscheduled', view: 'pages/unscheduled_trips' },

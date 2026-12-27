@@ -2,6 +2,7 @@ User-agent: *
 Disallow: /trips/
 Disallow: /trip_add
 Disallow: /auth/
+Disallow: /account
 Disallow: /email-import
 Disallow: /invite
 Allow: /

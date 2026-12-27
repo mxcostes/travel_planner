@@ -1,27 +1,36 @@
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+<%# The main menu on every page while signed in. Trip pages use navbar.ejs, which adds the trip's own menu under it. %>
+<% const here = locals.currentPath || ''; const signedIn = Boolean(locals.user && user.id); %>
+<% const link = (path) => (here === path ? 'class="nav-link active" aria-current="page"' : 'class="nav-link"'); %>
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark" aria-label="Main">
     <div class="container-fluid">
         <a class="navbar-brand d-flex align-items-center" href="/"><img src="/images/kosmos-mark.png" alt="" class="brand-logo me-2" width="36" height="36">KOSMOS</a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Menu">
             <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="navbarNav">
-            <ul class="navbar-nav ms-auto">
-                <li class="nav-item"><a class="nav-link" href="/">Home</a></li>
-                <li class="nav-item"><a class="nav-link" href="/trip_add">Add Trip</a></li>
-                <% if (user) { %>
+            <% if (signedIn) { %>
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item"><a <%- link('/') %> href="/">Home</a></li>
+                    <li class="nav-item"><a <%- link('/trips/trip_add') %> href="/trips/trip_add">Add Trip</a></li>
                     <%- include("../partials/email_import_link") %>
-                <% } %>
-
-                <% if (!user) { %>
-                    <!-- If user is NOT logged in, show Sign Up and Login -->
+                </ul>
+                <ul class="navbar-nav nav-account">
+                    <li class="nav-item"><a <%- link('/contact') %> href="/contact">Help</a></li>
+                    <li class="nav-item">
+                        <a <%- link('/account') %> href="/account" title="Account settings"><span class="d-flex align-items-center">
+                            <svg class="me-1 flex-shrink-0" width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 1.25c-3 0-5.5 1.5-5.5 3.6 0 .65.5 1.15 1.15 1.15h8.7c.65 0 1.15-.5 1.15-1.15 0-2.1-2.5-3.6-5.5-3.6Z"/></svg>
+                            <span class="text-truncate nav-username"><%= user.username %></span><span class="visually-hidden">, account settings</span>
+                        </span></a>
+                    </li>
+                    <li class="nav-item"><form action="/auth/logout" method="POST" class="d-flex"><button type="submit" class="nav-link">Log Out</button></form></li>
+                </ul>
+            <% } else { %>
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item"><a class="nav-link" href="/guides">Guides</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/auth/login">Log In</a></li>
                     <li class="nav-item"><a class="nav-link" href="/auth/signup">Sign Up</a></li>
-                    <li class="nav-item"><a class="nav-link" href="/auth/login">Login</a></li>
-                <% } else { %>
-                    <!-- If user IS logged in, show their name and Logout -->
-                    <li class="nav-item"><a class="nav-link disabled">Hello, <%= user.username %></a></li>
-                    <li class="nav-item"><form action="/auth/logout" method="POST" class="d-flex"><button type="submit" class="nav-link">Logout</button></form></li>
-                <% } %>
-            </ul>
+                </ul>
+            <% } %>
         </div>
     </div>
 </nav>

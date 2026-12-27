@@ -77,6 +77,7 @@ const publicRoutes = require('./routes/public');
 const inviteRoutes = require('./routes/invites');
 const emailVerificationRoutes = require('./routes/emailVerification');
 const googleAuthRoutes = require('./routes/googleAuth');
+const accountRoutes = require('./routes/account');
 const { googleReady } = require('./controllers/googleAuth');
 
 
@@ -100,6 +101,7 @@ const affiliates = require('./config/affiliates');
 app.use((req, res, next) => {
     res.locals.user = req.session.user || { username: "Guest" };
     res.locals.affiliates = affiliates;
+    res.locals.currentPath = req.originalUrl.split('?')[0]; // marks where you are in the menus
     res.locals.googleSignIn = googleReady(); // shows the button on the login and sign-up pages
     next();
 });
@@ -127,6 +129,7 @@ app.use('/trips', tripsRoutes);
 app.use('/auth', authRoutes);
 app.use('/auth', emailVerificationRoutes);
 app.use('/auth', googleAuthRoutes);
+app.use('/account', accountRoutes);
 app.use('/', publicRoutes);
 app.use('/', inviteRoutes);
 app.use('/', emailImportRoutes);
