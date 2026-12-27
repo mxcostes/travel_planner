@@ -163,6 +163,13 @@ const COLUMNS = [
             ADD COLUMN place_id varchar(255) DEFAULT NULL,
             ADD COLUMN located_for varchar(255) DEFAULT NULL`
     },
+    // When this person archived the trip, which takes it off their own lists
+    // only: everyone else on the trip still sees it. NULL = not archived.
+    {
+        table: 'trip_users',
+        column: 'archived_at',
+        alter: `ALTER TABLE trip_users ADD COLUMN archived_at datetime DEFAULT NULL`
+    },
     // A forwarded email's subject: original_name is the PDF's when it has one.
     {
         table: 'pending_imports',

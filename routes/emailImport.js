@@ -157,7 +157,7 @@ router.get('/email-import/:import_id/review', async (req, res) => {
         const [trips] = await db.query(
             `SELECT t.trip_id, t.trip_name, t.start_date, t.end_date FROM trips t
              JOIN trip_users s ON t.trip_id = s.trip_id
-             WHERE s.user_id = ? AND s.role <> 'viewer' ORDER BY t.start_date ASC`,
+             WHERE s.user_id = ? AND s.role <> 'viewer' AND s.archived_at IS NULL ORDER BY t.start_date ASC`,
             [userId]
         );
 

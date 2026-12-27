@@ -1,0 +1,6 @@
+<%# Deletes a trip for everyone, after asking (public/js/confirmDelete.js). Owner only.
+    Needs trip, shared (whether anyone else is on it), buttonClass. %>
+<form method="POST" action="/trips/<%= trip.trip_id %>/delete"
+    data-confirm="Delete &quot;<%= trip.trip_name %>&quot;<%= shared ? ' for everyone on it' : '' %>? Its itinerary, bookings, expenses and packing lists are deleted too. This can't be undone.">
+    <button type="submit" class="<%= buttonClass %>">Delete trip</button>
+</form>

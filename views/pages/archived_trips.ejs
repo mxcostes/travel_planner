@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Archived Trips - KOSMOS</title>
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" href="/images/favicon-32.png">
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/styles.css?v=<%= assetVersion %>"> <!-- Custom styles -->
+</head>
+<body>
+
+    <!-- Navigation Bar -->
+    <%- include('../partials/navbar2') %>
+
+    <!-- Main Content -->
+    <div class="container mt-5">
+        <h2 class="text-center mb-2">Archived Trips</h2>
+        <p class="text-center text-muted mb-4">Archiving only takes a trip off your own lists. Anyone you share it with still sees it.</p>
+
+        <div class="row">
+            <% if (trips.length > 0) { %>
+                <% trips.forEach(trip => { %>
+                    <div class="col-md-4 mb-4">
+                        <div class="card trip-card h-100">
+                           <img src="https://maps.googleapis.com/maps/api/staticmap?center=<%= encodeURIComponent(trip.start_location) %>&zoom=10&size=400x250&maptype=roadmap&key=<%= apiKey %>" 
+                                class="card-img-top" alt="Trip Image" data-fallback-src="/images/map_error.png">
+                            <div class="card-body">
+                                <h5 class="card-title"><%= trip.trip_name %></h5>
+                                <% if (trip.role && trip.role !== 'owner') { %>
+                                    <span class="badge bg-info text-dark mb-2">Shared<%= trip.owner_name ? ' by ' + trip.owner_name : '' %></span>
+                                <% } %>
+                                <p class="card-text">
+                                    <strong>From:</strong> <%= trip.start_location %> <br>
+                                    <strong>To:</strong> <%= trip.end_location %> <br>
+                                    <strong>Dates:</strong> <%= trip.formattedDateRange %>
+                                </p>
+                                <a href="/trips/<%= trip.trip_id %>" class="btn btn-primary w-100">Open Trip</a>
+                                <div class="d-flex justify-content-between mt-2">
+                                    <form method="POST" action="/trips/<%= trip.trip_id %>/unarchive"><button type="submit" class="btn btn-sm btn-outline-light">Unarchive</button></form>
+                                    <% if (trip.role === 'owner') { %>
+                                        <%- include('../partials/delete_trip_form', { trip, shared: trip.member_count > 1, buttonClass: 'btn btn-sm btn-danger' }) %>
+                                    <% } %>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                <% }); %>
+            <% } else { %>
+                <div class="col-12">
+                    <p class="text-center">No archived trips. To archive one, open it and use the menu next to its name.</p>
+                </div>
+            <% } %>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/confirmDelete.js?v=<%= assetVersion %>"></script>
+    <script src="/js/imageFallback.js?v=<%= assetVersion %>"></script>
+</body>
+</html>

@@ -13,11 +13,13 @@ INSERT INTO trips (trip_id,user_id,trip_name,start_date,end_date,trip_length,sta
  (4,2,'Sicily With the Cousins','2027-06-05','2027-06-13',NULL,'New York, NY, USA','Catania, Italy','2026-11-20'),
  (5,1,'Montréal Long Weekend','2027-05-21','2027-05-24',NULL,'Boston, MA, USA','Montréal, QC, Canada','2026-12-01'),
  (6,4,'Christmas Markets','2026-12-15','2026-12-22',NULL,'London, UK','Vienna, Austria','2026-09-12'),
- (7,1,'Maine Coast Drive','2025-08-09','2025-08-16',NULL,'Boston, MA, USA','Bar Harbor, ME, USA','2025-05-12');
+ (7,1,'Maine Coast Drive','2025-08-09','2025-08-16',NULL,'Boston, MA, USA','Bar Harbor, ME, USA','2025-05-12'),
+ (8,1,'Iceland, Maybe',NULL,NULL,6,'Boston, MA, USA','Reykjavík, Iceland','2026-03-02');
 INSERT INTO trip_users (trip_id,user_id,role,hide_expenses,added_at) VALUES
  (1,1,'owner',0,'2026-11-01'),(1,2,'editor',0,'2026-11-02'),(1,4,'viewer',1,'2026-11-03'),
- (2,1,'owner',0,'2026-01-12'),(3,1,'owner',0,'2026-10-02'),(5,1,'owner',0,'2026-12-01'),(7,1,'owner',0,'2025-05-12'),
+ (2,1,'owner',0,'2026-01-12'),(3,1,'owner',0,'2026-10-02'),(5,1,'owner',0,'2026-12-01'),(7,1,'owner',0,'2025-05-12'),(8,1,'owner',0,'2026-03-02'),
  (4,2,'owner',0,'2026-11-20'),(4,1,'editor',0,'2026-11-21'),(6,4,'owner',0,'2026-09-12');
+UPDATE trip_users SET archived_at = '2026-09-01' WHERE trip_id = 8;
 -- The invite's link is /invite?token=sample-invite-link-000000000000000000000000
 INSERT INTO trip_invites (invite_id,trip_id,email,role,hide_expenses,token_hash,invited_by,expires_at,created_at) VALUES
  (1,1,'sam@example.com','editor',0,'0ba79fba0eae754c51c602734277c4b72b5f63362812531792472add1cd9228b',1,'2099-01-01','2026-12-17');

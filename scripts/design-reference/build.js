@@ -196,7 +196,7 @@ async function main() {
             ['/bookings/add-extracted$', 'booking-extras'], ['^/email-import/\\d+/confirm$', 'bookings'], ['^/email-import', 'email-import'], ['/budget/scan-receipt$', 'receipt-review'],
             ['/itinerary/import$', 'itinerary-import-review'], ['/packing_list/import$', 'packing-import-review'],
             ['^/trips/create$', 'trip'], ['/budget(/|$)', 'budget'], ['/packing_list(/|$)', 'packing'], ['/bookings(/|$)', 'bookings'],
-            ['/itinerary(/|$)', 'itinerary'], ['^/trips/\\d+/edit$', 'trip']],
+            ['/itinerary(/|$)', 'itinerary'], ['^/trips/\\d+/(edit|unarchive)$', 'trip'], ['^/trips/\\d+/archive$', 'archived'], ['^/trips/\\d+/delete$', 'dashboard']],
         cards
     };
     const writeData = () => write('data.js', 'window.KREF = ' + JSON.stringify(data, null, 1) + ';\n');

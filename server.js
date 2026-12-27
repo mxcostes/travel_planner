@@ -144,7 +144,7 @@ app.get('/', async (req, res) => {
     const today = new Date().toISOString().split('T')[0]; // 🔥 Ensures YYYY-MM-DD format
 
     const tripsSql = `
-        SELECT t.*, s.role,
+        SELECT t.*, s.role, s.archived_at,
         DATE_FORMAT(t.start_date, '%Y-%m-%d') AS formatted_start_date,
         DATE_FORMAT(t.end_date, '%Y-%m-%d') AS formatted_end_date
         FROM trips t
@@ -154,15 +154,16 @@ app.get('/', async (req, res) => {
     `;
 
     try {
-        const [trips] = await db.query(tripsSql, [userId]);
+        const [allTrips] = await db.query(tripsSql, [userId]);
+        const trips = allTrips.filter(trip => !trip.archived_at);
 
         // For the reminder to confirm their email (partials/confirm_email.ejs).
         res.locals.confirmResult = req.query.confirm;
         res.locals.unconfirmed = !canSendEmail() ? null : await unconfirmedEmail(db, userId)
             .catch(err => { console.error("⚠️ Could not check the user's email:", err.message); return null; });
 
-        // Nothing to list yet, own or shared: show how to start instead.
-        if (trips.length === 0) {
+        // Never had a trip, own or shared: show how to start instead.
+        if (allTrips.length === 0) {
             return res.render('pages/first_visit', { importAddress: await forwardingAddress(db, userId) });
         }
 
@@ -229,7 +230,8 @@ app.get('/', async (req, res) => {
             user: req.session.user,
             trips: { pastTrips, upcomingTrips, unscheduledTrips, sharedTrips },
             nextTrip,
-            currentTrip
+            currentTrip,
+            archivedCount: allTrips.length - trips.length
         });
     } catch (err) {
         console.error("❌ Failed to fetch trips:", err);
@@ -253,7 +255,7 @@ app.get('/dashboard', async (req, res) => {
          FROM trips t
         join trip_users  s
         on t.trip_id = s.trip_id
-        WHERE t.user_id = ?
+        WHERE t.user_id = ? AND s.user_id = t.user_id AND s.archived_at IS NULL
         ORDER BY start_date ASC
     `;
 

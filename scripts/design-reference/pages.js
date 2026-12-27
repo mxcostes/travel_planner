@@ -41,12 +41,14 @@ module.exports = [
         { id: 'past', name: 'Past trips', url: '/trips/past', view: 'pages/past_trips' },
         { id: 'unscheduled', name: 'Unscheduled trips', url: '/trips/unscheduled', view: 'pages/unscheduled_trips' },
         { id: 'shared', name: 'Shared trips', url: '/trips/shared', view: 'pages/shared_trips' },
+        { id: 'archived', name: 'Archived trips', url: '/trips/archived', view: 'pages/archived_trips' },
         { id: 'trip-add', name: 'Add trip', url: '/trips/trip_add', view: 'pages/trip_add' },
         { id: 'trip-add-plan', name: 'Add trip, then paste a plan', url: '/trips/trip_add?next=plan', view: 'pages/trip_add', as: 'newcomer' }
     ] },
     { group: 'Trip', pages: [
         { id: 'trip', name: 'Trip dashboard', url: T, view: 'pages/trip_dashboard' },
         { id: 'trip-viewer', name: 'Trip dashboard, seen by a viewer', url: T, view: 'pages/trip_dashboard', as: 'robin' },
+        { id: 'trip-archived', name: 'Trip dashboard, archived', url: '/trips/8', view: 'pages/trip_dashboard' },
         { id: 'trip-edit', name: 'Edit trip', url: `${T}/edit`, view: 'pages/edit_trip' },
         { id: 'trip-edit-unscheduled', name: 'Edit trip, no dates', url: '/trips/3/edit', view: 'pages/edit_trip' },
         { id: 'activities', name: 'Activities', url: `${T}/activities`, view: 'pages/activities' }

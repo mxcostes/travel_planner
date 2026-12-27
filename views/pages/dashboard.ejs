@@ -79,6 +79,9 @@
             <% tripCard("Shared With Me", "/trips/shared", trips.sharedTrips, "Trips others have shared with you.") %>
             <% tripCard("Unscheduled Trips", "/trips/unscheduled", trips.unscheduledTrips, "Trips without dates yet.") %>
         </div>
+        <% if (locals.archivedCount) { %>
+            <p class="text-center mt-3 mb-0"><a href="/trips/archived">Archived trips (<%= archivedCount %>)</a></p>
+        <% } %>
 
         <!-- Additional Features Row -->
 <!-- <div class="row mt-4">

@@ -49,7 +49,8 @@ function normalizeCurrency(code) {
 // the budget routes are gated by checkExpensesAccess (any member who can see
 // expenses may add them, so costs can be split with everyone on the trip).
 // Packing-list routes check each item themselves (viewers keep their own list).
-const VIEWER_WRITABLE = [/^\/\d+\/estimate-drive-time$/, /^\/\d+\/budget(\/|$)/, /^\/\d+\/packing_list(\/|$)/];
+// Archiving only changes the person's own lists.
+const VIEWER_WRITABLE = [/^\/\d+\/estimate-drive-time$/, /^\/\d+\/budget(\/|$)/, /^\/\d+\/packing_list(\/|$)/, /^\/\d+\/(un)?archive$/];
 
 // Access guard for every route with a :trip_id in its path. router.param runs
 // before the route's own middleware (including the upload handlers), so no
@@ -73,7 +74,7 @@ router.param('trip_id', async (req, res, next, tripId) => {
 
     try {
         const [[access]] = await db.query(
-            "SELECT role, hide_expenses FROM trip_users WHERE trip_id = ? AND user_id = ?",
+            "SELECT role, hide_expenses, archived_at FROM trip_users WHERE trip_id = ? AND user_id = ?",
             [tripId, userId]
         );
         if (!access) {
@@ -86,6 +87,7 @@ router.param('trip_id', async (req, res, next, tripId) => {
         }
 
         res.locals.tripRole = access.role;
+        res.locals.tripArchived = Boolean(access.archived_at);
         res.locals.hideExpenses = !!(access.role !== 'owner' && access.hide_expenses);
         next();
     } catch (err) {
@@ -644,7 +646,31 @@ router.post('/:trip_id/share/remove', checkTripAccess("owner"), async (req, res)
     }
 });
 
-// Route to Delete Trip
+// Archive a trip, or bring it back. Anyone on the trip can: it only changes
+// their own lists, and the trip still opens and works as before.
+router.post('/:trip_id/archive', async (req, res) => {
+    try {
+        await db.query("UPDATE trip_users SET archived_at = NOW() WHERE trip_id = ? AND user_id = ? AND archived_at IS NULL", [req.params.trip_id, req.session.user.id]);
+        res.redirect('/trips/archived');
+    } catch (err) {
+        console.error("❌ Failed to archive trip:", err);
+        res.status(500).send("Failed to archive trip.");
+    }
+});
+
+router.post('/:trip_id/unarchive', async (req, res) => {
+    const { trip_id } = req.params;
+    try {
+        await db.query("UPDATE trip_users SET archived_at = NULL WHERE trip_id = ? AND user_id = ?", [trip_id, req.session.user.id]);
+        res.redirect(`/trips/${trip_id}`);
+    } catch (err) {
+        console.error("❌ Failed to unarchive trip:", err);
+        res.status(500).send("Failed to unarchive trip.");
+    }
+});
+
+// Delete a trip for everyone on it. Its bookings, itinerary, expenses and so
+// on go with it (ON DELETE CASCADE).
 router.post('/:trip_id/delete', checkTripAccess("owner"), async (req, res) => {
     const { trip_id } = req.params;
 
@@ -652,7 +678,7 @@ router.post('/:trip_id/delete', checkTripAccess("owner"), async (req, res) => {
 
     try {
         await db.query(deleteTripSql, [trip_id]);
-        res.redirect('/dashboard');
+        res.redirect('/');
     } catch (err) {
         console.error("❌ Failed to delete trip:", err);
         res.status(500).send("Failed to delete trip.");
@@ -2210,7 +2236,7 @@ router.get('/upcoming', async (req, res) => {
               WHERE o.trip_id = t.trip_id AND o.role = 'owner' LIMIT 1) AS owner_name
         FROM trips t
         JOIN trip_users s ON s.trip_id = t.trip_id
-        WHERE s.user_id = ? AND t.start_date >= ?
+        WHERE s.user_id = ? AND s.archived_at IS NULL AND t.start_date >= ?
         ORDER BY t.start_date ASC
     `;
     try {
@@ -2252,7 +2278,7 @@ router.get('/past', async (req, res) => {
               WHERE o.trip_id = t.trip_id AND o.role = 'owner' LIMIT 1) AS owner_name
         FROM trips t
         JOIN trip_users s ON s.trip_id = t.trip_id
-        WHERE s.user_id = ? AND t.end_date < ?
+        WHERE s.user_id = ? AND s.archived_at IS NULL AND t.end_date < ?
         ORDER BY t.start_date ASC
     `;
     try {
@@ -2294,7 +2320,7 @@ router.get('/unscheduled', async (req, res) => {
               WHERE o.trip_id = t.trip_id AND o.role = 'owner' LIMIT 1) AS owner_name
         FROM trips t
         JOIN trip_users s ON s.trip_id = t.trip_id
-        WHERE s.user_id = ? AND (t.start_date IS NULL OR t.end_date IS NULL)
+        WHERE s.user_id = ? AND s.archived_at IS NULL AND (t.start_date IS NULL OR t.end_date IS NULL)
         ORDER BY t.trip_name ASC
     `;
     try {
@@ -2336,7 +2362,7 @@ router.get('/shared', async (req, res) => {
               WHERE o.trip_id = t.trip_id AND o.role = 'owner' LIMIT 1) AS owner_name
         FROM trips t
         JOIN trip_users s ON s.trip_id = t.trip_id
-        WHERE s.user_id = ? AND s.role != 'owner' AND (t.end_date IS NULL OR t.end_date >= ?)
+        WHERE s.user_id = ? AND s.archived_at IS NULL AND s.role != 'owner' AND (t.end_date IS NULL OR t.end_date >= ?)
         ORDER BY t.start_date IS NULL, t.start_date ASC, t.trip_name ASC
     `;
     try {
@@ -2361,6 +2387,33 @@ router.get('/shared', async (req, res) => {
     }
 });
 
+// Trips this person has archived, most recent first
+router.get('/archived', async (req, res) => {
+    if (!req.session.user?.id) {
+        return res.redirect('/auth/login');
+    }
+
+    const sql = `
+        SELECT t.*, s.role,
+            (SELECT COUNT(*) FROM trip_users m WHERE m.trip_id = t.trip_id) AS member_count,
+            (SELECT u.username FROM trip_users o JOIN users u ON u.user_id = o.user_id
+              WHERE o.trip_id = t.trip_id AND o.role = 'owner' LIMIT 1) AS owner_name
+        FROM trips t
+        JOIN trip_users s ON s.trip_id = t.trip_id
+        WHERE s.user_id = ? AND s.archived_at IS NOT NULL
+        ORDER BY s.archived_at DESC, t.trip_id DESC
+    `;
+    try {
+        const [trips] = await db.query(sql, [req.session.user.id]);
+        trips.forEach(trip => {
+            schedule.describeTripDates(trip, (d) => new Date(d).toDateString());
+        });
+        res.render('pages/archived_trips', { trips, apiKey: process.env.GOOGLE_API_KEY });
+    } catch (err) {
+        console.error("❌ Error fetching trips:", err);
+        res.status(500).send("Failed to retrieve archived trips.");
+    }
+});
 
 // Route to show the trip dashboard
 // This route will display the trip details and map
