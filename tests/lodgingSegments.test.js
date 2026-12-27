@@ -46,7 +46,7 @@ test('saving a scanned stay with its address in start_location fills in location
             accommodation_type: 'Lodging', vendor_name: 'Hotel Roma', start_date: '2027-03-02', end_date: '2027-03-06',
             location: '', start_location: 'Mondello, Palermo, PA, Italy', end_location: '', extracted_data: JSON.stringify(extracted)
         });
-        assert.deepEqual(result, { bookingId: 42, hasExtras: false, replaced: false });
+        assert.deepEqual(result, { bookingId: 42, hasExtras: false, replaced: false, replacedFile: null });
         assert.equal(calls[0].params[5], 'Mondello, Palermo, PA, Italy'); // location
     } finally {
         if (realDb) require.cache[dbPath] = realDb; else delete require.cache[dbPath];

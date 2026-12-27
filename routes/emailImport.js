@@ -10,6 +10,7 @@ const { insertBookingFromFields } = require('../controllers/bookingSave');
 const { fitExtractionToTrips } = require('../controllers/bookingDates');
 const { findBookingDuplicates } = require('../controllers/importDuplicates');
 const { extractionWithDetails } = require('../controllers/bookingDetails');
+const { removeUnusedFiles } = require('../controllers/storedFiles');
 const { forwardingToken } = require('../controllers/forwardingAddress');
 const itineraryView = require('../controllers/itineraryView');
 
@@ -253,7 +254,7 @@ router.post('/email-import/:import_id/confirm', async (req, res) => {
             }
         }
 
-        const { bookingId, hasExtras, replaced } = await insertBookingFromFields(tripId, req.body, {
+        const { bookingId, hasExtras, replaced, replacedFile } = await insertBookingFromFields(tripId, req.body, {
             via: 'email', name: imports[0].subject || imports[0].original_name, sender: imports[0].sender_email, userId,
             file: { key: imports[0].file_name, name: imports[0].original_name }
         });
@@ -264,6 +265,7 @@ router.post('/email-import/:import_id/confirm', async (req, res) => {
         } else {
             res.redirect(`/trips/${tripId}/bookings`);
         }
+        await removeUnusedFiles({ db, s3 }, [replacedFile]);
     } catch (err) {
         console.error("❌ Failed to confirm import:", err);
         res.status(500).send("❌ Failed to save this import.");
@@ -279,11 +281,13 @@ router.post('/email-import/:import_id/discard', async (req, res) => {
     const { import_id } = req.params;
 
     try {
+        const [[pendingImport]] = await db.query("SELECT file_name FROM pending_imports WHERE import_id = ? AND user_id = ?", [import_id, userId]);
         await db.query(
             "UPDATE pending_imports SET status = 'discarded' WHERE import_id = ? AND user_id = ?",
             [import_id, userId]
         );
         res.redirect('/email-import');
+        if (pendingImport) await removeUnusedFiles({ db, s3 }, [pendingImport.file_name]);
     } catch (err) {
         console.error("❌ Failed to discard import:", err);
         res.status(500).send("❌ Failed to discard.");

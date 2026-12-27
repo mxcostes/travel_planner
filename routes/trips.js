@@ -14,6 +14,7 @@ const { detailValues } = require('../controllers/bookingDetails');
 const { itemOrigin } = require('../controllers/origins');
 const { findBookingDuplicates, findItineraryDuplicate, findExpenseDuplicate, findPackingDuplicate, findStopDuplicate, matchStops, combineStops, matchItinerary, matchExpenses, markPackedAlready } = require('../controllers/importDuplicates');
 const { duplicateDecision, renderDuplicatePrompt, holdUpload, heldUpload, takeUpload } = require('../controllers/duplicateCheck');
+const { tripFiles, removeUnusedFiles } = require('../controllers/storedFiles');
 const { receiptExpense } = require('../controllers/receiptReview');
 const { computeSettleUp } = require('../controllers/settleUp');
 const { loadTripGaps, gapTouchesDate, toDay, dayToYmd } = require('../controllers/tripGaps');
@@ -309,18 +310,26 @@ function receiptUrl({ key, name }) {
     }), { expiresIn: 300 });
 }
 
+// The stored receipt of a saved expense, if it has one.
+async function receiptFile(tripId, expenseId) {
+    const [[expense]] = await db.query("SELECT receipt_file FROM expenses WHERE expense_id = ? AND trip_id = ?", [expenseId, tripId]);
+    return expense ? expense.receipt_file : null;
+}
+
 // Insert an expense, or overwrite the one the user chose to update (keeping
 // its receipt when this submit has none).
 async function saveExpense(tripId, body, paidBy, receipt, decision, via) {
     const { category, amount, currency, description, expense_date } = body;
     const values = [category, parseFloat(amount), normalizeCurrency(currency), paidBy, description, expense_date];
     if (decision && decision.type === 'update') {
+        const replaced = receipt ? await receiptFile(tripId, decision.id) : null;
         await db.query(
             `UPDATE expenses SET category = ?, amount = ?, currency = ?, paid_by_user_id = ?, description = ?, expense_date = ?,
                 receipt_file = COALESCE(?, receipt_file), receipt_original_name = COALESCE(?, receipt_original_name)
              WHERE expense_id = ? AND trip_id = ?`,
             [...values, receipt ? receipt.key : null, receipt ? receipt.name : null, decision.id, tripId]
         );
+        await removeUnusedFiles({ db, s3 }, [replaced]);
         return;
     }
     await db.query(
@@ -677,8 +686,10 @@ router.post('/:trip_id/delete', checkTripAccess("owner"), async (req, res) => {
     const deleteTripSql = "DELETE FROM trips WHERE trip_id = ?";
 
     try {
+        const files = await tripFiles(db, trip_id);
         await db.query(deleteTripSql, [trip_id]);
         res.redirect('/');
+        await removeUnusedFiles({ db, s3 }, files);
     } catch (err) {
         console.error("❌ Failed to delete trip:", err);
         res.status(500).send("Failed to delete trip.");
@@ -763,8 +774,10 @@ router.post('/:trip_id/budget/delete/:expense_id', checkExpensesAccess(), async 
     const sql = "DELETE FROM expenses WHERE expense_id = ? AND trip_id = ?";
 
     try {
+        const receipt = await receiptFile(trip_id, expense_id);
         await db.query(sql, [expense_id, trip_id]);
         res.redirect(`/trips/${trip_id}/budget`);
+        await removeUnusedFiles({ db, s3 }, [receipt]);
     } catch (err) {
         console.error("❌ Failed to delete expense:", err);
         res.status(500).send("Error deleting expense.");
@@ -796,8 +809,10 @@ router.post('/:trip_id/budget/update/:expense_id', checkExpensesAccess(), upload
     }
 
     try {
+        const replaced = req.file ? await receiptFile(trip_id, expense_id) : null;
         await db.query(sql, params);
         res.redirect(`/trips/${trip_id}/budget`);
+        await removeUnusedFiles({ db, s3 }, [replaced]);
     } catch (err) {
         console.error("❌ Failed to update expense:", err);
         res.status(500).send("Error updating expense.");
@@ -1823,13 +1838,14 @@ router.post('/:trip_id/bookings/add', upload.single('bookingFile'), async (req, 
         }
         // Updating keeps the saved value for anything left blank (see bookingSave.js).
         const file = takeUpload(req);
-        await insertBookingFromFields(trip_id, {
+        const { replacedFile } = await insertBookingFromFields(trip_id, {
             ...req.body,
             end_date: req.body.end_date || '',
             extracted_data: null,
             replace_booking_id: decision && decision.type === 'update' ? decision.id : null
         }, { via: 'manual', userId: req.session.user?.id, file });
         res.redirect(`/trips/${trip_id}/bookings`);
+        await removeUnusedFiles({ db, s3 }, [replacedFile]);
     } catch (err) {
         console.error("❌ Error adding booking:", err);
         res.status(500).send("Error adding booking.");
@@ -1894,7 +1910,7 @@ router.post('/:trip_id/bookings/add-extracted', async (req, res) => {
 
     try {
         const file = takeUpload(req);
-        const { bookingId, hasExtras, replaced } = await insertBookingFromFields(trip_id, req.body, {
+        const { bookingId, hasExtras, replaced, replacedFile } = await insertBookingFromFields(trip_id, req.body, {
             via: 'pdf', name: file && file.name, userId: req.session.user?.id, file
         });
 
@@ -1903,6 +1919,7 @@ router.post('/:trip_id/bookings/add-extracted', async (req, res) => {
         } else {
             res.redirect(`/trips/${trip_id}/bookings`);
         }
+        await removeUnusedFiles({ db, s3 }, [replacedFile]);
     } catch (err) {
         console.error("❌ Error adding extracted booking:", err);
         res.status(500).send("Error adding booking.");
@@ -2208,9 +2225,11 @@ router.post('/:trip_id/bookings/delete/:booking_id', async (req, res) => {
     const { trip_id, booking_id } = req.params;
     const sql = "DELETE FROM bookings WHERE booking_id = ? AND trip_id = ?";
     try {
+        const [[booking]] = await db.query("SELECT file_name FROM bookings WHERE booking_id = ? AND trip_id = ?", [booking_id, trip_id]);
         await db.query(sql, [booking_id, trip_id]);
-        console.log(`🗑 File ${booking_id} deleted.`);
+        console.log(`🗑 Booking ${booking_id} deleted.`);
         res.redirect(`/trips/${trip_id}/bookings`);
+        if (booking) await removeUnusedFiles({ db, s3 }, [booking.file_name]);
     } catch (err) {
         console.error("❌ Failed to delete file:", err);
         res.status(500).send("Failed to delete file.");

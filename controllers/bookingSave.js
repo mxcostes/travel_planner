@@ -26,6 +26,8 @@ function cleanConfirmation(value) {
 // origins.js) and its stored document (file: { key, name }). It comes from the
 // route, never the form, which could name someone else's file. A replaced
 // booking keeps its first origin and records this one as its latest update.
+// `replacedFile` is the document a new one took the place of, for the route to
+// remove (storedFiles.js).
 async function insertBookingFromFields(tripId, fields, source = {}) {
     let { accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, extracted_data, replace_booking_id } = fields;
     const { key: file_name, name: original_name } = source.file || {};
@@ -46,8 +48,13 @@ async function insertBookingFromFields(tripId, fields, source = {}) {
 
     let bookingId;
     let replaced = false;
+    let replacedFile = null;
     const replaceId = parseInt(replace_booking_id, 10);
     if (replaceId) {
+        if (file_name) {
+            const [[before]] = await db.query("SELECT file_name FROM bookings WHERE booking_id = ? AND trip_id = ?", [replaceId, tripId]);
+            replacedFile = before ? before.file_name : null;
+        }
         const [result] = await db.query(
             // Optional fields the new document leaves blank keep their saved value.
             `UPDATE bookings SET accommodation_type = ?, vendor_name = ?, start_date = ?,
@@ -90,7 +97,7 @@ async function insertBookingFromFields(tripId, fields, source = {}) {
     }
     const hasExtras = !!(parsed && ((parsed.itinerary_segments && parsed.itinerary_segments.length) || (parsed.expense_items && parsed.expense_items.length)));
 
-    return { bookingId, hasExtras, replaced };
+    return { bookingId, hasExtras, replaced, replacedFile };
 }
 
 // Each reviewed item says what to do with it: the duplicate-aware review
