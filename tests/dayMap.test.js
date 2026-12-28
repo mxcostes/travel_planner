@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseCoords, shortTime, mapStops, bookingPlace, mapBookings, jsonForScript } = require('../controllers/dayMap');
+const { parseCoords, shortTime, mapStops, bookingPlace, mapBookings, dayRoute, jsonForScript } = require('../controllers/dayMap');
 
 test('parseCoords keeps valid coordinates and a place id', () => {
     assert.deepEqual(
@@ -70,4 +70,18 @@ test('mapBookings drops saved coordinates once the address has changed', () => {
     assert.equal(mapBookings([booking])[0].lat, null);
     const [pin] = mapBookings([{ ...booking, located_for: 'New street' }]);
     assert.deepEqual([pin.lat, pin.lng, pin.placeId], [38.7, -9.1, 'p']);
+});
+
+test('dayRoute goes through the day in order, stays by their booking pin', () => {
+    assert.deepEqual(dayRoute([
+        { stay: { kind: 'leave', booking_id: 5, time: null } },
+        { activity: { activity_id: 1, start_time: '10:00:00', duration: '01:30:00' } },
+        { activity: { activity_id: 2, start_time: '23:00:00', duration: '02:00:00' } },
+        { activity: { activity_id: 3, start_time: null, duration: '01:00:00' } }
+    ]), [
+        { id: 'leave-5', kind: 'leave', booking: 'booking-5', time: null },
+        { id: 1, time: '10:00', ends: '11:30' },
+        { id: 2, time: '23:00', ends: '01:00' },
+        { id: 3, time: null, ends: null }
+    ]);
 });

@@ -19,7 +19,7 @@ const { withoutCosts, keepCosts } = require('../controllers/costNotes');
 const { receiptExpense } = require('../controllers/receiptReview');
 const { inTransaction, loadSettleUp, recordPayment, removePayment, keepSettledShares } = require('../controllers/tripPayments');
 const { loadTripGaps, gapTouchesDate, toDay, dayToYmd } = require('../controllers/tripGaps');
-const { stayEventsForDay, isLodging, ymdOf } = require('../controllers/lodgingSegments');
+const { stayEventsForDay, addLodgingTrips, isLodging, ymdOf } = require('../controllers/lodgingSegments');
 const { fitExtractionToTrip } = require('../controllers/bookingDates');
 const destinations = require('../controllers/destinations');
 const { checkTripAccess, checkExpensesAccess } = require('../middleware/tripAccess'); // Import middleware
@@ -1283,6 +1283,8 @@ async function renderDayItinerary(req, res, trip) {
         origin: await originLookup(tripId),
         days: itineraryView.tripDays(trip, await activityCounts(tripId), { unscheduled: true, totalDays }),
         timeline: itineraryView.dayTimeline(activities),
+        stayRowId: dayMap.stayRowId,
+        canShowLodgingTrips: false, // bookings are dated
         canUndo: canUndoDelete(req, tripId),
         activityCategories: viator.CATEGORIES, // filter chips on an empty day's activity cards
         user: req.session.user || { username: "Guest" },
@@ -1414,6 +1416,8 @@ router.get('/:trip_id/itinerary', async (req, res) => {
         const dayGaps = [...allGaps.transport, ...allGaps.lodging].filter(gap => gapTouchesDate(gap, selectedDate));
         // Check-in / check-out of the stays booked this day, shown in the day's list.
         const stayEvents = stayEventsForDay(bookingsResult, selectedDate, activitiesResult);
+        const planned = itineraryView.dayTimeline(activitiesResult, stayEvents);
+        const timeline = trip.lodging_trips ? addLodgingTrips(planned, bookingsResult, selectedDate) : planned;
 
         const days = itineraryView.tripDays(trip, await activityCounts(trip_id));
         res.render('pages/itinerary', {
@@ -1421,7 +1425,10 @@ router.get('/:trip_id/itinerary', async (req, res) => {
             bookingTimes,
             origin: await originLookup(trip_id),
             days,
-            timeline: itineraryView.dayTimeline(activitiesResult, stayEvents),
+            timeline,
+            stayRowId: dayMap.stayRowId,
+            // The switch for leaving from and returning to the lodging.
+            canShowLodgingTrips: activitiesResult.length > 0 && bookingsResult.some(isLodging),
             canUndo: canUndoDelete(req, trip_id),
             activityCategories: viator.CATEGORIES, // filter chips on an empty day's activity cards
             user: req.session.user || { username: "Guest" },
@@ -1446,7 +1453,7 @@ router.get('/:trip_id/itinerary', async (req, res) => {
             deleteNotice: itineraryMove.deleteNotice(req.query),
             mapStops: dayMap.mapStops(activitiesResult), // numbers the list like the map's pins
             mapBookings: dayMap.mapBookings(bookingsResult),
-            dayMapJson: dayMap.jsonForScript({ stops: dayMap.mapStops(activitiesResult), bookings: dayMap.mapBookings(bookingsResult), destination: dayDetail.place || null }),
+            dayMapJson: dayMap.jsonForScript({ stops: dayMap.mapStops(activitiesResult), bookings: dayMap.mapBookings(bookingsResult), route: trip.lodging_trips ? dayMap.dayRoute(timeline) : null, destination: dayDetail.place || null }),
             dayPlanJson: dayMap.jsonForScript(dayPlan.planData(activitiesResult, dayPlan.startingPoints(bookingsResult, selectedDate))),
             apiKey: process.env.GOOGLE_API_KEY
         });
@@ -1739,6 +1746,18 @@ router.post('/:trip_id/itinerary/move', async (req, res) => {
     } catch (err) {
         console.error("❌ Failed to move activities:", err);
         res.status(500).send("❌ Failed to move activities.");
+    }
+});
+
+// Whether the trip's days show leaving the lodging and returning to it.
+router.post('/:trip_id/itinerary/lodging-trips', async (req, res) => {
+    const { trip_id } = req.params;
+    try {
+        await db.query("UPDATE trips SET lodging_trips = ? WHERE trip_id = ?", [req.body.show === '1' ? 1 : 0, trip_id]);
+        res.redirect(`/trips/${trip_id}/itinerary?${itineraryDayQuery(req.body)}`);
+    } catch (err) {
+        console.error("❌ Failed to save the lodging setting:", err);
+        res.status(500).send("❌ Failed to save the lodging setting.");
     }
 });
 

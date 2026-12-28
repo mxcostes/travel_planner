@@ -77,4 +77,52 @@ function stayEventsForDay(bookings = [], ymd, activities = []) {
     return events.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'check-out' ? -1 : 1) || String(a.time || '').localeCompare(String(b.time || '')));
 }
 
-module.exports = { isLodging, lodgingPlace, stayEventsForDay, ymdOf };
+const squash = (value) => clean(value).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const LODGING_WORD = /\b(hotel|hostel|lodging|accommodation|airbnb|apartment|motel|resort|villa)\b/;
+
+// Whether an activity already is the stay's end of the day: something at the
+// lodging itself (breakfast there), or typed in ("Back to hotel").
+function isAtStay(activity, booking, verb) {
+    const place = squash(lodgingPlace(booking));
+    if (place && squash(activity.location) === place) return true;
+    const name = squash(activity.activity_name);
+    const vendor = squash(booking.vendor_name);
+    return verb.test(name) && (LODGING_WORD.test(name) || Boolean(vendor && name.includes(vendor)));
+}
+
+/**
+ * A day's timeline (itineraryView.dayTimeline) with "Leave" the lodging they
+ * woke up in at the start and "Return to" the one they sleep in at the end.
+ * Read from the bookings each time, like check-ins. Not added when the day has
+ * no activities, or already starts with the check-out, ends with the check-in,
+ * or has an activity that does the same.
+ */
+function addLodgingTrips(timeline = [], bookings = [], ymd) {
+    if (!timeline.some((row) => row.activity)) return timeline;
+    const stays = bookings.filter(isLodging)
+        .map((booking) => ({ booking, start: ymdOf(booking.start_date), end: ymdOf(booking.end_date) }))
+        .filter((s) => s.start)
+        // With two at once, the one they went to last (a night away mid-stay).
+        .sort((a, b) => b.start.localeCompare(a.start));
+    const morning = stays.find((s) => s.start < ymd && s.end && ymd <= s.end);
+    const night = stays.find((s) => (s.end && s.end > s.start ? s.start <= ymd && ymd < s.end : s.start === ymd));
+
+    const covers = (row, stay, kind, changesToday, itemName, verb) => (row.stay
+        ? row.stay.kind === kind // any stay's: a group may have booked several
+        : (changesToday && itemName.test(clean(row.activity.activity_name))) || isAtStay(row.activity, stay.booking, verb));
+    const event = (stay, kind, words) => ({ stay: {
+        kind, name: `${words} ${clean(stay.booking.vendor_name) || 'your stay'}`, time: null,
+        location: lodgingPlace(stay.booking), booking_id: stay.booking.booking_id
+    } });
+
+    const rows = timeline.slice();
+    if (morning && !covers(timeline[0], morning, 'check-out', morning.end === ymd, /check.?out/i, /^(leave|leaving|depart|head out)\b/)) {
+        rows.unshift(event(morning, 'leave', 'Leave'));
+    }
+    if (night && !covers(timeline[timeline.length - 1], night, 'check-in', night.start === ymd, /check.?in/i, /^(return|returning|back|go back|head back)\b/)) {
+        rows.push(event(night, 'return', 'Return to'));
+    }
+    return rows;
+}
+
+module.exports = { isLodging, lodgingPlace, stayEventsForDay, addLodgingTrips, ymdOf };

@@ -606,7 +606,7 @@
     function showOnMap(ids, closing) {
         var times = {};
         ids.forEach(function (id) { times[id] = closing ? savedTime(id) : rows[id] ? PS.toTime(rows[id].start) : null; });
-        var detail = { ids: ids, times: times, mode: closing ? null : modeSelect.value.toUpperCase() };
+        var detail = { ids: ids, times: times, mode: closing ? null : modeSelect.value.toUpperCase(), start: closing ? null : startPlace() };
         var key = JSON.stringify(detail);
         if (key === shownOnMap) return;
         detail.fit = !shownOnMap;

@@ -1,8 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { lodgingPlace, stayEventsForDay } = require('../controllers/lodgingSegments');
+const { lodgingPlace, stayEventsForDay, addLodgingTrips } = require('../controllers/lodgingSegments');
 const { buildTripPlan, destinationDetailForDay } = require('../controllers/destinations');
 const { findTripGaps, dayToYmd } = require('../controllers/tripGaps');
+const { dayTimeline } = require('../controllers/itineraryView');
 
 const hotel = {
     accommodation_type: 'Lodging',
@@ -72,4 +73,40 @@ test('a stay shows check-in on its first day and check-out on its last, from the
     const next = { ...booking, booking_id: 10, vendor_name: 'Keys Lodge', start_date: '2027-01-10', end_date: '2027-01-12', extracted_data: null };
     assert.deepEqual(stayEventsForDay([next, booking], '2027-01-10').map(e => e.name), ['Check out of Beach Inn', 'Check in at Keys Lodge']);
     assert.deepEqual(stayEventsForDay([{ ...booking, accommodation_type: 'Transportation' }], '2027-01-06'), []);
+});
+
+// The names on a day, with leaving and returning added.
+const dayNames = (bookings, ymd, activities) => addLodgingTrips(dayTimeline(activities, stayEventsForDay(bookings, ymd, activities)), bookings, ymd)
+    .map(({ activity, stay }) => (activity ? activity.activity_name : stay.name));
+const roma = { booking_id: 1, accommodation_type: 'Lodging', vendor_name: 'Hotel Roma', start_date: '2027-03-02', end_date: '2027-03-05', location: 'Via Roma 1', start_time: '15:00', end_time: '11:00' };
+const at = (activity_name, start_time = null, location = null) => ({ activity_name, start_time, location });
+
+test('a day in the middle of a stay leaves the lodging and returns to it', () => {
+    assert.deepEqual(dayNames([roma], '2027-03-03', [at('Museum', '10:00'), at('Walk')]), ['Leave Hotel Roma', 'Museum', 'Walk', 'Return to Hotel Roma']);
+    assert.deepEqual(dayNames([roma], '2027-03-03', []), []);
+    assert.deepEqual(dayNames([roma], '2027-03-08', [at('Museum')]), ['Museum']);
+    assert.deepEqual(dayNames([{ ...roma, accommodation_type: 'Activity' }], '2027-03-03', [at('Museum')]), ['Museum']);
+});
+
+test('check-in and check-out count as arriving and leaving', () => {
+    assert.deepEqual(dayNames([roma], '2027-03-02', [at('Lunch', '12:00')]), ['Lunch', 'Check in at Hotel Roma']);
+    assert.deepEqual(dayNames([roma], '2027-03-02', [at('Dinner', '19:00')]), ['Check in at Hotel Roma', 'Dinner', 'Return to Hotel Roma']);
+    assert.deepEqual(dayNames([roma], '2027-03-05', [at('Lunch', '12:00')]), ['Check out of Hotel Roma', 'Lunch']);
+    // Out before the check-out time, so they come back for it.
+    assert.deepEqual(dayNames([roma], '2027-03-05', [at('Market', '08:00'), at('Train', '13:00')]), ['Leave Hotel Roma', 'Market', 'Check out of Hotel Roma', 'Train']);
+    assert.deepEqual(dayNames([roma], '2027-03-05', [at('Hotel checkout', '09:00'), at('Train', '13:00')]), ['Hotel checkout', 'Train']);
+});
+
+test('changing lodging, or a night away mid-stay, uses the right one at each end', () => {
+    const milano = { ...roma, booking_id: 2, vendor_name: 'Casa Milano', start_date: '2027-03-05', end_date: '2027-03-07', location: 'Via Milano 2' };
+    assert.deepEqual(dayNames([roma, milano], '2027-03-05', [at('Train', '12:00'), at('Dinner', '19:00')]),
+        ['Check out of Hotel Roma', 'Train', 'Check in at Casa Milano', 'Dinner', 'Return to Casa Milano']);
+    const away = { ...milano, start_date: '2027-03-03', end_date: '2027-03-04', start_time: null };
+    assert.deepEqual(dayNames([roma, away], '2027-03-03', [at('Train', '12:00')]), ['Leave Hotel Roma', 'Train', 'Check in at Casa Milano']);
+});
+
+test('leaving and returning are not added twice', () => {
+    assert.deepEqual(dayNames([roma], '2027-03-03', [at('Breakfast', '08:00', 'via roma 1'), at('Museum', '10:00'), at('Back to the hotel', '22:00')]),
+        ['Breakfast', 'Museum', 'Back to the hotel']);
+    assert.deepEqual(dayNames([roma], '2027-03-03', [at('Leave for Pompeii', '08:00')]), ['Leave Hotel Roma', 'Leave for Pompeii', 'Return to Hotel Roma']);
 });

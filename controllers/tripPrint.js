@@ -1,4 +1,4 @@
-const { isLodging, stayEventsForDay, ymdOf } = require('./lodgingSegments');
+const { isLodging, stayEventsForDay, addLodgingTrips, ymdOf } = require('./lodgingSegments');
 const { visibleItemsWhere, splitItems } = require('./packingAccess');
 const { bookingRows, bookingWhere, bookingTimes } = require('./bookingsView');
 const { expenseRows, expenseTotals } = require('./expensesView');
@@ -69,8 +69,9 @@ function printDays(trip, activities, bookings, placeOf = () => null) {
                 }
             });
         }
-        const rows = [...own.map((activity) => ({ start_time: activity.start_time, line: activityLine(activity) })), ...booked].sort(byTime);
-        const lines = itineraryView.dayTimeline(rows, unscheduled ? [] : stayEventsForDay(bookings, key, own)).map(({ activity, stay }) => (activity ? activity.line : {
+        const rows = [...own.map((activity) => ({ ...activity, line: activityLine(activity) })), ...booked].sort(byTime);
+        const timeline = itineraryView.dayTimeline(rows, unscheduled ? [] : stayEventsForDay(bookings, key, own));
+        const lines = (trip.lodging_trips && !unscheduled ? addLodgingTrips(timeline, bookings, key) : timeline).map(({ activity, stay }) => (activity ? activity.line : {
             time: clockTime(stay.time), name: stay.name, facts: null, where: stay.location, details: null
         }));
         return { label, place: placeOf(key), lines };

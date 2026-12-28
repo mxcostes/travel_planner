@@ -730,6 +730,10 @@ button.booking-pin:focus-visible {
     }
 
     /* The time sits above the name, which gets the row's full width. */
+    .day-row-time:empty {
+        display: none;
+    }
+
     .day-row-time {
         flex: 0 0 100%;
         order: -1;

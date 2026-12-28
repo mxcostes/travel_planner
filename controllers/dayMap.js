@@ -98,6 +98,29 @@ function mapBookings(bookings = []) {
     });
 }
 
+// When an activity ends, "HH:MM": its end time, else its start plus duration.
+function endTime(activity) {
+    const start = shortTime(activity.start_time);
+    const length = /^(\d{1,3}):(\d{2})/.exec(String(activity.duration || ''));
+    if (shortTime(activity.end_time)) return shortTime(activity.end_time);
+    if (!start || !length || !(Number(length[1]) + Number(length[2]))) return null;
+    const total = Number(start.slice(0, 2)) * 60 + Number(start.slice(3)) + Number(length[1]) * 60 + Number(length[2]);
+    return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/** A stay row's id on the page: its slot for the travel that follows, and its time. */
+const stayRowId = (stay) => `${stay.kind}-${stay.booking_id}`;
+
+/**
+ * The way through a day whose timeline includes its lodging: every row in
+ * order, activities by id and stays by the booking whose pin they are at.
+ */
+function dayRoute(timeline = []) {
+    return timeline.map(({ activity, stay }) => (activity
+        ? { id: activity.activity_id, time: shortTime(activity.start_time), ends: endTime(activity) }
+        : { id: stayRowId(stay), kind: stay.kind, booking: `booking-${stay.booking_id}`, time: shortTime(stay.time) }));
+}
+
 /** JSON safe to put inside a <script type="application/json"> element. */
 function jsonForScript(value) {
     return JSON.stringify(value)
@@ -108,4 +131,4 @@ function jsonForScript(value) {
         .replace(/\u2029/g, '\\u2029');
 }
 
-module.exports = { parseCoords, shortTime, mapStops, bookingPlace, mapBookings, jsonForScript, BOOKING_ICONS };
+module.exports = { parseCoords, shortTime, mapStops, bookingPlace, mapBookings, dayRoute, stayRowId, jsonForScript, BOOKING_ICONS };

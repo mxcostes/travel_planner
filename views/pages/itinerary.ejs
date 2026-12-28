@@ -178,6 +178,18 @@
                     </div>
                 <% } %>
 
+                <%# Saved as soon as it's switched (public/js/itinerary.js). %>
+                <% if (canEdit && canShowLodgingTrips) { %>
+                    <form method="POST" action="/trips/<%= trip.trip_id %>/itinerary/lodging-trips" id="lodging-trips-form" class="mb-2">
+                        <input type="hidden" name="date" value="<%= selectedDate %>">
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" role="switch" id="lodging-trips" name="show" value="1" autocomplete="off"
+                                <%= trip.lodging_trips ? 'checked' : '' %>>
+                            <label class="form-check-label small" for="lodging-trips">Start and end each day of this trip at your lodging</label>
+                        </div>
+                    </form>
+                <% } %>
+
                 <%# Move or delete (public/js/itinerary.js): shown once an activity is ticked. The
                     checkboxes join this form by form=; Delete posts it to delete-selected
                     instead, skipping the day picker. %>
@@ -230,9 +242,11 @@
                     <% const bookingPins = Object.fromEntries(mapBookings.map((pin) => [pin.bookingId, pin])); %>
                     <% timeline.forEach(({ activity, stay }) => { %>
                         <% if (stay) { %>
-                            <%# From the day's stay bookings (lodgingSegments.stayEventsForDay); not itinerary rows, so they follow the booking's dates. %>
+                            <%# From the day's stay bookings (lodgingSegments.js); not itinerary rows, so they follow the booking's dates. %>
                             <div class="list-group-item list-group-item-light day-row">
-                                <div class="day-row-time"><%= view.clockTime(stay.time) || 'No time' %></div>
+                                <% const rowId = stayRowId(stay); const isTrip = stay.kind === 'leave' || stay.kind === 'return'; %>
+                                <%# Leaving and returning get an estimated time from the map's route. %>
+                                <div class="day-row-time" <% if (isTrip) { %>data-lodging-time="<%= rowId %>"<% } %>><%= view.clockTime(stay.time) || (isTrip ? '' : 'No time') %></div>
                                 <% if (bookingPins[stay.booking_id]) { %>
                                     <%- include('../partials/booking_pin', { pin: bookingPins[stay.booking_id] }) %>
                                 <% } else { %>
@@ -241,6 +255,7 @@
                                 <div class="day-row-body">
                                     <div class="fw-semibold"><%= stay.name %></div>
                                     <div class="small text-muted">From your booking<% if (stay.location) { %> · <%= stay.location %><% } %></div>
+                                    <div class="day-row-leg small text-muted" data-leg-after="<%= rowId %>" hidden></div>
                                 </div>
                                 <a href="/trips/<%= trip.trip_id %>/bookings#booking-<%= stay.booking_id %>" class="btn btn-sm btn-link flex-shrink-0">View booking</a>
                             </div>

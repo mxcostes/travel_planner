@@ -42,6 +42,11 @@
         refreshMove();
     }
 
+    var lodgingTrips = document.getElementById('lodging-trips');
+    if (lodgingTrips) {
+        lodgingTrips.addEventListener('change', function () { lodgingTrips.form.submit(); });
+    }
+
     // List or map: both on a wide screen, where the map can be hidden; one at
     // a time on a phone. The map itself is public/js/dayMap.js.
     var panel = document.getElementById('day-map-panel');

@@ -202,6 +202,13 @@ const COLUMNS = [
         column: 'archived_at',
         alter: `ALTER TABLE trip_users ADD COLUMN archived_at datetime DEFAULT NULL`
     },
+    // Whether the trip's days start by leaving the lodging and end by going back
+    // to it (controllers/lodgingSegments.js addLodgingTrips). Off unless chosen.
+    {
+        table: 'trips',
+        column: 'lodging_trips',
+        alter: `ALTER TABLE trips ADD COLUMN lodging_trips tinyint(1) NOT NULL DEFAULT 0`
+    },
     // A forwarded email's subject: original_name is the PDF's when it has one.
     {
         table: 'pending_imports',

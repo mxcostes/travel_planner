@@ -16,6 +16,8 @@ INSERT INTO trips (trip_id,user_id,trip_name,start_date,end_date,trip_length,sta
  (7,1,'Maine Coast Drive','2025-08-09','2025-08-16',NULL,'Boston, MA, USA','Bar Harbor, ME, USA','2025-05-12'),
  (8,1,'Iceland, Maybe',NULL,NULL,6,'Boston, MA, USA','Reykjavík, Iceland','2026-03-02'),
  (9,4,'Prague Work Days','2026-12-17','2026-12-19',NULL,'London, UK','Prague, Czechia','2026-10-20');
+-- Its days start and end at the lodging.
+UPDATE trips SET lodging_trips = 1 WHERE trip_id = 1;
 INSERT INTO trip_users (trip_id,user_id,role,hide_expenses,added_at) VALUES
  (1,1,'owner',0,'2026-11-01'),(1,2,'editor',0,'2026-11-02'),(1,4,'viewer',1,'2026-11-03'),
  (2,1,'owner',0,'2026-01-12'),(3,1,'owner',0,'2026-10-02'),(5,1,'owner',0,'2026-12-01'),(7,1,'owner',0,'2025-05-12'),(8,1,'owner',0,'2026-03-02'),

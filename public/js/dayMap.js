@@ -4,7 +4,8 @@
 // route between them with the time each leg takes, which the list shows too.
 // Wide screens open it beside the list unless it was closed; phones load
 // nothing until Map is picked. The day's stay, activity and food bookings get
-// round pins with an icon, outside the route. Items with a location but no saved coordinates are looked up
+// round pins with an icon, outside the route - except the lodging, when the
+// trip's days start and end there (controllers/dayMap.js dayRoute). Items with a location but no saved coordinates are looked up
 // with Places once and, for editors, saved back so the next visit skips it.
 // Needs the Maps JS API (libraries=places); without it the panel says so.
 (function () {
@@ -21,6 +22,7 @@
     try { data = JSON.parse(dataEl.textContent) || {}; } catch (e) { data = {}; }
     var stops = Array.isArray(data.stops) ? data.stops : [];
     var bookings = Array.isArray(data.bookings) ? data.bookings : [];
+    var dayRoute = Array.isArray(data.route) ? data.route : null; // null: only the activities
     var tripId = panel.getAttribute('data-trip-id');
     var canEdit = panel.getAttribute('data-can-edit') === '1';
 
@@ -71,6 +73,7 @@
 
     // The time to the next stop, under the stop's row in the day's list.
     function clearListLegs() {
+        document.querySelectorAll('[data-lodging-time]').forEach(function (cell) { cell.textContent = ''; cell.removeAttribute('title'); });
         document.querySelectorAll('[data-leg-after]').forEach(function (slot) { slot.hidden = true; });
     }
 
@@ -79,6 +82,26 @@
         if (!slot) return;
         slot.textContent = '↓ ' + leg.duration.text + ' ' + modeWord(mode) + ' to ' + to.name;
         slot.hidden = false;
+    }
+
+    // About when to leave the lodging for what's first, or to be back after
+    // what's last. Only next to something with a time.
+    function showLodgingTime(from, to, leg) {
+        if (planMode) return;
+        var at = function (stop) { return dayRoute.map(function (r) { return r.id; }).indexOf(stop.id); };
+        if (!dayRoute || at(to) !== at(from) + 1) return; // something not on the map is in between
+        var before = dayRoute[at(from)], after = dayRoute[at(to)];
+        var minutes = Math.ceil(leg.duration.value / 60);
+        if (before.kind === 'leave' && after.time) setLodgingTime(before.id, after.time, -minutes);
+        if (after.kind === 'return' && before.ends) setLodgingTime(after.id, before.ends, minutes);
+    }
+
+    function setLodgingTime(id, time, change) {
+        var cell = document.querySelector('[data-lodging-time="' + id + '"]');
+        if (!cell) return;
+        var total = (Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) + change + 1440) % 1440;
+        cell.textContent = '~' + clock(Math.floor(total / 60) + ':' + ('0' + total % 60).slice(-2));
+        cell.title = 'Estimated from the travel time';
     }
 
     // ---- Finding positions ---------------------------------------------
@@ -368,6 +391,37 @@
             leg.duration.text + ' ' + modeWord(mode) + ' (' + leg.distance.text + ')';
     }
 
+    // What the route goes through, in order: the activities on the map and,
+    // when the trip's days start and end at the lodging, the lodging's pin.
+    // While planning, the plan's order between its starting point and tonight's.
+    var planStart = null;
+    function routePath() {
+        if (!dayRoute) return located;
+        var atStay = function (entry) {
+            var pin = entry && bookings.filter(function (b) { return b.id === entry.booking && isPlaced(b); })[0];
+            return pin ? { id: entry.id, place: pin.id, number: pin.icon, name: pin.name, lat: pin.lat, lng: pin.lng } : null;
+        };
+        var path;
+        if (planMode) {
+            var from = bookings.filter(function (b) { return planStart && b.location === planStart; })[0];
+            var last = dayRoute[dayRoute.length - 1];
+            path = [atStay(from && { id: 'plan-start', booking: from.id })]
+                .concat(located, last.kind === 'return' || last.kind === 'check-in' ? atStay(last) : null);
+        } else {
+            path = dayRoute.map(function (entry) {
+                return entry.booking ? atStay(entry) : located.filter(function (s) { return s.id === entry.id; })[0];
+            });
+        }
+        // The same lodging twice running (nothing on the map between) is one stop.
+        return path.filter(Boolean).filter(function (stop, i, all) {
+            return !stop.place || !all[i + 1] || all[i + 1].place !== stop.place;
+        });
+    }
+
+    function pathKey() {
+        return routePath().map(function (s) { return s.place || s.id; }).join() + currentMode();
+    }
+
     function point(stop) { return { lat: Number(stop.lat), lng: Number(stop.lng) }; }
 
     function request(service, from, to, mode, waypoints) {
@@ -399,7 +453,7 @@
         clearRoute();
         routeLayer = new google.maps.Polyline({
             map: map,
-            path: located.map(point),
+            path: routePath().map(point),
             strokeOpacity: 0,
             icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 0.7, scale: 3 }, offset: '0', repeat: '14px' }]
         });
@@ -418,7 +472,8 @@
         clearRoute();
         clearLegs();
         clearListLegs();
-        if (located.length < 2) return;
+        var path = routePath();
+        if (path.length < 2) return;
         var run = ++routeRun;
         var mode = currentMode();
         var service = new google.maps.DirectionsService();
@@ -427,10 +482,10 @@
         // no waypoints, so it is asked leg by leg.
         var chunks = [];
         if (mode === 'TRANSIT') {
-            for (var i = 0; i < located.length - 1; i++) chunks.push(located.slice(i, i + 2));
+            for (var i = 0; i < path.length - 1; i++) chunks.push(path.slice(i, i + 2));
         } else {
-            for (var j = 0; j < located.length - 1; j += MAX_WAYPOINTS + 1) {
-                chunks.push(located.slice(j, j + MAX_WAYPOINTS + 2));
+            for (var j = 0; j < path.length - 1; j += MAX_WAYPOINTS + 1) {
+                chunks.push(path.slice(j, j + MAX_WAYPOINTS + 2));
             }
         }
 
@@ -461,6 +516,7 @@
                     totalSeconds += leg.duration.value;
                     addLeg(legText(d.chunk[k], d.chunk[k + 1], leg, mode));
                     showListLeg(d.chunk[k], d.chunk[k + 1], leg, mode);
+                    showLodgingTime(d.chunk[k], d.chunk[k + 1], leg);
                 });
             });
             setStatus(summary(totalSeconds));
@@ -548,7 +604,7 @@
     }
     panel.addEventListener('dayplan:order', function (e) {
         var plan = e.detail;
-        var before = stops.map(function (s) { return s.id; }).join() + currentMode();
+        var before = pathKey();
         stops.sort(function (a, b) { return plan.ids.indexOf(a.id) - plan.ids.indexOf(b.id); });
         stops.forEach(function (stop, i) {
             stop.number = i + 1;
@@ -557,18 +613,19 @@
         // The way of travelling picked in the plan, until it's closed.
         if (plan.mode !== planMode) setMode(plan.mode || savedMode || 'WALKING');
         planMode = plan.mode;
+        planStart = plan.start;
         if (!pinned) return; // the first drawing uses this order
 
         located = stops.filter(function (s) { return s.lat != null && s.lng != null; });
         addMarkers(plan.fit);
-        if (stops.map(function (s) { return s.id; }).join() + currentMode() === before) return;
+        if (pathKey() === before) return;
         routeRun++; // a route still being looked up is for the old order
         clearRoute();
         clearLegs();
         setStatus('Finding the route…');
         clearTimeout(routeTimer);
         routeTimer = setTimeout(function () {
-            if (located.length > 1) drawRoute();
+            if (routePath().length > 1) drawRoute();
             else setStatus(summary());
         }, 600);
     });
@@ -581,7 +638,7 @@
         radio.addEventListener('change', function () {
             savedMode = currentMode();
             try { localStorage.setItem(MODE_KEY, savedMode); } catch (e) { /* ignore */ }
-            if (map && located.length > 1) drawRoute();
+            if (map && routePath().length > 1) drawRoute();
         });
     });
 

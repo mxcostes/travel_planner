@@ -45,3 +45,10 @@ test('a trip with no dates goes by day number', () => {
     const days = printDays({ unscheduled: true, trip_length: 2 }, [{ activity_name: 'Hike', day_number: 3 }], []);
     assert.deepEqual(days.map((day) => [day.label, day.lines.length]), [['Day 1', 0], ['Day 2', 0], ['Day 3', 1]]);
 });
+
+test('leaving and returning to the lodging print when the trip shows them', () => {
+    const stay = [{ booking_id: 2, accommodation_type: 'Lodging', vendor_name: 'Casa', start_date: '2027-03-12', end_date: '2027-03-14' }];
+    const activities = [{ activity_name: 'Museum', activity_date: '2027-03-13', start_time: '10:00' }];
+    assert.deepEqual(names(printDays({ ...trip, lodging_trips: 1 }, activities, stay)[1]), [[null, 'Leave Casa'], ['10:00 AM', 'Museum'], [null, 'Return to Casa']]);
+    assert.deepEqual(names(printDays(trip, activities, stay)[1]), [['10:00 AM', 'Museum']]);
+});
