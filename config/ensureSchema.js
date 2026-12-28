@@ -59,6 +59,38 @@ const STATEMENTS = [
         KEY invited_by (invited_by),
         CONSTRAINT trip_invites_trip_fk FOREIGN KEY (trip_id) REFERENCES trips (trip_id) ON DELETE CASCADE,
         CONSTRAINT trip_invites_user_fk FOREIGN KEY (invited_by) REFERENCES users (user_id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
+    // What people on a trip have paid each other to settle its costs, and the
+    // share of someone who was all square when they left
+    // (controllers/tripPayments.js). A deleted account leaves NULL, so the
+    // others' sums still add up.
+    `CREATE TABLE IF NOT EXISTS trip_payments (
+        payment_id int NOT NULL AUTO_INCREMENT,
+        trip_id int NOT NULL,
+        from_user_id int DEFAULT NULL,
+        to_user_id int DEFAULT NULL,
+        amount decimal(12,2) NOT NULL,
+        currency char(3) NOT NULL,
+        created_at datetime DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (payment_id),
+        KEY trip_id (trip_id),
+        KEY from_user_id (from_user_id),
+        KEY to_user_id (to_user_id),
+        CONSTRAINT trip_payments_trip_fk FOREIGN KEY (trip_id) REFERENCES trips (trip_id) ON DELETE CASCADE,
+        CONSTRAINT trip_payments_from_fk FOREIGN KEY (from_user_id) REFERENCES users (user_id) ON DELETE SET NULL,
+        CONSTRAINT trip_payments_to_fk FOREIGN KEY (to_user_id) REFERENCES users (user_id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
+    `CREATE TABLE IF NOT EXISTS trip_kept_shares (
+        share_id int NOT NULL AUTO_INCREMENT,
+        trip_id int NOT NULL,
+        user_id int DEFAULT NULL,
+        currency char(3) NOT NULL,
+        amount decimal(14,4) NOT NULL,
+        PRIMARY KEY (share_id),
+        KEY trip_id (trip_id),
+        KEY user_id (user_id),
+        CONSTRAINT trip_kept_shares_trip_fk FOREIGN KEY (trip_id) REFERENCES trips (trip_id) ON DELETE CASCADE,
+        CONSTRAINT trip_kept_shares_user_fk FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE SET NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`
 ];
 

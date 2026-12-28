@@ -17,7 +17,7 @@ const { duplicateDecision, renderDuplicatePrompt, holdUpload, heldUpload, takeUp
 const { tripFiles, removeUnusedFiles } = require('../controllers/storedFiles');
 const { withoutCosts, keepCosts } = require('../controllers/costNotes');
 const { receiptExpense } = require('../controllers/receiptReview');
-const { computeSettleUp } = require('../controllers/settleUp');
+const { inTransaction, loadSettleUp, recordPayment, removePayment, keepSettledShares } = require('../controllers/tripPayments');
 const { loadTripGaps, gapTouchesDate, toDay, dayToYmd } = require('../controllers/tripGaps');
 const { stayEventsForDay, isLodging, ymdOf } = require('../controllers/lodgingSegments');
 const { fitExtractionToTrip } = require('../controllers/bookingDates');
@@ -628,7 +628,11 @@ router.post('/:trip_id/share/update', checkTripAccess("owner"), async (req, res)
     const updateRoleSql = "UPDATE trip_users SET role = ?, hide_expenses = ? WHERE trip_id = ? AND user_id = ? AND role <> 'owner'";
 
     try {
-        await db.query(updateRoleSql, [role, hide_expenses ? 1 : 0, trip_id, user_id]);
+        await inTransaction(db, async (conn) => {
+            // Hiding expenses from someone takes them out of the split.
+            if (hide_expenses) await keepSettledShares(conn, trip_id, user_id);
+            await conn.query(updateRoleSql, [role, hide_expenses ? 1 : 0, trip_id, user_id]);
+        });
         res.redirect(`/trips/${trip_id}`);
     } catch (err) {
         console.error("❌ Failed to update role:", err);
@@ -657,11 +661,15 @@ router.post('/:trip_id/share/owner', checkTripAccess("owner"), async (req, res) 
 
 // Takes someone off a trip, unless they own it: a trip always keeps its owner.
 async function removeMember(tripId, userId) {
-    const [result] = await db.query("DELETE FROM trip_users WHERE trip_id = ? AND user_id = ? AND role <> 'owner'", [tripId, userId]);
-    if (!result.affectedRows) return false;
-    // Their own packing items were only ever visible to them.
-    await db.query("DELETE FROM packing_list WHERE trip_id = ? AND user_id = ?", [tripId, userId]);
-    return true;
+    return inTransaction(db, async (conn) => {
+        const [[member]] = await conn.query("SELECT user_id FROM trip_users WHERE trip_id = ? AND user_id = ? AND role <> 'owner' FOR UPDATE", [tripId, userId]);
+        if (!member) return false;
+        await keepSettledShares(conn, tripId, member.user_id);
+        await conn.query("DELETE FROM trip_users WHERE trip_id = ? AND user_id = ?", [tripId, member.user_id]);
+        // Their own packing items were only ever visible to them.
+        await conn.query("DELETE FROM packing_list WHERE trip_id = ? AND user_id = ?", [tripId, member.user_id]);
+        return true;
+    });
 }
 
 // Leave a trip someone else owns
@@ -764,12 +772,7 @@ router.get('/:trip_id/budget', checkExpensesAccess(), async (req, res) => {
         const [expenses] = await db.query(sqlExpenses, [trip_id]);
         const tripMembers = await loadTripMembers(trip_id);
 
-        // Members who opted out of expenses altogether aren't part of the
-        // split pool - they can't even see this page (see checkExpensesAccess).
-        const splitMembers = tripMembers.filter(m => m.role === 'owner' || !m.hide_expenses);
-        // Someone alone on the trip still owes anyone who paid and then left.
-        const paidByOthers = expenses.some(e => e.paid_by_user_id && !splitMembers.some(m => m.user_id === e.paid_by_user_id));
-        const settleUp = splitMembers.length > 1 || paidByOthers ? computeSettleUp(expenses, splitMembers) : {};
+        const { settleUp, payments } = await loadSettleUp(db, trip_id);
 
         res.render('pages/budget', {
             user: req.session.user || { username: "Guest" },
@@ -780,6 +783,8 @@ router.get('/:trip_id/budget', checkExpensesAccess(), async (req, res) => {
             money,
             tripMembers,
             settleUp,
+            payments,
+            paymentRefused: req.query.payment === 'changed',
             edit: parseInt(req.query.edit) || null
         });
     } catch (err) {
@@ -858,6 +863,30 @@ router.post('/:trip_id/budget/update/:expense_id', checkExpensesAccess(), upload
     } catch (err) {
         console.error("❌ Failed to update expense:", err);
         res.status(500).send("Error updating expense.");
+    }
+});
+
+// Mark what someone owes as paid, all or part of it, or undo that.
+router.post('/:trip_id/budget/payments', checkExpensesAccess(), async (req, res) => {
+    const { trip_id } = req.params;
+    const { from, to, amount, currency } = req.body;
+    try {
+        const saved = await recordPayment(db, { tripId: trip_id, from: typed(from), to: typed(to), amount: typed(amount), currency: typed(currency) });
+        res.redirect(`/trips/${trip_id}/budget${saved ? '' : '?payment=changed'}#settle-up`);
+    } catch (err) {
+        console.error("❌ Failed to save payment:", err);
+        res.status(500).send("The payment was not saved. Please try again.");
+    }
+});
+
+router.post('/:trip_id/budget/payments/delete/:payment_id', checkExpensesAccess(), async (req, res) => {
+    const { trip_id, payment_id } = req.params;
+    try {
+        await removePayment(db, trip_id, payment_id);
+        res.redirect(`/trips/${trip_id}/budget#settle-up`);
+    } catch (err) {
+        console.error("❌ Failed to remove payment:", err);
+        res.status(500).send("The payment was not removed. Please try again.");
     }
 });
 

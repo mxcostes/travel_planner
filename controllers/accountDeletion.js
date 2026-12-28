@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const { endSessions } = require('./passwordReset');
+const { keepSettledShares } = require('./tripPayments');
 
 // Deleting an account for good, from the account page. Someone with a password
 // types it; someone who only logs in with Google gets a link by email instead.
@@ -67,6 +68,8 @@ async function deleteAccount(db, userId) {
             const [rows] = await conn.query(sql, [userId]);
             files.push(...rows.map((row) => row.file));
         }
+        const [others] = await conn.query("SELECT trip_id FROM trip_users WHERE user_id = ? AND role <> 'owner'", [userId]);
+        for (const { trip_id } of others) await keepSettledShares(conn, trip_id, userId);
         await conn.query('UPDATE bookings SET added_by = NULL, source_sender = NULL WHERE added_by = ?', [userId]);
         await conn.query('DELETE FROM users WHERE user_id = ?', [userId]);
         await endSessions(conn, userId);

@@ -116,18 +116,34 @@
                 </div>
 
                 <% if (Object.keys(settleUp).length > 0) { %>
-                    <div class="card p-3 mb-3">
+                    <div class="card p-3 mb-3" id="settle-up">
                         <h2 class="h5">Settle up
                             <button type="button" class="btn btn-sm btn-link text-secondary p-0 ms-1" data-bs-toggle="modal" data-bs-target="#settleUpHelpModal" title="How does Settle Up work?" aria-label="How does Settle Up work?">
                                 <i class="bi bi-question-circle" aria-hidden="true"></i>
                             </button>
                         </h2>
+                        <% if (paymentRefused) { %>
+                            <div class="alert alert-warning small p-2 mb-2" role="alert">That wasn't saved. It's more than is owed now, or someone has already marked it.</div>
+                        <% } %>
                         <% Object.entries(settleUp).forEach(([currency, { transactions, unattributedAmount }]) => { %>
                             <% transactions.forEach((txn) => { %>
                                 <div class="d-flex justify-content-between gap-2">
                                     <span><%= txn.from %> owes <%= txn.to %></span>
                                     <strong class="text-nowrap"><%= money(txn.amount, currency) %></strong>
                                 </div>
+                                <details class="small mb-2">
+                                    <summary class="text-primary" aria-label="Mark <%= money(txn.amount, currency) %> from <%= txn.from %> to <%= txn.to %> as paid">Mark as paid</summary>
+                                    <form action="<%= base %>/payments" method="POST" class="mt-1">
+                                        <input type="hidden" name="from" value="<%= txn.fromId %>">
+                                        <input type="hidden" name="to" value="<%= txn.toId %>">
+                                        <input type="hidden" name="currency" value="<%= currency %>">
+                                        <div class="input-group input-group-sm">
+                                            <input type="number" class="form-control" name="amount" value="<%= txn.amount.toFixed(2) %>" min="0.01" max="<%= txn.amount.toFixed(2) %>" step="0.01" inputmode="decimal" aria-label="Amount paid" required>
+                                            <span class="input-group-text"><%= currency %></span>
+                                            <button type="submit" class="btn btn-primary">Save</button>
+                                        </div>
+                                    </form>
+                                </details>
                             <% }); %>
                             <% if (unattributedAmount >= 0.01) { %>
                                 <p class="text-muted small mb-1"><%= money(unattributedAmount, currency) %> isn't marked as paid by anyone yet. Edit those expenses to add who paid.</p>
@@ -138,6 +154,19 @@
                         <% [...new Set(Object.values(settleUp).flatMap(({ outsiders }) => outsiders))].forEach((name) => { %>
                             <p class="text-muted small mt-2 mb-0"><%= name %> isn't sharing this trip's costs, so is owed back everything they paid.</p>
                         <% }); %>
+                        <% if (payments.length) { %>
+                            <h3 class="h6 mt-3 mb-1">Payments</h3>
+                            <% payments.forEach((payment) => { const from = payment.from_username || 'Someone who left Kosmos', to = payment.to_username || 'someone who left Kosmos', amount = money(payment.amount, payment.currency); %>
+                                <div class="d-flex justify-content-between align-items-start gap-2 small py-1">
+                                    <span><%= from %> paid <%= to %> <%= amount %><br><span class="text-muted"><%= payment.date %></span></span>
+                                    <% if (payment.from_user_id && payment.to_user_id) { %>
+                                    <form action="<%= base %>/payments/delete/<%= payment.payment_id %>" method="POST" data-confirm="Remove this payment? <%= from %> will owe <%= to %> the <%= amount %> again.">
+                                        <button type="submit" class="btn btn-sm btn-link text-danger p-0" aria-label="Remove <%= amount %> from <%= from %> to <%= to %>">Remove</button>
+                                    </form>
+                                    <% } %>
+                                </div>
+                            <% }); %>
+                        <% } %>
                     </div>
                 <% } %>
 
@@ -233,8 +262,10 @@
                     <p>Every expense is split evenly across everyone on this trip who can see expenses, and credited to
                         whoever you marked as having paid for it. Settle Up compares what each person paid against
                         their even share and shows the smallest set of payments needed to even everyone out.</p>
+                    <p>When someone has paid what they owe, choose Mark as paid. Change the amount if they only paid
+                        part of it. Kosmos doesn't move any money: it only keeps track. Remove a payment if it was a mistake.</p>
                     <p>Someone who has left the trip, or can't see its expenses, has no share. If they paid for
-                        something, they're owed all of it back.</p>
+                        something, they're owed all of it back. If they were all settled up before that, they stay settled up.</p>
                     <p class="mb-0">It's calculated separately per currency, same as the totals - amounts
                         in different currencies are never combined. Only appears when there's someone to split costs with
                         or pay back.</p>

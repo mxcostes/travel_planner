@@ -57,6 +57,7 @@ INSERT INTO expenses (expense_id,trip_id,category,amount,currency,paid_by_user_i
  (3,1,'Activities',96.00,'EUR',1,'Sintra day trip for two','2026-11-09',NULL,NULL),
  (4,1,'Food',38.50,'USD',2,'Airport dinner','2026-11-12',NULL,NULL),
  (5,1,'Miscellaneous',24.99,'USD',1,'Plug adapters','2026-11-12',NULL,NULL);
+INSERT INTO trip_payments (trip_id,from_user_id,to_user_id,amount,currency,created_at) VALUES (1,2,1,100.00,'USD','2026-11-20');
 INSERT INTO packing_list (item_id,trip_id,item_name,packed,user_id) VALUES
  (1,1,'First aid kit',1,NULL),(2,1,'Plug adapters',1,NULL),(3,1,'Travel umbrella',0,NULL),
  (4,1,'Passport',1,1),(5,1,'Walking shoes',0,1),(6,1,'Rain jacket',0,1),(7,1,'Phone charger',0,1),(8,1,'4x shirts',0,1);
