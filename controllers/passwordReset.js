@@ -110,4 +110,4 @@ async function changePassword(db, { userId, passwordHash, sessionId }) {
     }
 }
 
-module.exports = { sendResetLink, isLinkValid, resetPassword, changePassword };
+module.exports = { sendResetLink, isLinkValid, resetPassword, changePassword, endSessions };

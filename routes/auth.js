@@ -74,6 +74,7 @@ router.post('/signup', checkSignupForm, signupLimiter, async (req, res) => {
 });
 
 const LOGIN_NOTICES = {
+    deleted: 'Your account and your trips have been deleted.',
     created: 'Your account is ready. Log in to get started.',
     reset: 'Your password has been changed. Log in with the new one.'
 };

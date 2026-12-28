@@ -37,6 +37,7 @@ module.exports = [
         { id: 'dashboard-new', name: 'Home, new account', url: '/', view: 'pages/first_visit', as: 'newcomer' },
         { id: 'account', name: 'Account', url: '/account', view: 'pages/account' },
         { id: 'account-unconfirmed', name: 'Account, email not confirmed', url: '/account', view: 'pages/account', as: 'newcomer' },
+        { id: 'delete-account', name: 'Delete account', url: '/account/delete', view: 'pages/delete_account' },
         { id: 'upcoming', name: 'Upcoming trips', url: '/trips/upcoming', view: 'pages/upcoming_trips' },
         { id: 'past', name: 'Past trips', url: '/trips/past', view: 'pages/past_trips' },
         { id: 'unscheduled', name: 'Unscheduled trips', url: '/trips/unscheduled', view: 'pages/unscheduled_trips' },

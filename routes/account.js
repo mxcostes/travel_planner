@@ -6,9 +6,12 @@ const { emailLimiter } = require('../middleware/rateLimits');
 const { typed, usernameProblem, passwordProblem, duplicateField } = require('../controllers/accountFields');
 const { unconfirmedEmail } = require('../controllers/emailVerification');
 const { sendResetLink, changePassword } = require('../controllers/passwordReset');
+const { isDeletionToken, sendDeletionLink, ownedTrips, deleteAccount } = require('../controllers/accountDeletion');
+const { removeUnusedFiles } = require('../controllers/storedFiles');
 const { appUrl, canSendEmail, sendEmail } = require('../config/mailer');
+const s3 = require('../config/r2');
 
-// The account page: username, email and password. Changing the email address
+// The account page: username, email, password and deleting the account. Changing the email address
 // has its own page (routes/emailVerification.js).
 
 router.use(async (req, res, next) => {
@@ -104,6 +107,77 @@ router.post('/password-link', emailLimiter, async (req, res) => {
     } catch (err) {
         console.error('❌ Could not send a link to add a password:', err.message);
         show(req, res, { errors: { passwordLink: "We couldn't send the link. Please try again later." } }).catch(e => failed(res, e));
+    }
+});
+
+// Deleting the account. The page says what goes with it, then asks for the
+// password, or for the link we email someone who has none.
+async function showDelete(req, res, locals = {}) {
+    const { account } = req;
+    const { token } = locals;
+    res.render('pages/delete_account', {
+        email: account.email,
+        hasPassword: Boolean(account.password_hash),
+        trips: await ownedTrips(db, account.user_id),
+        emailWorks: canSendEmail(),
+        errors: {},
+        sent: false,
+        ...locals,
+        // Only a link that still works is passed on to the form.
+        token: isDeletionToken(token, account) ? token : null,
+        badLink: Boolean(token) && !isDeletionToken(token, account)
+    });
+}
+
+router.get('/delete', (req, res) => showDelete(req, res, { token: req.query.token }).catch(err => failed(res, err)));
+router.get('/delete/link', (req, res) => res.redirect('/account/delete'));
+
+router.post('/delete/link', emailLimiter, async (req, res) => {
+    if (req.account.password_hash || !canSendEmail()) return res.redirect('/account/delete');
+    try {
+        await sendDeletionLink({ sendEmail, appUrl }, req.account);
+        await showDelete(req, res, { sent: true });
+    } catch (err) {
+        console.error('❌ Could not send a link to delete an account:', err.message);
+        showDelete(req, res, { errors: { link: "We couldn't send the link. Please try again later." } }).catch(e => failed(res, e));
+    }
+});
+
+router.post('/delete', emailLimiter, async (req, res) => {
+    const { account } = req;
+    const { password, token } = req.body;
+    try {
+        if (account.password_hash) {
+            if (typeof password !== 'string' || !(await bcrypt.compare(password, account.password_hash))) {
+                return await showDelete(req, res, { errors: { password: "That password isn't right." } });
+            }
+        } else if (!isDeletionToken(token, account)) {
+            return await showDelete(req, res, { token: token || 'missing' });
+        }
+
+        const files = await deleteAccount(db, account.user_id);
+        console.log(`🗑 Account ${account.user_id} deleted.`);
+        req.session.destroy(() => {
+            res.clearCookie('kosmos_sid');
+            res.redirect('/auth/login?notice=deleted');
+        });
+        await removeUnusedFiles({ db, s3 }, files);
+        // In case it wasn't them. Only to a confirmed address: otherwise it
+        // may belong to a stranger.
+        if (account.email_verified_at && canSendEmail()) {
+            await sendEmail({
+                to: account.email,
+                subject: 'Your Kosmos account was deleted',
+                text: `Hi ${account.username},
+
+Your Kosmos account and your trips have been deleted, as asked on your account page.
+
+If that wasn't you, contact us: ${appUrl()}/contact`
+            }).catch(err => console.error('❌ Could not confirm a deleted account by email:', err.message));
+        }
+    } catch (err) {
+        console.error('❌ Failed to delete an account:', err);
+        if (!res.headersSent) res.status(500).send('Your account was not deleted. Please try again.');
     }
 });
 

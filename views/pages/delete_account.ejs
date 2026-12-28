@@ -1,0 +1,80 @@
+<%# Deleting the account (routes/account.js). trips: { count, shared }; token: a working emailed link, or null. %>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Delete Account - Kosmos</title>
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" href="/images/favicon-32.png">
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/styles.css?v=<%= assetVersion %>">
+</head>
+<body>
+
+    <%- include('../partials/navbar2') %>
+
+    <main class="container mt-4 mb-4" style="max-width: 640px;">
+        <h1 class="h3 mb-3">Delete account</h1>
+
+        <section class="card p-4">
+            <p>This can't be undone. It deletes:</p>
+            <ul>
+                <li>your account</li>
+                <% if (trips.count) { %><li>your <%= trips.count === 1 ? 'trip' : `${trips.count} trips` %>, including archived ones, with the bookings, itinerary, expenses and packing lists</li><% } %>
+                <li>the bookings you've forwarded by email, and your stored documents and receipts</li>
+            </ul>
+
+            <% if (trips.shared.length) { %>
+                <div class="alert alert-warning">
+                    <p class="mb-1"><strong>Other people will lose <%= trips.shared.length === 1 ? 'this trip' : 'these trips' %> too:</strong></p>
+                    <ul class="mb-0">
+                        <% trips.shared.forEach((trip) => { %><li><%= trip.trip_name %>, shared with <%= trip.others %> <%= trip.others === 1 ? 'person' : 'people' %></li><% }); %>
+                    </ul>
+                </div>
+            <% } %>
+
+            <p>What you added to trips other people own stays there, without your name. Expenses you paid for will show no payer, which changes how those trips settle up.</p>
+
+            <% if (hasPassword) { %>
+                <form action="/account/delete" method="POST">
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Your password</label>
+                        <div class="input-group <%= errors.password ? 'has-validation' : '' %>">
+                            <input type="password" class="form-control <%= errors.password ? 'is-invalid' : '' %>" id="password" name="password" autocomplete="current-password" <% if (errors.password) { %>aria-invalid="true" aria-describedby="password-error"<% } %> required>
+                            <button type="button" class="btn btn-outline-secondary" data-show-password="password" aria-label="Show password" aria-pressed="false" hidden>Show</button>
+                            <% if (errors.password) { %><div class="invalid-feedback" id="password-error"><%= errors.password %></div><% } %>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-danger">Delete My Account</button>
+                    <a href="/account" class="btn btn-outline-secondary">Cancel</a>
+                </form>
+            <% } else if (token) { %>
+                <form action="/account/delete" method="POST">
+                    <input type="hidden" name="token" value="<%= token %>">
+                    <button type="submit" class="btn btn-danger">Delete My Account</button>
+                    <a href="/account" class="btn btn-outline-secondary">Cancel</a>
+                </form>
+            <% } else if (sent) { %>
+                <div class="alert alert-success mb-0" role="status">We sent a link to <strong class="text-break"><%= email %></strong>. Open it in this browser to finish. Nothing is deleted until you do.</div>
+            <% } else { %>
+                <% if (badLink) { %><div class="alert alert-warning py-2" role="alert">That link has expired or isn't for this account. Nothing was deleted.</div><% } %>
+                <% if (errors.link) { %><div class="alert alert-warning py-2" role="alert"><%= errors.link %></div><% } %>
+                <% if (emailWorks) { %>
+                    <p>You log in with Google, so we'll email you a link to confirm it's you.</p>
+                    <form action="/account/delete/link" method="POST">
+                        <button type="submit" class="btn btn-danger">Email Me a Link</button>
+                        <a href="/account" class="btn btn-outline-secondary">Cancel</a>
+                    </form>
+                <% } else { %>
+                    <p class="mb-0">To delete your account, <a href="/contact">contact us</a>.</p>
+                <% } %>
+            <% } %>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/showPassword.js?v=<%= assetVersion %>"></script>
+</body>
+</html>
