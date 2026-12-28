@@ -55,7 +55,7 @@
                         <li><%- include('../partials/delete_trip_form', { trip, shared: sharedUsers.length > 1, buttonClass: 'dropdown-item text-danger' }) %></li>
                     <% } else { %>
                         <li>
-                            <form method="POST" action="<%= base %>/leave" data-confirm="Leave &quot;<%= trip.trip_name %>&quot;? You won't see it any more unless its owner adds you again. Your own packing list for it is deleted. What you added for everyone stays.<%= hideExpenses ? '' : ' Settle up any shared costs first, because you will no longer be in its cost split.' %>">
+                            <form method="POST" action="<%= base %>/leave" data-confirm="Leave &quot;<%= trip.trip_name %>&quot;? You won't see it any more unless its owner adds you again. Your own packing list for it is deleted. What you added for everyone stays.<%= hideExpenses ? '' : ' Settle up first: the others will split all its costs without you, and owe you back everything you paid.' %>">
                                 <button type="submit" class="dropdown-item text-danger">Leave trip</button>
                             </form>
                         </li>

@@ -135,6 +135,9 @@
                                 <div class="text-muted">Everyone's even in <%= currency %>.</div>
                             <% } %>
                         <% }); %>
+                        <% [...new Set(Object.values(settleUp).flatMap(({ outsiders }) => outsiders))].forEach((name) => { %>
+                            <p class="text-muted small mt-2 mb-0"><%= name %> isn't sharing this trip's costs, so is owed back everything they paid.</p>
+                        <% }); %>
                     </div>
                 <% } %>
 
@@ -230,9 +233,11 @@
                     <p>Every expense is split evenly across everyone on this trip who can see expenses, and credited to
                         whoever you marked as having paid for it. Settle Up compares what each person paid against
                         their even share and shows the smallest set of payments needed to even everyone out.</p>
+                    <p>Someone who has left the trip, or can't see its expenses, has no share. If they paid for
+                        something, they're owed all of it back.</p>
                     <p class="mb-0">It's calculated separately per currency, same as the totals - amounts
-                        in different currencies are never combined. Only appears once a trip has more than one person
-                        who can see expenses.</p>
+                        in different currencies are never combined. Only appears when there's someone to split costs with
+                        or pay back.</p>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Got it</button>

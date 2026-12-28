@@ -767,7 +767,9 @@ router.get('/:trip_id/budget', checkExpensesAccess(), async (req, res) => {
         // Members who opted out of expenses altogether aren't part of the
         // split pool - they can't even see this page (see checkExpensesAccess).
         const splitMembers = tripMembers.filter(m => m.role === 'owner' || !m.hide_expenses);
-        const settleUp = splitMembers.length > 1 ? computeSettleUp(expenses, splitMembers) : {};
+        // Someone alone on the trip still owes anyone who paid and then left.
+        const paidByOthers = expenses.some(e => e.paid_by_user_id && !splitMembers.some(m => m.user_id === e.paid_by_user_id));
+        const settleUp = splitMembers.length > 1 || paidByOthers ? computeSettleUp(expenses, splitMembers) : {};
 
         res.render('pages/budget', {
             user: req.session.user || { username: "Guest" },
