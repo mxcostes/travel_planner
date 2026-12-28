@@ -63,6 +63,7 @@ module.exports = [
         { id: 'itinerary-plan-day', name: 'Reorder and plan', url: `${T}/itinerary?date=2027-03-14`, view: 'pages/itinerary', open: '#day-plan-open' },
         { id: 'itinerary-add', name: 'Add activity, pop-up', url: `${T}/itinerary?date=2027-03-14`, view: 'pages/itinerary', open: '[data-bs-target="#add-activity-modal"]' },
         { id: 'calendar', name: 'Whole trip', url: `${T}/calendar_itinerary`, view: 'pages/calendar_itinerary' },
+        { id: 'trip-print', name: 'Print or save as PDF', url: `${T}/print?packing=1&costs=1`, view: 'pages/trip_print' },
         { id: 'itinerary-import', name: 'Import', url: `${T}/itinerary/import`, view: 'pages/itinerary_import' },
         { id: 'itinerary-import-review', name: 'Import review', url: `${T}/itinerary/import`, view: 'pages/itinerary_import_review', form: { planText: 'sample plan' } },
         { id: 'duplicate-activity', name: 'Duplicate activity', url: `${T}/itinerary/add`, view: 'pages/duplicate_confirm',

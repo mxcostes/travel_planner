@@ -1,18 +1,24 @@
+const fs = require('fs');
+const path = require('path');
+const { pipeline } = require('stream');
 const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcrypt');
 const db = require('../config/db');
-const { emailLimiter } = require('../middleware/rateLimits');
+const { emailLimiter, dataDownloadLimiter } = require('../middleware/rateLimits');
 const { typed, usernameProblem, passwordProblem, duplicateField } = require('../controllers/accountFields');
 const { unconfirmedEmail } = require('../controllers/emailVerification');
 const { sendResetLink, changePassword } = require('../controllers/passwordReset');
 const { isDeletionToken, sendDeletionLink, ownedTrips, deleteAccount } = require('../controllers/accountDeletion');
+const { collectData, zipData } = require('../controllers/dataExport');
+const { forwardingAddress } = require('../controllers/forwardingAddress');
 const { removeUnusedFiles } = require('../controllers/storedFiles');
 const { appUrl, canSendEmail, sendEmail } = require('../config/mailer');
 const s3 = require('../config/r2');
 
-// The account page: username, email, password and deleting the account. Changing the email address
-// has its own page (routes/emailVerification.js).
+// The account page: username, email, password, downloading your data and
+// deleting the account. Changing the email address has its own page
+// (routes/emailVerification.js).
 
 router.use(async (req, res, next) => {
     if (!req.session.user || !req.session.user.id) return res.redirect('/auth/login');
@@ -107,6 +113,32 @@ router.post('/password-link', emailLimiter, async (req, res) => {
     } catch (err) {
         console.error('❌ Could not send a link to add a password:', err.message);
         show(req, res, { errors: { passwordLink: "We couldn't send the link. Please try again later." } }).catch(e => failed(res, e));
+    }
+});
+
+// Everything we hold about someone, as a ZIP. A POST, so that nothing that
+// only follows links sets it off.
+router.get('/data', (req, res) => res.redirect('/account'));
+
+const printCss = () => fs.promises.readFile(path.join(__dirname, '../public/css/print.css'), 'utf8');
+
+router.post('/data', dataDownloadLimiter, async (req, res) => {
+    const { account } = req;
+    try {
+        const css = await printCss();
+        const renderTrip = (page) => new Promise((resolve, reject) => {
+            res.app.render('pages/trip_print', { ...page, canSeeCosts: false, standalone: css }, (err, html) => (err ? reject(err) : resolve(html)));
+        });
+        const data = await collectData(db, account.user_id, { forwardingAddress: await forwardingAddress(db, account.user_id), renderTrip });
+        res.attachment(`kosmos-data-${new Date().toISOString().slice(0, 10)}.zip`);
+        const zip = zipData(data, s3);
+        // Cutting the download off is the only way left to say it went wrong.
+        zip.on('error', (err) => { console.error('❌ Data download failed:', err); res.destroy(); });
+        pipeline(zip.outputStream, res, (err) => {
+            if (err && err.code !== 'ERR_STREAM_PREMATURE_CLOSE') console.error('❌ Data download failed:', err.message);
+        });
+    } catch (err) {
+        failed(res, err);
     }
 });
 

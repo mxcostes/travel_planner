@@ -19,7 +19,7 @@
         <h1 class="h3 mb-3">Delete account</h1>
 
         <section class="card p-4">
-            <p>This can't be undone. It deletes:</p>
+            <p>This can't be undone. If you want a copy of your trips, <a href="/account">download your data</a> first. Deleting removes:</p>
             <ul>
                 <li>your account</li>
                 <% if (trips.count) { %><li>your <%= trips.count === 1 ? 'trip' : `${trips.count} trips` %>, including archived ones, with the bookings, itinerary, expenses and packing lists</li><% } %>

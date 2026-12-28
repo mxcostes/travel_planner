@@ -39,6 +39,7 @@
             <div class="text-muted">
                 <%= trip.formattedDateRange %>
                 <% if (tripRole !== 'viewer') { %> · <a href="<%= base %>/edit">Edit trip</a><% } %>
+                · <a href="<%= base %>/print">Print or save as PDF</a>
             </div>
             <% if (route.length) { %>
                 <div><i class="bi bi-geo-alt" aria-hidden="true"></i> <%= route.join(' → ') %></div>

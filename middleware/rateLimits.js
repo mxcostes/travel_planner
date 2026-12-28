@@ -117,4 +117,11 @@ const emailLimiter = paidApiLimiter({
     message: "Too many tries. Please wait an hour and try again."
 });
 
-module.exports = { loginLimiter, signupLimiter, forgotPasswordLimiter, aiLimiter, mapsLimiter, activityCardsLimiter, shareLimiter, emailLimiter };
+// Each one reads all of someone's trips and stored files.
+const dataDownloadLimiter = paidApiLimiter({
+    windowMs: 60 * MINUTE,
+    limit: 5,
+    message: "You've downloaded your data several times. Please wait an hour and try again."
+});
+
+module.exports = { loginLimiter, signupLimiter, forgotPasswordLimiter, aiLimiter, mapsLimiter, activityCardsLimiter, shareLimiter, emailLimiter, dataDownloadLimiter };

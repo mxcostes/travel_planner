@@ -1,0 +1,112 @@
+<%# A trip to print or save as a PDF (controllers/tripPrint.js).
+    `standalone` is the page's CSS when it goes in the data download as a file
+    of its own: no toolbar, scripts or links back to Kosmos.
+    locals: trip, people, route, days, bookings, packing, expenses, canSeeCosts, standalone %>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><%= trip.trip_name %> - Kosmos</title>
+    <% if (locals.standalone) { %>
+        <style><%- standalone %></style>
+    <% } else { %>
+        <link rel="icon" href="/favicon.ico" sizes="any">
+        <link rel="icon" type="image/png" href="/images/favicon-32.png">
+        <link rel="stylesheet" href="/css/print.css?v=<%= assetVersion %>">
+    <% } %>
+</head>
+<body>
+    <% if (!locals.standalone) { %>
+        <div class="toolbar">
+            <a href="/trips/<%= trip.trip_id %>">Back to trip</a>
+            <form method="GET" action="/trips/<%= trip.trip_id %>/print" data-print-options>
+                <label><input type="checkbox" name="packing" value="1" <%= packing ? 'checked' : '' %>> Packing list</label>
+                <% if (canSeeCosts) { %><label><input type="checkbox" name="costs" value="1" <%= expenses ? 'checked' : '' %>> Costs</label><% } %>
+                <button type="submit" class="plain" data-print-update>Update</button>
+            </form>
+            <button type="button" data-print>Print or Save as PDF</button>
+        </div>
+    <% } %>
+
+    <main>
+        <header>
+            <h1><%= trip.trip_name %></h1>
+            <p><%= trip.formattedDateRange %></p>
+            <% if (route.length) { %><p><%= route.join(' → ') %></p><% } %>
+            <% if (people.length > 1) { %><p class="muted">Going: <%= people.join(', ') %></p><% } %>
+        </header>
+
+        <% if (bookings.length) { %>
+            <section>
+                <h2>Bookings</h2>
+                <% bookings.forEach(({ booking, start, facts, where }) => { %>
+                    <div class="item">
+                        <div class="when"><%= start %></div>
+                        <div>
+                            <strong><%= booking.vendor_name %></strong>
+                            <div class="muted"><%= facts %></div>
+                            <% if (where) { %><div><%= where %></div><% } %>
+                            <% if (booking.confirmation_number) { %><div>Confirmation: <span class="code"><%= booking.confirmation_number %></span></div><% } %>
+                            <% if (booking.phone) { %><div>Phone: <%= booking.phone %></div><% } %>
+                            <% if (booking.notes) { %><div class="notes"><%= booking.notes %></div><% } %>
+                            <% if (/^https?:\/\//i.test(booking.booking_link || '')) { %><div class="link"><a href="<%= booking.booking_link %>" rel="noopener"><%= booking.booking_link %></a></div><% } %>
+                        </div>
+                    </div>
+                <% }); %>
+            </section>
+        <% } %>
+
+        <section>
+            <h2>Day by day</h2>
+            <% days.forEach((day) => { %>
+                <div class="day">
+                    <h3><%= day.label %><% if (day.place) { %> <span class="muted"><%= day.place %></span><% } %></h3>
+                    <% if (!day.lines.length) { %><p class="muted">Nothing planned</p><% } %>
+                    <% day.lines.forEach((line) => { %>
+                        <div class="item">
+                            <div class="when"><%= line.time || '' %></div>
+                            <div>
+                                <strong><%= line.name %></strong><% if (line.facts) { %> <span class="muted"><%= line.facts %></span><% } %>
+                                <% if (line.where) { %><div><%= line.where %></div><% } %>
+                                <% if (line.details) { %><div class="notes"><%= line.details %></div><% } %>
+                            </div>
+                        </div>
+                    <% }); %>
+                </div>
+            <% }); %>
+        </section>
+
+        <% if (packing) { %>
+            <section>
+                <h2>Packing list</h2>
+                <% if (!packing.sharedItems.length && !packing.myItems.length) { %><p class="muted">Nothing on it yet</p><% } %>
+                <% [['Shared', packing.sharedItems], ['Yours', packing.myItems]].filter(([, items]) => items.length).forEach(([title, items]) => { %>
+                    <% if (people.length > 1) { %><h3><%= title %></h3><% } %>
+                    <ul class="packing">
+                        <% items.forEach((item) => { %><li><%= item.packed ? '☑' : '☐' %> <%= item.item_name %></li><% }); %>
+                    </ul>
+                <% }); %>
+            </section>
+        <% } %>
+
+        <% if (expenses) { %>
+            <section>
+                <h2>Costs</h2>
+                <% if (expenses.rows.length) { %>
+                    <table>
+                        <thead><tr><th>Date</th><th>What</th><th>Paid by</th><th class="amount">Amount</th></tr></thead>
+                        <tbody>
+                            <% expenses.rows.forEach(({ expense, date, name, amount }) => { %>
+                                <tr><td><%= date %></td><td><%= name %></td><td><%= expense.paid_by_username || 'Not set' %></td><td class="amount"><%= amount %></td></tr>
+                            <% }); %>
+                        </tbody>
+                    </table>
+                    <p class="amount"><strong>Total: <%= expenses.totals.overall.join(' + ') %></strong></p>
+                <% } else { %><p class="muted">No costs yet</p><% } %>
+            </section>
+        <% } %>
+    </main>
+    <% if (!locals.standalone) { %><script src="/js/printTrip.js?v=<%= assetVersion %>"></script><% } %>
+</body>
+</html>

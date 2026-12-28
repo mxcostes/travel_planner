@@ -37,6 +37,7 @@ const itineraryView = require('../controllers/itineraryView');
 const { bookingRows, bookingTimes } = require('../controllers/bookingsView');
 const { money, expenseRows, expenseTotals } = require('../controllers/expensesView');
 const tripSummary = require('../controllers/tripSummary');
+const { loadTripPrint } = require('../controllers/tripPrint');
 const dayPlan = require('../controllers/dayPlan');
 const travelTimes = require('../controllers/travelTimes');
 require('dotenv').config();
@@ -2524,6 +2525,22 @@ router.get('/archived', async (req, res) => {
 
 // Route to show the trip dashboard
 // This route will display the trip details and map
+// The whole trip on one page, to print or save as a PDF
+router.get('/:trip_id/print', async (req, res) => {
+    const canSeeCosts = !res.locals.hideExpenses;
+    try {
+        const page = await loadTripPrint(db, req.params.trip_id, req.session.user.id, {
+            costs: canSeeCosts && req.query.costs === '1',
+            packing: req.query.packing === '1'
+        });
+        if (!page) return res.status(404).send("Trip not found.");
+        res.render('pages/trip_print', { ...page, canSeeCosts });
+    } catch (err) {
+        console.error("❌ Failed to load the printable trip:", err);
+        res.status(500).send("Failed to load the trip.");
+    }
+});
+
 router.get('/:trip_id', async (req, res) => {
     const tripId = req.params.trip_id;
 

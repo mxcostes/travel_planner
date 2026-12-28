@@ -24,12 +24,12 @@
         <% if (signedIn) { %>
             <h2 class="h5 mt-4">Find it yourself</h2>
             <div class="list-group">
-                <a href="/account" class="list-group-item list-group-item-action"><span class="d-block fw-semibold">Account settings</span><span class="small text-muted">Change your username, email or password, or delete your account.</span></a>
+                <a href="/account" class="list-group-item list-group-item-action"><span class="d-block fw-semibold">Account settings</span><span class="small text-muted">Change your username, email or password, download your data, or delete your account.</span></a>
                 <a href="/email-import" class="list-group-item list-group-item-action"><span class="d-block fw-semibold">Email import</span><span class="small text-muted">Get your address for forwarding bookings, and review what you've sent.</span></a>
                 <a href="/guides" class="list-group-item list-group-item-action"><span class="d-block fw-semibold">Travel guides</span><span class="small text-muted">Advice on planning, packing, group trips and splitting costs.</span></a>
             </div>
         <% } %>
-        <p class="mt-4 mb-0">To get a copy of your data, email us from the address on your account. You can <a href="/account/delete">delete your account</a> yourself.</p>
+        <p class="mt-4 mb-0">You can <a href="/account">download a copy of your data</a> or <a href="/account/delete">delete your account</a> yourself.</p>
     </main>
     <%- include("../partials/public_footer") %>
 </body>
