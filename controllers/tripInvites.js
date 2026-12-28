@@ -120,4 +120,4 @@ If you don't know ${who}, you can ignore this email.`
     };
 }
 
-module.exports = { INVITE_DAYS, isRole, createInvite, renewInvite, listInvites, findInvite, acceptInvite, inviteEmail };
+module.exports = { INVITE_DAYS, isRole, createInvite, renewInvite, listInvites, findInvite, acceptInvite, inviteEmail, oneLine };

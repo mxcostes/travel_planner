@@ -30,8 +30,9 @@
                 <div class="alert alert-warning">
                     <p class="mb-1"><strong>Other people will lose <%= trips.shared.length === 1 ? 'this trip' : 'these trips' %> too:</strong></p>
                     <ul class="mb-0">
-                        <% trips.shared.forEach((trip) => { %><li><%= trip.trip_name %>, shared with <%= trip.others %> <%= trip.others === 1 ? 'person' : 'people' %></li><% }); %>
+                        <% trips.shared.forEach((trip) => { %><li><a href="/trips/<%= trip.trip_id %>#people" class="alert-link"><%= trip.trip_name %></a>, shared with <%= trip.others %> <%= trip.others === 1 ? 'person' : 'people' %></li><% }); %>
                     </ul>
+                    <p class="mt-2 mb-0">To keep a trip for them, open it and choose "Make owner" next to someone under People.</p>
                 </div>
             <% } %>
 

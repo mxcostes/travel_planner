@@ -1,7 +1,7 @@
 {
  "files": {
   "css/styles.css": "da1bcadf35b5da3c",
-  "data.js": "e21031e585d9b10d",
+  "data.js": "549469b74b874d15",
   "frame.js": "48223aa257774d02",
   "img/kosmos-logo.png": "5aaa1ae6eaa6af78",
   "img/kosmos-mark.png": "a15aad6ee0520de4",
@@ -67,7 +67,7 @@
   "pages/dashboard-current.html": "2a3d8d29a229788a",
   "pages/dashboard-new.html": "8acb95ce3a84e2dd",
   "pages/dashboard.html": "4fe42504d4f264ae",
-  "pages/delete-account.html": "e32d621297897abd",
+  "pages/delete-account.html": "fca060567bd381df",
   "pages/duplicate-activity.html": "6804cbb02e64f9c9",
   "pages/email-import-review.html": "0a48084a5b1b91c1",
   "pages/email-import.html": "3f932b6181ea8d4d",
@@ -120,16 +120,16 @@
   "pages/terms.html": "d34e77aba315faef",
   "pages/trip-add-plan.html": "1455989483d11ff4",
   "pages/trip-add.html": "2f3dee01a71fe2b9",
-  "pages/trip-archived.html": "19afe24340291454",
+  "pages/trip-archived.html": "fbe3cb3faa2ceb9a",
   "pages/trip-edit-unscheduled.html": "1c6ce2a6fdb1f41c",
   "pages/trip-edit.html": "9f3b761a3d4e6b52",
-  "pages/trip-viewer.html": "d2dd5f90d02b1a0f",
-  "pages/trip.html": "f56c5a8998b06a67",
+  "pages/trip-viewer.html": "f0c451cf27f78936",
+  "pages/trip.html": "dcc9f10dc0e69e89",
   "pages/unscheduled.html": "534fa808ea233291",
   "pages/upcoming.html": "6538ded7b08035d2",
   "pages/verify-email-expired.html": "b3670097d1ce39be",
   "pages/verify-email.html": "9a2c78133d8f5a48",
-  "thumbs.js": "1b33897ea6af96ca"
+  "thumbs.js": "e891a86d75f8af28"
  },
  "pages": {
   "landing": {
@@ -229,8 +229,8 @@
    "look": "e1046fb00bb2e307"
   },
   "delete-account": {
-   "html": "3598a9475b7dac42",
-   "look": "5bd86fc91a1b1743"
+   "html": "aeaf13b2eafd2487",
+   "look": "aecd676b104912d2"
   },
   "upcoming": {
    "html": "2e6e93083364bfa3",
@@ -261,15 +261,15 @@
    "look": "2b2757ef06e60a01"
   },
   "trip": {
-   "html": "81e176fe294be9d0",
+   "html": "9096f16722aa8b8d",
    "look": "f1eac6a891b252e3"
   },
   "trip-viewer": {
-   "html": "0f019aaf3be8ba24",
+   "html": "acd0766b82fde278",
    "look": "84d59df26dc9dd29"
   },
   "trip-archived": {
-   "html": "67d9c218988c8651",
+   "html": "4172df058cb17d8f",
    "look": "8836feb252cce5c2"
   },
   "trip-edit": {
@@ -282,7 +282,7 @@
   },
   "activities": {
    "html": "63cd444592e4ad98",
-   "look": "6b178e8e4dc7f110"
+   "look": "d196b7e37c8bf407"
   },
   "itinerary": {
    "html": "4334bd4e72fe44ce",
@@ -474,6 +474,18 @@
   }
  },
  "updates": [
+  {
+   "date": "2026-12-27",
+   "note": "Make someone else a trip's owner",
+   "added": [],
+   "changed": [
+    "delete-account",
+    "trip",
+    "trip-viewer",
+    "trip-archived",
+    "activities"
+   ]
+  },
   {
    "date": "2026-12-27",
    "note": "Delete account",

@@ -94,6 +94,10 @@
                         <% } %>
                     </div>
 
+                    <% if (ownerChanged) { %>
+                        <div class="alert alert-success small p-2 mb-2" role="status"><%= sharedUsers.find((person) => person.role === 'owner').username %> now owns this trip. You can still edit it.</div>
+                    <% } %>
+
                     <% if (isOwner) { %>
                         <div class="collapse <%= shareProblem ? 'show' : '' %>" id="share-form">
                             <form method="POST" action="<%= base %>/share" class="border rounded p-2 mb-2">
@@ -144,6 +148,12 @@
                                             aria-label="Actions for <%= person.username %>"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
                                         <ul class="dropdown-menu dropdown-menu-end">
                                             <li><button type="button" class="dropdown-item" data-bs-toggle="collapse" data-bs-target="#access-<%= id %>" aria-expanded="false" aria-controls="access-<%= id %>">Change access</button></li>
+                                            <li>
+                                                <form method="POST" action="<%= base %>/share/owner" data-confirm="Make <%= person.username %> the owner of this trip? You can still edit it, but only they can share it, delete it or hand it back.<%= person.hide_expenses ? ' They will also see its expenses.' : '' %>">
+                                                    <input type="hidden" name="user_id" value="<%= id %>">
+                                                    <button type="submit" class="dropdown-item">Make owner</button>
+                                                </form>
+                                            </li>
                                             <li>
                                                 <form method="POST" action="<%= base %>/share/remove" data-confirm="Remove <%= person.username %> from this trip? Their own packing list for it is deleted too.">
                                                     <input type="hidden" name="user_id" value="<%= id %>">

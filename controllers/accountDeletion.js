@@ -41,7 +41,7 @@ If you didn't ask for this, you can ignore this email. Nothing has been deleted.
 /** What goes with the account: how many trips, and which of them other people are on. */
 async function ownedTrips(db, userId) {
     const [trips] = await db.query(
-        `SELECT t.trip_name, (SELECT COUNT(*) FROM trip_users m WHERE m.trip_id = t.trip_id AND m.user_id <> t.user_id) AS others
+        `SELECT t.trip_id, t.trip_name, (SELECT COUNT(*) FROM trip_users m WHERE m.trip_id = t.trip_id AND m.user_id <> t.user_id) AS others
          FROM trips t WHERE t.user_id = ? ORDER BY t.trip_name`,
         [userId]
     );

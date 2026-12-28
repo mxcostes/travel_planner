@@ -26,6 +26,7 @@ const { checkTripAccess, checkExpensesAccess } = require('../middleware/tripAcce
 const { visibleItemsWhere, canChangeItem, ownerForNewItem, splitItems } = require('../controllers/packingAccess');
 const { aiLimiter, mapsLimiter, activityCardsLimiter, shareLimiter } = require('../middleware/rateLimits');
 const invites = require('../controllers/tripInvites');
+const { handOver, handoverEmail } = require('../controllers/tripHandover');
 const { typed, isEmail } = require('../controllers/accountFields');
 const { appUrl, canSendEmail, sendEmail } = require('../config/mailer');
 const viator = require('../controllers/viator');
@@ -622,7 +623,9 @@ router.post('/:trip_id/share/update', checkTripAccess("owner"), async (req, res)
     const { trip_id } = req.params;
     const { user_id, role, hide_expenses } = req.body;
 
-    const updateRoleSql = "UPDATE trip_users SET role = ?, hide_expenses = ? WHERE trip_id = ? AND user_id = ?";
+    // The owner only changes by handing the trip over, below.
+    if (!invites.isRole(role)) return res.status(400).send("Choose whether they can view or edit the trip.");
+    const updateRoleSql = "UPDATE trip_users SET role = ?, hide_expenses = ? WHERE trip_id = ? AND user_id = ? AND role <> 'owner'";
 
     try {
         await db.query(updateRoleSql, [role, hide_expenses ? 1 : 0, trip_id, user_id]);
@@ -630,6 +633,25 @@ router.post('/:trip_id/share/update', checkTripAccess("owner"), async (req, res)
     } catch (err) {
         console.error("❌ Failed to update role:", err);
         res.status(500).send("Failed to update role.");
+    }
+});
+
+// Make someone else on the trip its owner
+router.post('/:trip_id/share/owner', checkTripAccess("owner"), async (req, res) => {
+    const { trip_id } = req.params;
+    const { id: from, username } = req.session.user;
+    const to = typed(req.body.user_id);
+    try {
+        const done = await handOver(db, { tripId: trip_id, from, to });
+        res.redirect(`/trips/${trip_id}${done ? '?owner=changed' : ''}#people`);
+        if (!done || !canSendEmail()) return;
+        const [[person]] = await db.query(
+            "SELECT u.username, u.email, t.trip_name FROM trips t JOIN users u ON u.user_id = t.user_id WHERE t.trip_id = ?", [trip_id]);
+        await sendEmail(handoverEmail({ to: person.email, username: person.username, from: username, tripName: person.trip_name, url: `${appUrl()}/trips/${trip_id}` }))
+            .catch(err => console.error("❌ Could not tell a trip's new owner:", err.message));
+    } catch (err) {
+        console.error("❌ Failed to hand over trip:", err);
+        if (!res.headersSent) res.status(500).send("The trip's owner was not changed. Please try again.");
     }
 });
 
@@ -2515,7 +2537,9 @@ router.get('/:trip_id', async (req, res) => {
             tripGaps: [...gaps.transport, ...gaps.lodging].sort((a, b) => a.startDay - b.startDay),
             sharedUsers,
             pendingInvites,
-            inviteNote
+            inviteNote,
+            // Shown to the old owner, right after handing the trip over.
+            ownerChanged: req.query.owner === 'changed' && res.locals.tripRole !== 'owner'
         });
     } catch (err) {
         console.error("❌ Error fetching trip:", err);
