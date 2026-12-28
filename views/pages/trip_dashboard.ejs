@@ -44,20 +44,24 @@
                 <div><i class="bi bi-geo-alt" aria-hidden="true"></i> <%= route.join(' → ') %></div>
             <% } %>
           </div>
-          <% if (isOwner || !tripArchived) { %>
             <div class="dropdown flex-shrink-0">
                 <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false"
-                    aria-label="Archive or delete this trip"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                    aria-label="Archive or <%= isOwner ? 'delete' : 'leave' %> this trip"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
                 <ul class="dropdown-menu dropdown-menu-end">
                     <% if (!tripArchived) { %>
                         <li><form method="POST" action="<%= base %>/archive"><button type="submit" class="dropdown-item">Archive trip</button></form></li>
                     <% } %>
                     <% if (isOwner) { %>
                         <li><%- include('../partials/delete_trip_form', { trip, shared: sharedUsers.length > 1, buttonClass: 'dropdown-item text-danger' }) %></li>
+                    <% } else { %>
+                        <li>
+                            <form method="POST" action="<%= base %>/leave" data-confirm="Leave &quot;<%= trip.trip_name %>&quot;? You won't see it any more unless its owner adds you again. Your own packing list for it is deleted. What you added for everyone stays.<%= hideExpenses ? '' : ' Settle up any shared costs first, because you will no longer be in its cost split.' %>">
+                                <button type="submit" class="dropdown-item text-danger">Leave trip</button>
+                            </form>
+                        </li>
                     <% } %>
                 </ul>
             </div>
-          <% } %>
         </div>
 
         <div class="row g-3">

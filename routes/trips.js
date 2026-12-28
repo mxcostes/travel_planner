@@ -52,8 +52,8 @@ function normalizeCurrency(code) {
 // the budget routes are gated by checkExpensesAccess (any member who can see
 // expenses may add them, so costs can be split with everyone on the trip).
 // Packing-list routes check each item themselves (viewers keep their own list).
-// Archiving only changes the person's own lists.
-const VIEWER_WRITABLE = [/^\/\d+\/estimate-drive-time$/, /^\/\d+\/budget(\/|$)/, /^\/\d+\/packing_list(\/|$)/, /^\/\d+\/(un)?archive$/];
+// Archiving only changes the person's own lists, and anyone may leave.
+const VIEWER_WRITABLE = [/^\/\d+\/estimate-drive-time$/, /^\/\d+\/budget(\/|$)/, /^\/\d+\/packing_list(\/|$)/, /^\/\d+\/((un)?archive|leave)$/];
 
 // Access guard for every route with a :trip_id in its path. router.param runs
 // before the route's own middleware (including the upload handlers), so no
@@ -655,22 +655,39 @@ router.post('/:trip_id/share/owner', checkTripAccess("owner"), async (req, res) 
     }
 });
 
+// Takes someone off a trip, unless they own it: a trip always keeps its owner.
+async function removeMember(tripId, userId) {
+    const [result] = await db.query("DELETE FROM trip_users WHERE trip_id = ? AND user_id = ? AND role <> 'owner'", [tripId, userId]);
+    if (!result.affectedRows) return false;
+    // Their own packing items were only ever visible to them.
+    await db.query("DELETE FROM packing_list WHERE trip_id = ? AND user_id = ?", [tripId, userId]);
+    return true;
+}
+
+// Leave a trip someone else owns
+router.post('/:trip_id/leave', async (req, res) => {
+    try {
+        if (!(await removeMember(req.params.trip_id, req.session.user.id))) {
+            return res.status(400).send("You own this trip. Make someone else its owner first, or delete it.");
+        }
+        res.redirect('/trips/shared');
+    } catch (err) {
+        console.error("❌ Failed to leave trip:", err);
+        res.status(500).send("Failed to leave the trip.");
+    }
+});
+
 //remove user permissions
 router.post('/:trip_id/share/remove', checkTripAccess("owner"), async (req, res) => {
     const { trip_id } = req.params;
     const { user_id } = req.body;
 
-    // A trip always keeps its owner, who is the only one who can get here.
     if (Number(user_id) === Number(req.session.user.id)) {
         return res.status(400).send("The owner can't be removed from their own trip.");
     }
 
-    const deleteUserSql = "DELETE FROM trip_users WHERE trip_id = ? AND user_id = ?";
-
     try {
-        await db.query(deleteUserSql, [trip_id, user_id]);
-        // Their own packing items were only ever visible to them.
-        await db.query("DELETE FROM packing_list WHERE trip_id = ? AND user_id = ?", [trip_id, user_id]);
+        await removeMember(trip_id, user_id);
         res.redirect(`/trips/${trip_id}`);
     } catch (err) {
         console.error("❌ Failed to remove user:", err);
