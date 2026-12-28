@@ -121,6 +121,55 @@ function dayRoute(timeline = []) {
         : { id: stayRowId(stay), kind: stay.kind, booking: `booking-${stay.booking_id}`, time: shortTime(stay.time) }));
 }
 
+const MAX_BETWEEN = 9; // stops between the first and last in one Google Maps link
+
+/**
+ * Links that open the day in Google Maps as one route with every stop, in the
+ * order of its timeline. Stays are stops when `lodging` is on. More stops than
+ * a link takes make several, each starting where the one before ends; fewer
+ * than two make none. The way of travelling is added by public/js/dayMap.js.
+ */
+function googleRoutes(timeline = [], bookings = [], { lodging = false } = {}) {
+    const pins = new Map(mapBookings(bookings).map((pin) => [pin.bookingId, pin]));
+    const stops = timeline.map(({ activity, stay }) => {
+        if (stay) {
+            const pin = lodging && pins.get(stay.booking_id);
+            return pin ? { location: pin.location, coords: pin.lat === null ? null : pin, placeId: pin.placeId } : null;
+        }
+        const location = String(activity.location || '').trim();
+        const coords = parseCoords(activity);
+        return location || coords ? { location, coords, placeId: coords && coords.place_id } : null;
+    }).filter(Boolean).filter((stop, i, all) => !i || nameOf(stop) !== nameOf(all[i - 1]));
+
+    const links = [];
+    for (let i = 0; i < stops.length - 1; i += MAX_BETWEEN + 1) {
+        links.push(googleRoute(stops.slice(i, i + MAX_BETWEEN + 2)));
+    }
+    return links;
+}
+
+const pointOf = (stop) => (stop.coords ? `${stop.coords.lat},${stop.coords.lng}` : null);
+const nameOf = (stop) => stop.location || pointOf(stop);
+
+function googleRoute(stops) {
+    const params = new URLSearchParams({ api: '1' });
+    // The place's name with its Google id, else its exact point, else its name.
+    const end = (key, stop) => {
+        params.set(key, stop.placeId ? nameOf(stop) : pointOf(stop) || stop.location);
+        if (stop.placeId) params.set(`${key}_place_id`, stop.placeId);
+    };
+    end('origin', stops[0]);
+    end('destination', stops[stops.length - 1]);
+    const between = stops.slice(1, -1);
+    if (between.length) {
+        // Google matches these ids by position, so it's all of them or none.
+        const ids = between.every((stop) => stop.placeId);
+        params.set('waypoints', between.map((stop) => (ids ? nameOf(stop) : pointOf(stop) || stop.location).replace(/\|/g, ' ')).join('|'));
+        if (ids) params.set('waypoint_place_ids', between.map((stop) => stop.placeId).join('|'));
+    }
+    return `https://www.google.com/maps/dir/?${params}`;
+}
+
 /** JSON safe to put inside a <script type="application/json"> element. */
 function jsonForScript(value) {
     return JSON.stringify(value)
@@ -131,4 +180,4 @@ function jsonForScript(value) {
         .replace(/\u2029/g, '\\u2029');
 }
 
-module.exports = { parseCoords, shortTime, mapStops, bookingPlace, mapBookings, dayRoute, stayRowId, jsonForScript, BOOKING_ICONS };
+module.exports = { parseCoords, shortTime, mapStops, bookingPlace, mapBookings, dayRoute, stayRowId, googleRoutes, jsonForScript, BOOKING_ICONS };

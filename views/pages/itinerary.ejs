@@ -85,6 +85,12 @@
                     data-bs-toggle="collapse" data-bs-target="#day-map-panel" aria-expanded="false" aria-controls="day-map-panel">
                     <i class="bi bi-map" aria-hidden="true"></i> <span data-label>Show map</span>
                 </button>
+                <%# Every stop as one route. public/js/dayMap.js adds the way of travelling. %>
+                <% googleRoutes.forEach((href, i) => { const part = googleRoutes.length > 1 ? `, part ${i + 1}` : ''; %>
+                    <a class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1 not-planning" href="<%= href %>" target="_blank" rel="noopener" data-google-route
+                        title="Open this day's stops as a route in Google Maps<%= part %>">
+                        <i class="bi bi-signpost-split" aria-hidden="true"></i> Google Maps<%= part %></a>
+                <% }); %>
                 <% if (canEdit) { %>
                     <% if (activities.length) { %>
                         <button type="button" class="btn btn-sm btn-outline-primary not-planning" id="day-plan-open">
@@ -180,13 +186,17 @@
 
                 <%# Saved as soon as it's switched (public/js/itinerary.js). %>
                 <% if (canEdit && canShowLodgingTrips) { %>
-                    <form method="POST" action="/trips/<%= trip.trip_id %>/itinerary/lodging-trips" id="lodging-trips-form" class="mb-2">
+                    <form method="POST" action="/trips/<%= trip.trip_id %>/itinerary/lodging-trips" class="d-flex flex-wrap align-items-center column-gap-2 mb-2">
                         <input type="hidden" name="date" value="<%= selectedDate %>">
                         <div class="form-check form-switch mb-0">
                             <input class="form-check-input" type="checkbox" role="switch" id="lodging-trips" name="show" value="1" autocomplete="off"
-                                <%= trip.lodging_trips ? 'checked' : '' %>>
-                            <label class="form-check-label small" for="lodging-trips">Start and end each day of this trip at your lodging</label>
+                                <%= lodgingTrips ? 'checked' : '' %>>
+                            <label class="form-check-label small" for="lodging-trips">Start and end this day at your lodging</label>
                         </div>
+                        <% if (!lodgingTripsSame) { %>
+                            <button type="submit" name="all" value="1" class="btn btn-link btn-sm p-0"
+                                title="Turn this <%= lodgingTrips ? 'on' : 'off' %> for every day of the trip">Apply to all days</button>
+                        <% } %>
                     </form>
                 <% } %>
 

@@ -19,7 +19,7 @@ const { withoutCosts, keepCosts } = require('../controllers/costNotes');
 const { receiptExpense } = require('../controllers/receiptReview');
 const { inTransaction, loadSettleUp, recordPayment, removePayment, keepSettledShares } = require('../controllers/tripPayments');
 const { loadTripGaps, gapTouchesDate, toDay, dayToYmd } = require('../controllers/tripGaps');
-const { stayEventsForDay, addLodgingTrips, isLodging, ymdOf } = require('../controllers/lodgingSegments');
+const { stayEventsForDay, addLodgingTrips, loadLodgingDays, showsLodgingTrips, sameOnAllDays, isLodging, ymdOf } = require('../controllers/lodgingSegments');
 const { fitExtractionToTrip } = require('../controllers/bookingDates');
 const destinations = require('../controllers/destinations');
 const { checkTripAccess, checkExpensesAccess } = require('../middleware/tripAccess'); // Import middleware
@@ -1285,6 +1285,7 @@ async function renderDayItinerary(req, res, trip) {
         timeline: itineraryView.dayTimeline(activities),
         stayRowId: dayMap.stayRowId,
         canShowLodgingTrips: false, // bookings are dated
+        googleRoutes: dayMap.googleRoutes(itineraryView.dayTimeline(activities)),
         canUndo: canUndoDelete(req, tripId),
         activityCategories: viator.CATEGORIES, // filter chips on an empty day's activity cards
         user: req.session.user || { username: "Guest" },
@@ -1417,7 +1418,9 @@ router.get('/:trip_id/itinerary', async (req, res) => {
         // Check-in / check-out of the stays booked this day, shown in the day's list.
         const stayEvents = stayEventsForDay(bookingsResult, selectedDate, activitiesResult);
         const planned = itineraryView.dayTimeline(activitiesResult, stayEvents);
-        const timeline = trip.lodging_trips ? addLodgingTrips(planned, bookingsResult, selectedDate) : planned;
+        const lodgingDays = await loadLodgingDays(db, trip_id);
+        const lodgingTrips = showsLodgingTrips(trip, lodgingDays, selectedDate);
+        const timeline = lodgingTrips ? addLodgingTrips(planned, bookingsResult, selectedDate) : planned;
 
         const days = itineraryView.tripDays(trip, await activityCounts(trip_id));
         res.render('pages/itinerary', {
@@ -1428,6 +1431,9 @@ router.get('/:trip_id/itinerary', async (req, res) => {
             timeline,
             stayRowId: dayMap.stayRowId,
             // The switch for leaving from and returning to the lodging.
+            lodgingTrips,
+            googleRoutes: dayMap.googleRoutes(timeline, bookingsResult, { lodging: lodgingTrips }),
+            lodgingTripsSame: sameOnAllDays(trip, lodgingDays),
             canShowLodgingTrips: activitiesResult.length > 0 && bookingsResult.some(isLodging),
             canUndo: canUndoDelete(req, trip_id),
             activityCategories: viator.CATEGORIES, // filter chips on an empty day's activity cards
@@ -1453,7 +1459,7 @@ router.get('/:trip_id/itinerary', async (req, res) => {
             deleteNotice: itineraryMove.deleteNotice(req.query),
             mapStops: dayMap.mapStops(activitiesResult), // numbers the list like the map's pins
             mapBookings: dayMap.mapBookings(bookingsResult),
-            dayMapJson: dayMap.jsonForScript({ stops: dayMap.mapStops(activitiesResult), bookings: dayMap.mapBookings(bookingsResult), route: trip.lodging_trips ? dayMap.dayRoute(timeline) : null, destination: dayDetail.place || null }),
+            dayMapJson: dayMap.jsonForScript({ stops: dayMap.mapStops(activitiesResult), bookings: dayMap.mapBookings(bookingsResult), route: lodgingTrips ? dayMap.dayRoute(timeline) : null, destination: dayDetail.place || null }),
             dayPlanJson: dayMap.jsonForScript(dayPlan.planData(activitiesResult, dayPlan.startingPoints(bookingsResult, selectedDate))),
             apiKey: process.env.GOOGLE_API_KEY
         });
@@ -1749,11 +1755,24 @@ router.post('/:trip_id/itinerary/move', async (req, res) => {
     }
 });
 
-// Whether the trip's days show leaving the lodging and returning to it.
+// Whether a day shows leaving the lodging and returning to it. With `all`,
+// every day of the trip does the same.
 router.post('/:trip_id/itinerary/lodging-trips', async (req, res) => {
     const { trip_id } = req.params;
+    const shown = req.body.show === '1' ? 1 : 0;
+    if (!isYmd(req.body.date)) return res.status(400).send("Missing the day to change.");
     try {
-        await db.query("UPDATE trips SET lodging_trips = ? WHERE trip_id = ?", [req.body.show === '1' ? 1 : 0, trip_id]);
+        if (req.body.all) {
+            await inTransaction(db, async (conn) => {
+                await conn.query("UPDATE trips SET lodging_trips = ? WHERE trip_id = ?", [shown, trip_id]);
+                await conn.query("DELETE FROM trip_lodging_days WHERE trip_id = ?", [trip_id]);
+            });
+        } else {
+            await db.query(
+                "INSERT INTO trip_lodging_days (trip_id, day, shown) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE shown = VALUES(shown)",
+                [trip_id, req.body.date, shown]
+            );
+        }
         res.redirect(`/trips/${trip_id}/itinerary?${itineraryDayQuery(req.body)}`);
     } catch (err) {
         console.error("❌ Failed to save the lodging setting:", err);

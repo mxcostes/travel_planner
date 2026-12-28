@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseCoords, shortTime, mapStops, bookingPlace, mapBookings, dayRoute, jsonForScript } = require('../controllers/dayMap');
+const { parseCoords, shortTime, mapStops, bookingPlace, mapBookings, dayRoute, googleRoutes, jsonForScript } = require('../controllers/dayMap');
 
 test('parseCoords keeps valid coordinates and a place id', () => {
     assert.deepEqual(
@@ -84,4 +84,35 @@ test('dayRoute goes through the day in order, stays by their booking pin', () =>
         { id: 2, time: '23:00', ends: '01:00' },
         { id: 3, time: null, ends: null }
     ]);
+});
+
+const params = (link) => Object.fromEntries(new URL(link).searchParams);
+const stop = (location, more = {}) => ({ activity: { location, ...more } });
+const hotel = { booking_id: 5, accommodation_type: 'Lodging', vendor_name: 'Casa', location: 'Rua 1, Lisbon' };
+const stayRow = (kind) => ({ stay: { kind, booking_id: 5 } });
+
+test('googleRoutes makes one link through the day, in order', () => {
+    const day = [stayRow('leave'), stop('Castle'), stop(''), stop('Museum & Café', { lat: 38.7, lng: -9.1 }), stayRow('return')];
+    assert.deepEqual(googleRoutes(day, [hotel], { lodging: true }).map(params), [
+        { api: '1', origin: 'Rua 1, Lisbon', destination: 'Rua 1, Lisbon', waypoints: 'Castle|38.7,-9.1' }
+    ]);
+    // Without the lodging, just the activities.
+    assert.deepEqual(googleRoutes(day, [hotel]).map(params), [{ api: '1', origin: 'Castle', destination: '38.7,-9.1' }]);
+});
+
+test('googleRoutes names places by Google id when it has them', () => {
+    const placed = (name, id) => stop(name, { lat: 1, lng: 2, place_id: id });
+    assert.deepEqual(googleRoutes([placed('A', 'idA'), placed('B', 'idB'), placed('C', 'idC')]).map(params), [{
+        api: '1', origin: 'A', origin_place_id: 'idA', destination: 'C', destination_place_id: 'idC', waypoints: 'B', waypoint_place_ids: 'idB'
+    }]);
+});
+
+test('googleRoutes needs two different places, and splits a long day', () => {
+    assert.deepEqual(googleRoutes([stop('A')]), []);
+    assert.deepEqual(googleRoutes([stop('A'), stop('A')]), []);
+    const day = (n) => Array.from({ length: n }, (_, i) => stop(`S${i + 1}`));
+    assert.equal(googleRoutes(day(11)).length, 1);
+    const [first, second] = googleRoutes(day(13)).map(params);
+    assert.equal(first.waypoints.split('|').length, 9);
+    assert.deepEqual([first.destination, second.origin, second.waypoints, second.destination], ['S11', 'S11', 'S12', 'S13']);
 });

@@ -1,4 +1,4 @@
-const { isLodging, stayEventsForDay, addLodgingTrips, ymdOf } = require('./lodgingSegments');
+const { isLodging, stayEventsForDay, addLodgingTrips, loadLodgingDays, showsLodgingTrips, ymdOf } = require('./lodgingSegments');
 const { visibleItemsWhere, splitItems } = require('./packingAccess');
 const { bookingRows, bookingWhere, bookingTimes } = require('./bookingsView');
 const { expenseRows, expenseTotals } = require('./expensesView');
@@ -40,7 +40,7 @@ function activityLine(activity) {
  * itinerary that day isn't listed twice. Activities on dates the trip doesn't
  * cover get days of their own; ones on no day at all come last.
  */
-function printDays(trip, activities, bookings, placeOf = () => null) {
+function printDays(trip, activities, bookings, placeOf = () => null, lodgingDays = {}) {
     const { unscheduled } = trip;
     const keyOf = (activity) => (unscheduled ? activity.day_number || null : ymdOf(activity.activity_date));
     const used = [...new Set(activities.map(keyOf).filter(Boolean))];
@@ -71,7 +71,7 @@ function printDays(trip, activities, bookings, placeOf = () => null) {
         }
         const rows = [...own.map((activity) => ({ ...activity, line: activityLine(activity) })), ...booked].sort(byTime);
         const timeline = itineraryView.dayTimeline(rows, unscheduled ? [] : stayEventsForDay(bookings, key, own));
-        const lines = (trip.lodging_trips && !unscheduled ? addLodgingTrips(timeline, bookings, key) : timeline).map(({ activity, stay }) => (activity ? activity.line : {
+        const lines = (!unscheduled && showsLodgingTrips(trip, lodgingDays, key) ? addLodgingTrips(timeline, bookings, key) : timeline).map(({ activity, stay }) => (activity ? activity.line : {
             time: clockTime(stay.time), name: stay.name, facts: null, where: stay.location, details: null
         }));
         return { label, place: placeOf(key), lines };
@@ -115,7 +115,7 @@ async function loadTripPrint(db, tripId, userId, { costs = false, packing = fals
         trip,
         people: people.map((person) => person.username),
         route: tripRoute(plan.orderedStops.map((stop) => stop.place), destinations.tripDestinations(plan)),
-        days: printDays(trip, activities, bookings, placeOf),
+        days: printDays(trip, activities, bookings, placeOf, await loadLodgingDays(db, tripId)),
         bookings: bookingRows(bookings, trip, { showPeople: false, hideExpenses: !costs }),
         packing: packingLists,
         expenses

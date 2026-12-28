@@ -125,4 +125,20 @@ function addLodgingTrips(timeline = [], bookings = [], ymd) {
     return rows;
 }
 
-module.exports = { isLodging, lodgingPlace, stayEventsForDay, addLodgingTrips, ymdOf };
+/** The days with a setting of their own, as { 'YYYY-MM-DD': true|false }. */
+async function loadLodgingDays(db, tripId) {
+    const [rows] = await db.query("SELECT day, shown FROM trip_lodging_days WHERE trip_id = ?", [tripId]);
+    return Object.fromEntries(rows.map((row) => [ymdOf(row.day), Boolean(row.shown)]));
+}
+
+/** Whether a day shows leaving and returning: its own setting, else the trip's. */
+function showsLodgingTrips(trip, lodgingDays, ymd) {
+    return ymd in lodgingDays ? lodgingDays[ymd] : Boolean(trip.lodging_trips);
+}
+
+/** Whether every day has the same setting, so there is nothing to apply to the others. */
+function sameOnAllDays(trip, lodgingDays) {
+    return Object.values(lodgingDays).every((shown) => shown === Boolean(trip.lodging_trips));
+}
+
+module.exports = { loadLodgingDays, showsLodgingTrips, sameOnAllDays, isLodging, lodgingPlace, stayEventsForDay, addLodgingTrips, ymdOf };

@@ -51,4 +51,6 @@ test('leaving and returning to the lodging print when the trip shows them', () =
     const activities = [{ activity_name: 'Museum', activity_date: '2027-03-13', start_time: '10:00' }];
     assert.deepEqual(names(printDays({ ...trip, lodging_trips: 1 }, activities, stay)[1]), [[null, 'Leave Casa'], ['10:00 AM', 'Museum'], [null, 'Return to Casa']]);
     assert.deepEqual(names(printDays(trip, activities, stay)[1]), [['10:00 AM', 'Museum']]);
+    // A day turned off on its own.
+    assert.deepEqual(names(printDays({ ...trip, lodging_trips: 1 }, activities, stay, undefined, { '2027-03-13': false })[1]), [['10:00 AM', 'Museum']]);
 });

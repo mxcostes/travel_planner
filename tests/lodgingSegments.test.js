@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { lodgingPlace, stayEventsForDay, addLodgingTrips } = require('../controllers/lodgingSegments');
+const { lodgingPlace, stayEventsForDay, addLodgingTrips, loadLodgingDays, showsLodgingTrips, sameOnAllDays } = require('../controllers/lodgingSegments');
 const { buildTripPlan, destinationDetailForDay } = require('../controllers/destinations');
 const { findTripGaps, dayToYmd } = require('../controllers/tripGaps');
 const { dayTimeline } = require('../controllers/itineraryView');
@@ -109,4 +109,14 @@ test('leaving and returning are not added twice', () => {
     assert.deepEqual(dayNames([roma], '2027-03-03', [at('Breakfast', '08:00', 'via roma 1'), at('Museum', '10:00'), at('Back to the hotel', '22:00')]),
         ['Breakfast', 'Museum', 'Back to the hotel']);
     assert.deepEqual(dayNames([roma], '2027-03-03', [at('Leave for Pompeii', '08:00')]), ['Leave Hotel Roma', 'Leave for Pompeii', 'Return to Hotel Roma']);
+});
+
+test('a day has its own lodging setting, else the trip\'s', async () => {
+    const db = { query: async () => [[{ day: new Date(2027, 2, 3), shown: 0 }, { day: new Date(2027, 2, 9), shown: 1 }]] };
+    const days = await loadLodgingDays(db, 1);
+    assert.deepEqual(days, { '2027-03-03': false, '2027-03-09': true });
+    const on = { lodging_trips: 1 }, off = { lodging_trips: 0 };
+    assert.deepEqual([showsLodgingTrips(on, days, '2027-03-03'), showsLodgingTrips(on, days, '2027-03-04')], [false, true]);
+    assert.deepEqual([showsLodgingTrips(off, days, '2027-03-09'), showsLodgingTrips(off, days, '2027-03-04')], [true, false]);
+    assert.deepEqual([sameOnAllDays(off, {}), sameOnAllDays(on, { '2027-03-03': true }), sameOnAllDays(on, days)], [true, true, false]);
 });

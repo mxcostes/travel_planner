@@ -8,7 +8,8 @@ Kosmos is a web-based travel planning tool designed to reduce the stress of orga
 
 - **Trip Creation & Sharing**: Create and manage trips, with the ability to share and collaborate with other users.
 - **Itinerary Builder**: Schedule activities by date, time, and duration with category tags and drive time estimation.
-  - Optionally start and end each day at your booked lodging, so the day's route and travel times include it.
+  - Optionally start and end any day at your booked lodging, so the day's route and travel times include it.
+  - Open a day's stops as one route in Google Maps.
 - **Packing Lists**: Add, update, and remove items to ensure nothing gets left behind.
 - **Expense Tracker**: Record and categorize travel-related expenses to monitor your budget.
 - **Booking Manager**:

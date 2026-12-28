@@ -91,6 +91,15 @@ const STATEMENTS = [
         KEY user_id (user_id),
         CONSTRAINT trip_kept_shares_trip_fk FOREIGN KEY (trip_id) REFERENCES trips (trip_id) ON DELETE CASCADE,
         CONSTRAINT trip_kept_shares_user_fk FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`,
+    // Days set apart from the trip's own trips.lodging_trips, below
+    // (controllers/lodgingSegments.js showsLodgingTrips).
+    `CREATE TABLE IF NOT EXISTS trip_lodging_days (
+        trip_id int NOT NULL,
+        day date NOT NULL,
+        shown tinyint(1) NOT NULL,
+        PRIMARY KEY (trip_id, day),
+        CONSTRAINT trip_lodging_days_trip_fk FOREIGN KEY (trip_id) REFERENCES trips (trip_id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci`
 ];
 
@@ -203,7 +212,8 @@ const COLUMNS = [
         alter: `ALTER TABLE trip_users ADD COLUMN archived_at datetime DEFAULT NULL`
     },
     // Whether the trip's days start by leaving the lodging and end by going back
-    // to it (controllers/lodgingSegments.js addLodgingTrips). Off unless chosen.
+    // to it (controllers/lodgingSegments.js addLodgingTrips), except those in
+    // trip_lodging_days. Off unless chosen.
     {
         table: 'trips',
         column: 'lodging_trips',

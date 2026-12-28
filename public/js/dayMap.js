@@ -634,13 +634,27 @@
     var savedMode = null;
     try { savedMode = localStorage.getItem(MODE_KEY); } catch (e) { /* private mode */ }
     if (savedMode) setMode(savedMode);
+    updateGoogleRoutes();
     document.querySelectorAll('input[name="day-map-mode"]').forEach(function (radio) {
         radio.addEventListener('change', function () {
             savedMode = currentMode();
+            updateGoogleRoutes();
             try { localStorage.setItem(MODE_KEY, savedMode); } catch (e) { /* ignore */ }
             if (map && routePath().length > 1) drawRoute();
         });
     });
+
+    // The day's route in Google Maps, travelling the same way. Transit there
+    // takes no stops in between, so with some the choice is left to Google.
+    function updateGoogleRoutes() {
+        document.querySelectorAll('[data-google-route]').forEach(function (link) {
+            var url = new URL(link.href);
+            var mode = savedMode || 'WALKING';
+            if (mode === 'TRANSIT' && url.searchParams.has('waypoints')) url.searchParams.delete('travelmode');
+            else url.searchParams.set('travelmode', mode.toLowerCase());
+            link.href = url.href;
+        });
+    }
 
     // Open or closed, remembered across days on wide screens. Until someone
     // chooses, it opens for a day with something to show.
