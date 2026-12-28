@@ -3,7 +3,7 @@
     locals: booking, extractedData (JSON text), source ('email' | 'document'), view %>
 <% const extras = JSON.parse(extractedData); %>
 <% const plural = (list, one, many) => (list && list.length ? `${list.length} ${list.length === 1 ? one : many}` : null); %>
-<% const extrasText = [plural(extras.itinerary_segments, 'activity', 'activities'), plural(extras.expense_items, 'expense', 'expenses')].filter(Boolean).join(' and '); %>
+<% const extrasText = [plural(extras.itinerary_segments, 'activity', 'activities'), !locals.hideExpenses && plural(extras.expense_items, 'expense', 'expenses')].filter(Boolean).join(' and '); %>
 <% const dayText = (ymd) => { const text = view.dateText(ymd); return text && `${text}, ${ymd.slice(0, 4)}`; }; %>
 <% const missing = [['accommodation_type', 'type'], ['vendor_name', 'name'], ['start_date', 'start date']].filter(([name]) => !booking[name]).map(([, label]) => label); %>
 <section class="mb-4">

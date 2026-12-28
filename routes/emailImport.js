@@ -10,21 +10,23 @@ const { insertBookingFromFields } = require('../controllers/bookingSave');
 const { fitExtractionToTrips } = require('../controllers/bookingDates');
 const { findBookingDuplicates } = require('../controllers/importDuplicates');
 const { extractionWithDetails } = require('../controllers/bookingDetails');
+const { withoutCosts } = require('../controllers/costNotes');
 const { removeUnusedFiles } = require('../controllers/storedFiles');
 const { forwardingToken } = require('../controllers/forwardingAddress');
 const itineraryView = require('../controllers/itineraryView');
 
 // Bookings on every trip the user can add to, with the trip's name, for
-// spotting a forwarded email that updates something already saved.
+// spotting a forwarded email that updates something already saved. Without what
+// they cost on trips whose expenses are hidden from the user.
 async function loadEditableBookings(userId) {
     const [rows] = await db.query(
-        `SELECT b.*, t.trip_name FROM bookings b
+        `SELECT b.*, t.trip_name, (s.role <> 'owner' AND s.hide_expenses) AS hide_expenses FROM bookings b
          JOIN trips t ON t.trip_id = b.trip_id
          JOIN trip_users s ON s.trip_id = b.trip_id AND s.user_id = ?
          WHERE s.role <> 'viewer'`,
         [userId]
     );
-    return rows;
+    return rows.map((row) => (row.hide_expenses ? withoutCosts(row) : row));
 }
 
 const bookingOf = (pendingImport) => (extractionWithDetails(pendingImport.extracted_data) || {}).booking || {};
@@ -224,11 +226,12 @@ router.post('/email-import/:import_id/confirm', async (req, res) => {
         }
 
         let tripId = trip_choice;
+        let hideExpenses = false;
         const replaceId = parseInt(req.body.replace_booking_id, 10);
         if (replaceId) {
             // Keeping this version of a saved booking: it stays on its trip.
             const [rows] = await db.query(
-                `SELECT b.trip_id FROM bookings b
+                `SELECT b.trip_id, (s.role <> 'owner' AND s.hide_expenses) AS hide_expenses FROM bookings b
                  JOIN trip_users s ON s.trip_id = b.trip_id AND s.user_id = ?
                  WHERE b.booking_id = ? AND s.role <> 'viewer'`,
                 [userId, replaceId]
@@ -237,6 +240,7 @@ router.post('/email-import/:import_id/confirm', async (req, res) => {
                 return res.status(403).send("Access denied: you can't change that booking.");
             }
             tripId = rows[0].trip_id;
+            hideExpenses = Boolean(rows[0].hide_expenses);
         } else if (trip_choice === 'new') {
             const [result] = await db.query(
                 "INSERT INTO trips (user_id, trip_name, start_date, end_date, start_location, end_location) VALUES (?, ?, ?, ?, ?, ?)",
@@ -255,7 +259,7 @@ router.post('/email-import/:import_id/confirm', async (req, res) => {
         }
 
         const { bookingId, hasExtras, replaced, replacedFile } = await insertBookingFromFields(tripId, req.body, {
-            via: 'email', name: imports[0].subject || imports[0].original_name, sender: imports[0].sender_email, userId,
+            via: 'email', name: imports[0].subject || imports[0].original_name, sender: imports[0].sender_email, userId, hideExpenses,
             file: { key: imports[0].file_name, name: imports[0].original_name }
         });
         await db.query("UPDATE pending_imports SET status = 'reviewed' WHERE import_id = ?", [import_id]);

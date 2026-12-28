@@ -32,8 +32,8 @@
                 </div>
             </div>
         <% } %>
-        <% const featuredTrip = (typeof currentTrip !== 'undefined' && currentTrip) ? currentTrip : nextTrip; %>
-        <% const isCurrent = featuredTrip && featuredTrip === (typeof currentTrip !== 'undefined' ? currentTrip : null); %>
+        <% const [currentTrip, ...alsoCurrent] = locals.currentTrips || []; %>
+        <% const featuredTrip = currentTrip || nextTrip; const isCurrent = Boolean(currentTrip); %>
 
         <div class="dashboard-grid">
             <!-- Row 1: Welcome, Past, Upcoming -->
@@ -65,6 +65,11 @@
                                 <span class="text-nowrap"><%= featuredTrip.formatted_start_date %> - <%= featuredTrip.formatted_end_date %></span><br>
                                 <%= featuredTrip.start_location %> - <%= featuredTrip.end_location %>
                             </p>
+                            <% if (alsoCurrent.length) { %>
+                                <p class="dashboard-text">Also under way:
+                                    <% alsoCurrent.forEach((trip, i) => { %><%= i ? ', ' : '' %><a href="/trips/<%= trip.trip_id %>"><%= trip.trip_name %></a><% }); %>
+                                </p>
+                            <% } %>
                         </div>
                         <a href="/trips/<%= featuredTrip.trip_id %>" class="btn btn-primary dashboard-action">Go To Trip</a>
                     <% } else { %>

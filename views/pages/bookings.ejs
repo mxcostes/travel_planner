@@ -62,6 +62,7 @@
                         <% if (canEdit && edit === id) { %>
                             <form method="POST" action="<%= base %>/update/<%= id %>" id="booking-<%= id %>" class="list-group-item py-3" data-booking-form data-keep-in-view>
                                 <%- include('../partials/booking_fields', { booking: { ...booking, start_date: startYmd, end_date: endYmd }, idPrefix: 'edit-booking-' }) %>
+                                <% if (booking.costsHidden) { %><div class="small text-muted mt-1">Cost details aren't shown to you on this trip. Saving keeps them.</div><% } %>
                                 <div class="mt-3">
                                     <button type="submit" class="btn btn-primary btn-sm">Save</button>
                                     <a href="<%= base %>" class="btn btn-outline-secondary btn-sm">Cancel</a>
@@ -84,6 +85,7 @@
                                     <% if (booking.notes) { %>
                                         <details class="small mt-1"><summary>Notes</summary><div class="day-row-details"><%= booking.notes %></div></details>
                                     <% } %>
+                                    <% if (booking.costsHidden) { %><div class="small text-muted mt-1">Cost details aren't shown to you on this trip.</div><% } %>
                                     <% if (booking.booking_link || booking.file_name) { %>
                                         <div class="d-flex flex-wrap gap-3 small mt-1">
                                             <% if (booking.booking_link) { %>

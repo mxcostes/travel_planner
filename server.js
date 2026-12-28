@@ -172,7 +172,7 @@ app.get('/', async (req, res) => {
         const unscheduledTrips = [];
         const sharedTrips = [];
         let nextTrip = null;
-        let currentTrip = null; // Trip that has started but hasn't ended yet (today falls inside it)
+        const currentTrips = []; // Started but not ended yet (today falls inside them), earliest first
 
         const seenTripIds = new Set(); // Guard against a trip appearing twice in the date buckets
 
@@ -199,9 +199,7 @@ app.get('/', async (req, res) => {
                 // not "upcoming". Keeping it out of upcomingTrips is what keeps
                 // that card's count in sync with the /trips/upcoming page below,
                 // which only queries start_date >= today.
-                if (!currentTrip) {
-                    currentTrip = trip;
-                }
+                currentTrips.push(trip);
             } else {
                 // startDate >= today
                 upcomingTrips.push(trip); // ✅ Push first, then assign nextTrip
@@ -230,7 +228,7 @@ app.get('/', async (req, res) => {
             user: req.session.user,
             trips: { pastTrips, upcomingTrips, unscheduledTrips, sharedTrips },
             nextTrip,
-            currentTrip,
+            currentTrips,
             archivedCount: allTrips.length - trips.length
         });
     } catch (err) {

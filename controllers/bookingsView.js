@@ -6,6 +6,7 @@ const { isLodging, ymdOf } = require('./lodgingSegments');
 const { BOOKING_ICONS } = require('./dayMap');
 const { dateText, clockTime } = require('./itineraryView');
 const { bookingOrigin } = require('./origins');
+const { withoutCosts } = require('./costNotes');
 
 const clean = (value) => String(value == null ? '' : value).trim();
 
@@ -38,11 +39,11 @@ function bookingTimes(booking, until) {
     }
 }
 
-/** Whether a booking's document offers activities or expenses to add. */
-function hasExtras(booking) {
+/** Whether a booking's document offers activities, or expenses for someone who sees those, to add. */
+function hasExtras(booking, hideExpenses) {
     let data = booking.extracted_data;
     if (typeof data === 'string') { try { data = JSON.parse(data); } catch (e) { data = null; } }
-    return Boolean(data && ((data.itinerary_segments || []).length || (data.expense_items || []).length));
+    return Boolean(data && ((data.itinerary_segments || []).length || (!hideExpenses && (data.expense_items || []).length)));
 }
 
 /**
@@ -50,9 +51,10 @@ function hasExtras(booking) {
  * ("Sat, Mar 13"), facts ("Lodging · until Wed, Mar 17 · 4 nights") and where.
  * A year is added only when it isn't the trip's, which is often a typo.
  * `day` is the date to open on the itinerary, or null when the trip doesn't
- * cover it. `showPeople` adds who added it and which address emailed it.
+ * cover it. `showPeople` adds who added it and which address emailed it;
+ * `hideExpenses` leaves out what it cost (costNotes.js).
  */
-function bookingRows(bookings = [], trip = {}, { showPeople = true } = {}) {
+function bookingRows(bookings = [], trip = {}, { showPeople = true, hideExpenses = false } = {}) {
     const tripStart = ymdOf(trip.start_date);
     const tripEnd = ymdOf(trip.end_date);
     const show = (ymd) => {
@@ -60,7 +62,8 @@ function bookingRows(bookings = [], trip = {}, { showPeople = true } = {}) {
         return text && (tripStart && tripStart.slice(0, 4) === ymd.slice(0, 4) ? text : `${text}, ${ymd.slice(0, 4)}`);
     };
     return bookings
-        .map((booking) => {
+        .map((saved) => {
+            const booking = hideExpenses ? withoutCosts(saved) : saved;
             const start = ymdOf(booking.start_date);
             const end = ymdOf(booking.end_date);
             const later = start && end && end > start;
@@ -79,7 +82,7 @@ function bookingRows(bookings = [], trip = {}, { showPeople = true } = {}) {
                 ].filter(Boolean).join(' · '),
                 where: bookingWhere(booking),
                 origin: bookingOrigin(booking, { showPeople }),
-                hasExtras: hasExtras(booking),
+                hasExtras: hasExtras(booking, hideExpenses),
                 day: start && tripStart && tripEnd && start >= tripStart && start <= tripEnd ? start : null
             };
         })

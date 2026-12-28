@@ -4,6 +4,7 @@ const { isLodging, lodgingPlace } = require('./lodgingSegments');
 const { parseCoords } = require('./dayMap');
 const { detailValues } = require('./bookingDetails');
 const { sourceValues } = require('./origins');
+const { keepCosts } = require('./costNotes');
 
 // A typed confirmation number: trimmed, at most the column's 100 characters,
 // and null when blank (so an update keeps the saved one).
@@ -26,14 +27,15 @@ function cleanConfirmation(value) {
 // origins.js) and its stored document (file: { key, name }). It comes from the
 // route, never the form, which could name someone else's file. A replaced
 // booking keeps its first origin and records this one as its latest update.
-// `replacedFile` is the document a new one took the place of, for the route to
-// remove (storedFiles.js).
+// source.hideExpenses means they can't see the saved notes' prices, so replacing
+// the notes keeps those (costNotes.js). `replacedFile` is the document a new one
+// took the place of, for the route to remove (storedFiles.js).
 async function insertBookingFromFields(tripId, fields, source = {}) {
     let { accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, extracted_data, replace_booking_id } = fields;
     const { key: file_name, name: original_name } = source.file || {};
     const confirmation_number = cleanConfirmation(fields.confirmation_number);
     const details = detailValues(fields);
-    const detailList = [details.start_time, details.end_time, details.travel_number, details.phone, details.notes];
+    const detailList = () => [details.start_time, details.end_time, details.travel_number, details.phone, details.notes];
     const from = sourceValues(source);
 
     if (!end_date || end_date.trim() === '') {
@@ -51,9 +53,10 @@ async function insertBookingFromFields(tripId, fields, source = {}) {
     let replacedFile = null;
     const replaceId = parseInt(replace_booking_id, 10);
     if (replaceId) {
-        if (file_name) {
-            const [[before]] = await db.query("SELECT file_name FROM bookings WHERE booking_id = ? AND trip_id = ?", [replaceId, tripId]);
-            replacedFile = before ? before.file_name : null;
+        if (file_name || (source.hideExpenses && details.notes)) {
+            const [[before]] = await db.query("SELECT file_name, notes FROM bookings WHERE booking_id = ? AND trip_id = ?", [replaceId, tripId]);
+            if (before && file_name) replacedFile = before.file_name;
+            if (before && source.hideExpenses && details.notes) details.notes = keepCosts(details.notes, before.notes);
         }
         const [result] = await db.query(
             // Optional fields the new document leaves blank keep their saved value.
@@ -70,7 +73,7 @@ async function insertBookingFromFields(tripId, fields, source = {}) {
              WHERE booking_id = ? AND trip_id = ?`,
             [accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, confirmation_number,
              file_name || null, file_name ? (original_name || null) : null, extracted_data || null,
-             ...detailList, from.via, from.name, replaceId, tripId]
+             ...detailList(), from.via, from.name, replaceId, tripId]
         );
         if (result.affectedRows === 0) {
             throw new Error(`Booking ${replaceId} is not in trip ${tripId}`);
@@ -85,7 +88,7 @@ async function insertBookingFromFields(tripId, fields, source = {}) {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `;
         const [result] = await db.query(sql, [tripId, accommodation_type, vendor_name, start_date, end_date, location, start_location, end_location, booking_link, confirmation_number, file_name || null, original_name || null, extracted_data || null,
-            ...detailList, from.via, from.name, from.sender, from.userId]);
+            ...detailList(), from.via, from.name, from.sender, from.userId]);
         bookingId = result.insertId;
     }
 

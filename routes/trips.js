@@ -15,6 +15,7 @@ const { itemOrigin } = require('../controllers/origins');
 const { findBookingDuplicates, findItineraryDuplicate, findExpenseDuplicate, findPackingDuplicate, findStopDuplicate, matchStops, combineStops, matchItinerary, matchExpenses, markPackedAlready } = require('../controllers/importDuplicates');
 const { duplicateDecision, renderDuplicatePrompt, holdUpload, heldUpload, takeUpload } = require('../controllers/duplicateCheck');
 const { tripFiles, removeUnusedFiles } = require('../controllers/storedFiles');
+const { withoutCosts, keepCosts } = require('../controllers/costNotes');
 const { receiptExpense } = require('../controllers/receiptReview');
 const { computeSettleUp } = require('../controllers/settleUp');
 const { loadTripGaps, gapTouchesDate, toDay, dayToYmd } = require('../controllers/tripGaps');
@@ -1820,6 +1821,12 @@ router.post('/:trip_id/bookings/upload', upload.single('bookingFile'), async (re
     }
 });
 
+// Saved bookings that look like this one, without what they cost for someone
+// who can't see the trip's expenses.
+function bookingDuplicates(res, booking, saved) {
+    return res.locals.hideExpenses ? findBookingDuplicates(withoutCosts(booking), saved.map(withoutCosts)) : findBookingDuplicates(booking, saved);
+}
+
 // ✍️ Route to Add a Booking (With File Upload Support)
 router.post('/:trip_id/bookings/add', upload.single('bookingFile'), async (req, res) => {
     const { trip_id } = req.params;
@@ -1828,7 +1835,7 @@ router.post('/:trip_id/bookings/add', upload.single('bookingFile'), async (req, 
         const decision = duplicateDecision(req.body);
         if (!decision) {
             const [saved] = await db.query("SELECT * FROM bookings WHERE trip_id = ?", [trip_id]);
-            const [match] = findBookingDuplicates(req.body, saved);
+            const [match] = bookingDuplicates(res, req.body, saved);
             if (match) {
                 return renderDuplicatePrompt(req, res, {
                     trip: await loadTripRow(trip_id), noun: 'booking',
@@ -1843,7 +1850,7 @@ router.post('/:trip_id/bookings/add', upload.single('bookingFile'), async (req, 
             end_date: req.body.end_date || '',
             extracted_data: null,
             replace_booking_id: decision && decision.type === 'update' ? decision.id : null
-        }, { via: 'manual', userId: req.session.user?.id, file });
+        }, { via: 'manual', userId: req.session.user?.id, file, hideExpenses: res.locals.hideExpenses });
         res.redirect(`/trips/${trip_id}/bookings`);
         await removeUnusedFiles({ db, s3 }, [replacedFile]);
     } catch (err) {
@@ -1881,7 +1888,7 @@ router.post('/:trip_id/bookings/extract', aiLimiter, uploadMemory.single('bookin
         }));
 
         const [savedBookings] = await db.query("SELECT * FROM bookings WHERE trip_id = ?", [trip_id]);
-        const duplicates = findBookingDuplicates(extracted.booking || {}, savedBookings);
+        const duplicates = bookingDuplicates(res, extracted.booking || {}, savedBookings);
 
         const ymd = (value) => { const day = toDay(value); return day === null ? null : dayToYmd(day); };
         res.render('pages/booking_review', {
@@ -1911,7 +1918,7 @@ router.post('/:trip_id/bookings/add-extracted', async (req, res) => {
     try {
         const file = takeUpload(req);
         const { bookingId, hasExtras, replaced, replacedFile } = await insertBookingFromFields(trip_id, req.body, {
-            via: 'pdf', name: file && file.name, userId: req.session.user?.id, file
+            via: 'pdf', name: file && file.name, userId: req.session.user?.id, file, hideExpenses: res.locals.hideExpenses
         });
 
         if (hasExtras) {
@@ -1944,7 +1951,7 @@ router.get('/:trip_id/bookings/:booking_id/review-extras', async (req, res) => {
         const trip = tripResult[0];
         const extracted = bookingResult[0].extracted_data || {};
         const itinerarySegments = extracted.itinerary_segments || [];
-        const expenseItems = extracted.expense_items || [];
+        const expenseItems = res.locals.hideExpenses ? [] : extracted.expense_items || [];
 
         if (itinerarySegments.length === 0 && expenseItems.length === 0) {
             return res.redirect(`/trips/${trip_id}/bookings`);
@@ -2003,6 +2010,11 @@ router.post('/:trip_id/bookings/:booking_id/coords', async (req, res) => {
     }
 });
 
+// The reviewed items to save: no expenses from someone who can't see them.
+function visibleExtras(req, res) {
+    return res.locals.hideExpenses ? { ...req.body, expenses: {} } : req.body;
+}
+
 // Save whichever itinerary/expense items the user checked off.
 router.post('/:trip_id/bookings/:booking_id/import-extras', async (req, res) => {
     const { trip_id, booking_id } = req.params;
@@ -2010,7 +2022,7 @@ router.post('/:trip_id/bookings/:booking_id/import-extras', async (req, res) => 
     try {
         const [[booking]] = await db.query("SELECT booking_id FROM bookings WHERE booking_id = ? AND trip_id = ?", [booking_id, trip_id]);
         if (!booking) return res.status(404).send("Booking not found.");
-        await insertSelectedExtras(trip_id, req.body, req.session.user?.id, { via: 'booking', bookingId: booking.booking_id });
+        await insertSelectedExtras(trip_id, visibleExtras(req, res), req.session.user?.id, { via: 'booking', bookingId: booking.booking_id });
         res.redirect(`/trips/${trip_id}/bookings`);
     } catch (err) {
         console.error("❌ Failed to import extracted items:", err);
@@ -2059,6 +2071,7 @@ router.post('/:trip_id/itinerary/import', aiLimiter, async (req, res) => {
             home: trip.start_location
         });
 
+        if (res.locals.hideExpenses) extracted.expense_items = [];
         if (extracted.itinerary_segments.length === 0 && extracted.expense_items.length === 0 && extracted.stops.length === 0) {
             return renderPlanImport(req, res, 'No stops, activities or costs were found in that text. Check that the whole plan was pasted.', 422);
         }
@@ -2099,7 +2112,7 @@ router.post('/:trip_id/itinerary/import/confirm', async (req, res) => {
 
     try {
         await insertSelectedStops(trip_id, req.body);
-        await insertSelectedExtras(trip_id, req.body, req.session.user?.id, { via: 'plan' });
+        await insertSelectedExtras(trip_id, visibleExtras(req, res), req.session.user?.id, { via: 'plan' });
         // An unscheduled trip has no dates to put these on: the plan's first
         // date becomes Day 1 and the rest follow from it.
         if (schedule.isUnscheduled(await loadTripRow(trip_id))) {
@@ -2156,7 +2169,7 @@ router.get('/:trip_id/bookings', async (req, res) => {
             to: typeof q.to === 'string' ? q.to : ''
         };
 
-        res.render('pages/bookings', { trip, rows: bookingRows(bookings, trip, { showPeople: res.locals.tripRole !== 'viewer' }), apiKey: process.env.GOOGLE_API_KEY, edit, prefill });
+        res.render('pages/bookings', { trip, rows: bookingRows(bookings, trip, { showPeople: res.locals.tripRole !== 'viewer', hideExpenses: res.locals.hideExpenses }), apiKey: process.env.GOOGLE_API_KEY, edit, prefill });
     } catch (err) {
         console.error("❌ Failed to retrieve bookings:", err);
         res.status(500).send("Failed to retrieve bookings.");
@@ -2186,6 +2199,11 @@ router.post('/:trip_id/bookings/update/:booking_id', async (req, res) => {
     const details = detailValues(req.body);
 
     try {
+        // They weren't shown what it cost, so saving mustn't lose it.
+        if (res.locals.hideExpenses) {
+            const [[saved]] = await db.query("SELECT notes FROM bookings WHERE booking_id = ? AND trip_id = ?", [booking_id, trip_id]);
+            details.notes = keepCosts(details.notes, saved && saved.notes);
+        }
         await db.query(updateSql, [accommodation_type, vendor_name, start_date, end_date,
             text(req.body.location), text(req.body.start_location), text(req.body.end_location),
             cleanConfirmation(req.body.confirmation_number), text(req.body.booking_link),

@@ -27,19 +27,20 @@
         </ul>
 
         <h4 class="mt-4">How we use it</h4>
-        <p>We use your information only to run Kosmos: to show you your trips, share a trip with the people you choose, and fill in bookings from documents you provide. We do not sell your personal information.</p>
+        <p>We use your information only to run Kosmos: to show you your trips, share a trip with the people you choose, and fill in bookings, plans, packing lists and expenses from what you provide. We do not sell your personal information.</p>
 
         <h4 class="mt-4">Services that process your data</h4>
         <ul>
-            <li><strong>Anthropic (Claude):</strong> when you upload a booking PDF or forward a confirmation email, its contents are sent to Anthropic's API to extract booking details. Extracted details are shown to you for review before they are saved.</li>
-            <li><strong>Cloudflare R2:</strong> uploaded booking documents are stored here.</li>
-            <li><strong>Google Maps Platform:</strong> locations you type are sent to Google for place suggestions and driving-time estimates.</li>
+            <li><strong>Anthropic (Claude):</strong> when you scan a booking PDF or a receipt, forward a confirmation email, or paste a plan or packing list to import, its contents are sent to Anthropic's API to pick out the details. For a plan or booking we also send the trip's name, dates or starting point where they help. What it finds is shown to you for review before it is added to a trip.</li>
+            <li><strong>Cloudflare R2:</strong> the booking documents and receipts you upload or scan, and PDFs attached to forwarded emails, are stored here.</li>
+            <li><strong>Google Maps Platform:</strong> locations you type, and the places in your itinerary, bookings and stops, are sent to Google for place suggestions, maps and travel times.</li>
+            <li><strong>Viator:</strong> the places your trip visits, or that you search for, are sent to Viator to find tours and activities to show you.</li>
             <li><strong>Mailgun:</strong> receives emails forwarded to your Kosmos address and passes them to us, and delivers the emails we send you, such as links to confirm your address or reset your password, and trip invites.</li>
             <li><strong>Our hosting and database provider:</strong> stores the application and its data.</li>
         </ul>
 
         <h4 class="mt-4">Affiliate links</h4>
-        <p>Some links on Kosmos lead to partner sites such as Amazon, activity providers, insurers and car rental companies. If you click one, that site may set its own cookies and handle your data under its own policy. See our <a href="/affiliate-disclosure">affiliate disclosure</a>. We do not pass your trip details to these partners; links carry at most the destination of your trip.</p>
+        <p>Some links on Kosmos lead to partner sites such as Amazon, activity providers, places to stay, ticket sellers, insurers and car rental companies. If you click one, that site may set its own cookies and handle your data under its own policy. See our <a href="/affiliate-disclosure">affiliate disclosure</a>. So the partner can show matching results, a link can include where you're going and, for stays and tickets, your dates and where you're travelling from. Links never include your name, email address or bookings.</p>
 
         <h4 class="mt-4">Sharing trips</h4>
         <p>When you share a trip, the people you add can see that trip's contents according to the role you give them. You can remove them at any time from the trip page. If you invite someone who doesn't have an account, we email them a link and keep their address until they join or you cancel the invite.</p>

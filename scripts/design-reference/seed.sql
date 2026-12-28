@@ -14,11 +14,12 @@ INSERT INTO trips (trip_id,user_id,trip_name,start_date,end_date,trip_length,sta
  (5,1,'Montréal Long Weekend','2027-05-21','2027-05-24',NULL,'Boston, MA, USA','Montréal, QC, Canada','2026-12-01'),
  (6,4,'Christmas Markets','2026-12-15','2026-12-22',NULL,'London, UK','Vienna, Austria','2026-09-12'),
  (7,1,'Maine Coast Drive','2025-08-09','2025-08-16',NULL,'Boston, MA, USA','Bar Harbor, ME, USA','2025-05-12'),
- (8,1,'Iceland, Maybe',NULL,NULL,6,'Boston, MA, USA','Reykjavík, Iceland','2026-03-02');
+ (8,1,'Iceland, Maybe',NULL,NULL,6,'Boston, MA, USA','Reykjavík, Iceland','2026-03-02'),
+ (9,4,'Prague Work Days','2026-12-17','2026-12-19',NULL,'London, UK','Prague, Czechia','2026-10-20');
 INSERT INTO trip_users (trip_id,user_id,role,hide_expenses,added_at) VALUES
  (1,1,'owner',0,'2026-11-01'),(1,2,'editor',0,'2026-11-02'),(1,4,'viewer',1,'2026-11-03'),
  (2,1,'owner',0,'2026-01-12'),(3,1,'owner',0,'2026-10-02'),(5,1,'owner',0,'2026-12-01'),(7,1,'owner',0,'2025-05-12'),(8,1,'owner',0,'2026-03-02'),
- (4,2,'owner',0,'2026-11-20'),(4,1,'editor',0,'2026-11-21'),(6,4,'owner',0,'2026-09-12');
+ (4,2,'owner',0,'2026-11-20'),(4,1,'editor',0,'2026-11-21'),(6,4,'owner',0,'2026-09-12'),(9,4,'owner',0,'2026-10-20');
 UPDATE trip_users SET archived_at = '2026-09-01' WHERE trip_id = 8;
 -- The invite's link is /invite?token=sample-invite-link-000000000000000000000000
 INSERT INTO trip_invites (invite_id,trip_id,email,role,hide_expenses,token_hash,invited_by,expires_at,created_at) VALUES
@@ -36,6 +37,7 @@ INSERT INTO bookings (booking_id,trip_id,accommodation_type,vendor_name,start_da
  (2,1,'Lodging','Casa do Miradouro','2027-03-13','2027-03-17','Rua da Saudade 14, Alfama, Lisbon, Portugal',NULL,NULL,'https://example.com/casa','CM-40917',NULL,NULL,'{"booking":{"accommodation_type":"Lodging","vendor_name":"Casa do Miradouro","check_in_time":"15:00","check_out_time":"11:00"}}','2026-11-04'),
  (3,1,'Activity','Sintra Small-Group Day Trip','2027-03-15',NULL,'Sintra, Portugal',NULL,NULL,NULL,'SN-2231',NULL,NULL,NULL,'2026-11-09'),
  (4,1,'Food','Taberna do Bairro','2027-03-14',NULL,'Rua das Gáveas 20, Lisbon, Portugal',NULL,NULL,NULL,NULL,NULL,NULL,NULL,'2026-11-12');
+UPDATE bookings SET notes = 'Small group, 8 people\nTotal price: 96.00 EUR' WHERE booking_id = 3;
 INSERT INTO itinerary (activity_id,trip_id,activity_type,activity_name,activity_date,day_number,start_time,duration,location,details,lat,lng,time_locked) VALUES
  (1,1,'Travel','Flight TP 216 to Lisbon','2027-03-12',NULL,'21:35:00','06:15:00','Boston (BOS)','Seats 22A, 22B',42.3656,-71.0096,NULL),
  (2,1,'Food','Pastries at the corner bakery','2027-03-14',NULL,'09:00:00','00:45:00','Largo da Graça, Lisbon, Portugal','Try the queijadas',38.7166,-9.1305,NULL),
