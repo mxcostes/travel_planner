@@ -58,6 +58,29 @@
         li.textContent = text;
         if (muted) li.className = 'text-muted';
         legsEl.appendChild(li);
+        return li;
+    }
+
+    // One leg by transit in Google Maps itself, for when the API has no route:
+    // it has none anywhere in Japan, for one, though Google Maps does.
+    function transitUrl(from, to) {
+        var params = new URLSearchParams({ api: '1', travelmode: 'transit' });
+        [['origin', from], ['destination', to]].forEach(function (end) {
+            var stop = end[1];
+            params.set(end[0], stop.placeId && stop.location ? stop.location : stop.lat + ',' + stop.lng);
+            if (stop.placeId) params.set(end[0] + '_place_id', stop.placeId);
+        });
+        return 'https://www.google.com/maps/dir/?' + params;
+    }
+
+    function addTransitLink(from, to) {
+        var link = document.createElement('a');
+        link.href = transitUrl(from, to);
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = 'See transit in Google Maps';
+        link.setAttribute('aria-label', 'See transit from ' + from.name + ' to ' + to.name + ' in Google Maps');
+        addLeg(from.number + ' → ' + to.number + ': ').appendChild(link);
     }
 
     // "14:30" -> "2:30 PM", like the list.
@@ -399,7 +422,7 @@
         if (!dayRoute) return located;
         var atStay = function (entry) {
             var pin = entry && bookings.filter(function (b) { return b.id === entry.booking && isPlaced(b); })[0];
-            return pin ? { id: entry.id, place: pin.id, number: pin.icon, name: pin.name, lat: pin.lat, lng: pin.lng } : null;
+            return pin ? { id: entry.id, place: pin.id, number: pin.icon, name: pin.name, lat: pin.lat, lng: pin.lng, location: pin.location, placeId: pin.placeId } : null;
         };
         var path;
         if (planMode) {
@@ -447,16 +470,20 @@
         });
     }
 
+    function dashedLine(path) {
+        return new google.maps.Polyline({
+            map: map,
+            path: path.map(point),
+            strokeOpacity: 0,
+            icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 0.7, scale: 3 }, offset: '0', repeat: '14px' }]
+        });
+    }
+
     // Straight dashed lines when no route can be had (no Directions access,
     // or no route for that mode, e.g. across water).
     function drawFallback(reason) {
         clearRoute();
-        routeLayer = new google.maps.Polyline({
-            map: map,
-            path: routePath().map(point),
-            strokeOpacity: 0,
-            icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 0.7, scale: 3 }, offset: '0', repeat: '14px' }]
-        });
+        routeLayer = dashedLine(routePath());
         clearLegs();
         addLeg(reason === 'REQUEST_DENIED'
             ? 'Travel times are unavailable (the Directions API is not enabled for this key).'
@@ -497,7 +524,9 @@
         })).then(function (done) {
             if (run !== routeRun) return;
             var failed = done.filter(function (d) { return d.result.failed; });
-            if (failed.length === done.length) {
+            // Transit legs without a route each get a link instead, below.
+            var denied = failed.length > 0 && failed[0].result.failed === 'REQUEST_DENIED';
+            if (failed.length === done.length && (mode !== 'TRANSIT' || denied)) {
                 drawFallback(failed[0].result.failed);
                 setStatus(summary());
                 return;
@@ -505,8 +534,17 @@
             routeLayer = [];
             clearLegs();
             var totalSeconds = 0;
+            if (mode === 'TRANSIT' && failed.length) {
+                addLeg('Transit times aren\'t available here for ' +
+                    (failed.length === done.length ? 'these stops' : 'some stops') + ', but Google Maps may have them.', true);
+            }
             done.forEach(function (d) {
                 if (d.result.failed) {
+                    routeLayer.push(dashedLine(d.chunk));
+                    if (mode === 'TRANSIT') {
+                        addTransitLink(d.chunk[0], d.chunk[1]);
+                        return;
+                    }
                     addLeg(d.chunk[0].number + ' → ' + d.chunk[d.chunk.length - 1].number +
                         ': no ' + modeWord(mode).replace('by ', '') + ' route found', true);
                     return;
